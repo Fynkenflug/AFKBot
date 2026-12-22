@@ -9,6 +9,7 @@ Handarbeit, weil die Materialien dafür selten sind.
 from __future__ import annotations
 
 import logging
+import re
 
 import cv2
 import numpy as np
@@ -21,6 +22,7 @@ log = logging.getLogger("afkbot")
 
 HALL = (620, 1830)
 HALL_LABELS = ("Artifacts", "Equipment")
+FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
 CLASS_AREA = (216, 768, 864, 1536)
@@ -30,6 +32,23 @@ def open_hall(bot: Bot) -> None:
     bot.open_from_overview(HALL, "Resonating Hall", label="Resonating")
     if not bot.wait_until(lambda s: s.find(*HALL_LABELS)):
         raise BotError("Die Resonating Hall hat sich nicht geöffnet.")
+
+
+def first_hero(screen: Screen) -> tuple[int, int]:
+    """Mitte des ersten Heldenbildes. Das Level steht am unteren Rand des Bildes.
+
+    Neue Konten haben oben die Reihe "Hands of Resonance" und darunter die übrigen
+    Helden, der feste Punkt läge dort genau zwischen beiden Reihen.
+    """
+    title = screen.find("Hands of Resonance", contains=True)
+    if title is None:
+        return FIRST_HERO
+    levels = [ln for ln in screen.lines if ln.y > title.y and re.search(r"L[vy][l1I]?\W*\d", ln.text)]
+    if not levels:
+        return FIRST_HERO
+    top = min(ln.y for ln in levels)
+    first = min((ln for ln in levels if ln.y < top + 40), key=lambda ln: ln.x)
+    return first.x, first.y - 90
 
 
 def _level_button(screen: Screen) -> Line | None:

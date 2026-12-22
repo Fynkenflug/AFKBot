@@ -22,11 +22,10 @@ from ..guide import store
 from ..guide.web import GuideError
 from ..invest import ASCENSIONS
 from ..vision import Line
-from .heroes import HALL_LABELS, open_hall
+from .heroes import HALL_LABELS, first_hero, open_hall
 
 log = logging.getLogger("afkbot")
 
-FIRST_HERO = (130, 1050)
 NEXT_HERO = (1045, 1080)
 # Ausschnitte des Heldenbildschirms: links, oben, rechts, unten
 NAME_AREA = (110, 60, 950, 260)
@@ -150,7 +149,7 @@ def scan(bot: Bot) -> None:
     except GuideError as error:
         raise BotError(f"Ohne Heldenliste kein Scan: {error}") from error
     open_hall(bot)
-    if not bot.tap_point(FIRST_HERO, *HALL_LABELS, wait=4):
+    if not bot.tap_point(first_hero(bot.look()), *HALL_LABELS, wait=4):
         raise BotError("Die Resonating Hall sieht anders aus als erwartet.")
     heroes, complete = _collect(bot, names)
     if not heroes:

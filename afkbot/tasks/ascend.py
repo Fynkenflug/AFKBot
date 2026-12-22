@@ -14,8 +14,8 @@ from ..errors import BotError, NotAvailable
 from ..guide import store
 from ..invest import Step
 from ..vision import Screen
-from .heroes import HALL_LABELS, open_hall
-from .roster import END_MARKERS, FIRST_HERO, MAX_HEROES, MAX_UNKNOWN, NEXT_HERO, match_rank, read_hero
+from .heroes import HALL_LABELS, first_hero, open_hall
+from .roster import END_MARKERS, MAX_HEROES, MAX_UNKNOWN, NEXT_HERO, match_rank, read_hero
 
 log = logging.getLogger("afkbot")
 
@@ -34,7 +34,7 @@ def preview(bot: Bot) -> None:
             bot.note(f"Kein Vorschlag: {doubt}")
         return
     open_hall(bot)
-    if not bot.tap_point(FIRST_HERO, *HALL_LABELS, wait=4):
+    if not bot.tap_point(first_hero(bot.look()), *HALL_LABELS, wait=4):
         raise BotError("Die Resonating Hall sieht anders aus als erwartet.")
     _find(bot, names, step)
     _look_at_panel(bot, step)

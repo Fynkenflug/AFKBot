@@ -19,12 +19,13 @@ from .dailies import quests as claim_quests
 log = logging.getLogger("afkbot")
 
 # Stichwörter im Quest-Text -> Aufgabe. Die erste passende Zeile gilt, Genaueres steht also oben.
-# Aus dem echten Spiel: AFK Challenge, Instant AFK Rewards, Purchase from Emporium, Give Favor.
+# Aus dem echten Spiel: AFK Challenge, Instant AFK Rewards, Purchase from Emporium,
+# Give Favor, Claim Favor.
 # Die übrigen Texte sind Annahmen, bis sie jemand im echten Spiel abgelesen hat.
 RULES = (
     # Kaufen und Beschwören immer zuerst: Dafür startet der Bot nie etwas.
     (r"summon|recruit|purchase|\bbuy\b|\bspend|diamond|emporium|\bstore\b", None),
-    (r"give favor", None),  # verbraucht Geschenke
+    (r"(give|claim) favor", None),  # Geben verbraucht Geschenke, Abholen kennt der Bot noch nicht
     (r"dream realm", "dream_realm"),
     (r"supreme arena|honor duel|arcane labyrinth|legend trial", None),
     (r"\barena\b", "arena"),

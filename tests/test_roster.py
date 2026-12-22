@@ -149,3 +149,19 @@ def test_parse_names():
     assert "Smokey & Meerky" in names
     with pytest.raises(guide.GuideError):
         web.parse_names("<html>")
+
+
+# So liest die Texterkennung die Resonating Hall eines neuen Kontos (22.12.2026).
+NEW_HALL = [
+    ("Resonating Hall", 259, 66), ("Power", 132, 157), ("Resonance Level: 20", 530, 638),
+    ("Hands of Resonance", 207, 695), ("Lvl. 22", 159, 960), ("+Lvl. 21", 341, 958), ("Lvl. 20", 564, 959),
+    ("Resonance Heroes", 193, 1054), ("Lvl.20", 152, 1284), ("Lvl. 20", 319, 1285),
+    ("Artifacts", 353, 1669), ("Equipment", 717, 1675),
+]  # fmt: skip
+
+
+def test_scan_starts_at_the_first_picture_of_new_accounts(hall, tmp_path):
+    hall.add("hall", NEW_HALL, {(159, 870): "hero"})
+    roster.scan(hall.bot(tmp_path))
+    assert len(result(tmp_path)) == 3
+    assert [t for t in hall.taps if t[0] == "hall"] == [("hall", 159, 870)]

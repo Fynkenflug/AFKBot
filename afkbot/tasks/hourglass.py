@@ -21,6 +21,9 @@ EVENING_FILE = "sanduhr-abends.txt"
 # Unter der Sanduhr steht nur die Zahl der Versuche, zum Beispiel "x2".
 COUNT = re.compile(r"[x×]\s?[1-9]", re.I)
 MAX_TRIES = 4
+# Einer dieser Texte steht auf dem Bildschirm mit Truhe und Sanduhr. Bei einem neuen Konto
+# sind das nur die beiden Knöpfe am unteren Rand (echtes Spiel, 22.12.2026).
+AFK_SCREEN = ("AFK", "Reward", "Claim", "Collect", "Resonating Hall", "Chain Proxy")
 
 
 def reserved_for_evening(folder: Path) -> bool:
@@ -84,7 +87,7 @@ def _find(bot: Bot) -> tuple[int, int] | None:
 def run(bot: Bot) -> None:
     limit = bot.config["sanduhr"]["anzahl"]
     bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
-    if not bot.wait_for("AFK", "Reward", "Claim", "Collect", contains=True, timeout=8):
+    if not bot.wait_for(*AFK_SCREEN, contains=True, timeout=8):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
     used = use_free(bot, limit)
     if used == 0:

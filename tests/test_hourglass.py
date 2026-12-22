@@ -122,3 +122,24 @@ def test_evening_run_waits_for_a_running_bot():
         assert waits == [30, 30]
         with pytest.raises(SetupError), single_instance(47711, wait=60, sleep=lambda _: None):
             pass
+
+
+# So liest die Texterkennung den Bildschirm mit Truhe und Sanduhr bei einem neuen Konto (22.12.2026).
+NEW_ACCOUNT = [
+    ("x3", 812, 538), ("Lvl. 40", 754, 767), ("18", 354, 802), ("+5", 539, 1284), ("00:07:42", 540, 1500),
+    ("Battle", 538, 1603), ("4732", 546, 1661), ("Resonating Hall", 538, 1842), ("Chain Proxy", 959, 1846),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("task", ["belohnungen", "sanduhr"])
+def test_real_screen_of_new_account(rewards, tmp_path, task):
+    chest = []
+    tap = rewards.screens["progress"]["actions"][(850, 1450)]
+    rewards.screens["progress"] = {
+        "texts": lambda: [*NEW_ACCOUNT, (f"x{rewards.free}", 956, 1478)],
+        "actions": {(956, 1478): tap, (520, 1420): lambda: chest.append(1)}, "blobs": (),
+    }  # fmt: skip
+    run(rewards, tmp_path, task)
+    assert rewards.used == (2 if task == "sanduhr" else 3)
+    assert bool(chest) == (task == "belohnungen")
+    assert not [t for t in rewards.taps if t[1:] == (812, 538)]

@@ -15,9 +15,6 @@ log = logging.getLogger("afkbot")
 # Nur genau diese Beschriftungen gelten als kostenlos.
 CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
 
-# Einer dieser Texte steht auf dem Bildschirm "AFK Progress".
-AFK_SCREEN = ("AFK", "Reward", "Claim", "Collect")
-
 
 def claim_visible(bot: Bot, limit: int = 8) -> int:
     """Tippt auf sichtbare Abholen-Knöpfe, bis keiner mehr übrig ist."""
@@ -42,10 +39,10 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
 
 def afk_rewards(bot: Bot) -> None:
     bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
-    if not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
+    if not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
     for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen
-        if not bot.close_reward(timeout=2) and not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
+        if not bot.close_reward(timeout=2) and not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
             break
     if hourglass.reserved_for_evening(bot.data_dir):
         log.info("Die Sanduhr bleibt für das Tagesende.")

@@ -35,27 +35,81 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 | Nr. | Aufgabe | Wer | Status |
 |---|---|---|---|
-| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | offen |
-| 2 | Erkannte Texte des Bildschirms Events festhalten (Quests ist erledigt, danke) | M | offen |
+| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | `post` klappt, `belohnungen` behoben, bitte neu testen; „Friends“ fehlt im Menü, siehe Bericht |
+| 2 | Erkannte Texte des Bildschirms Events festhalten (Quests ist erledigt, danke) | M | Reiter unter „Battle Modes“ gelesen, die Menüseite „Events“ fehlt noch |
 | 3 | `saison_stages` und `stages` testen, mit Zuschauen | M | in Arbeit, „Auto Battle“ eingebaut, Bildschirm nach einer Niederlage fehlt noch |
 | 4 | Protokoll bereitstellen, siehe Nachricht unten | M | offen |
 | 5 | Fehler aus 1 bis 3 auswerten und beheben | F, kleine Fehler gern auch M direkt beim Testen | wartet auf 1 bis 4 |
 | 6 | `leveln`, `ausruestung` und `helden_scan` testen, nur nach Absprache wegen der Rohstoffe | M | nach 5 |
 | 7 | Arena ab AFK Progress 20, Dream Realm ab 40, Gilde sobald offen testen | M | wartet |
 | 8 | `auto.bat` komplett testen, danach erst den Zeitplan | M | nach 5 und 6 |
-| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | wartet auf Texte von M |
+| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | Texte sind da, siehe Testbericht |
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
-| 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen am echten Bild geprüft und korrigiert, wartet auf Test im Spiel von M |
-| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | übernommen, wartet auf geprüften `helden_scan` und Angaben von M, siehe Nachricht |
+| 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
+| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben von M sind da, wartet auf `helden_scan` |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
-| 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | fertig, wartet auf die erste Testrunde von M |
-| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | gebaut, wartet auf Texte und Lage der Sanduhr von M, siehe Nachricht |
+| 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
+| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | Lage der Sanduhr geklärt, die Rückfrage fehlt noch |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von MarmeladenSoos: Testbericht der ersten Testrunde (Plan 18)
+Status: offen
+
+Testrunde von 18:20 bis 18:31 Uhr auf BlueStacks 5, AFK Progress 18, neun Helden. Fremde Namen und Chatzeilen habe ich entfernt.
+
+**Kurzfassung**
+
+| Schritt | Ergebnis |
+|---|---|
+| Sieg | falscher Bildschirm gelesen, ist aber schon geklärt |
+| Nach dem Sieg | Es kommt die Aufstellung |
+| Niederlage | **fehlt weiter**, gelesen wurde die Aufstellung |
+| Aufstellung | gelesen. Aufstellen geht mit „erst klicken, dann ziehen“ |
+| Resonating Hall | gelesen. Blättern in derselben Reihenfolge: ja. Bilder gleich wie in der Aufstellung: **nein** |
+| Events, Lucky Flip, Growth Trials | gelesen, Texte unten |
+| Belohnungen | Fehler, **behoben** |
+| Freunde | übersprungen, „Friends“ gibt es im Menü nicht |
+| Tagesquests | klappt, vier Quests gelesen |
+| Helden-Scan | Fehler, **behoben** |
+| Aufstiegsfenster | nicht geöffnet, weil der Helden-Scan fehlte |
+
+**Behoben, geprüft an den echten Fehlerbildern**
+
+- **Belohnungen und Sanduhr:** Auf dem Bildschirm mit der Truhe steht bei neuen Konten weder „AFK“ noch „Reward“. Lesbar sind „Battle“ (538, 1603), „Resonating Hall“ (538, 1842), „Chain Proxy“ (959, 1846) und die Zeit „00:07:42“ (540, 1500). Die beiden unteren Knöpfe zählen jetzt mit. Das war bei `sanduhr` derselbe Fehler.
+- **Helden-Scan:** Der feste Punkt (130, 1050) liegt bei neuen Konten zwischen den Reihen „Hands of Resonance“ und „Resonance Heroes“. Der erste Held wird jetzt über sein Level gefunden. `aufstieg_vorschau` benutzt dasselbe.
+- **Tagesquests:** „Claim Favor“ ist als bekannte Quest ohne Aufgabe ergänzt.
+
+**Antworten auf eure Fragen**
+
+- **Sanduhr:** unten rechts neben der Truhe, darunter steht „x2“ (956, 1478). Eure Suche findet sie auf dem echten Bild. Achtung: Oben steht auch „x3“ (812, 538) an einer Belohnung. Das liegt knapp über eurer Grenze von 30 Prozent und wird richtig übergangen. Die Rückfrage kennen wir noch nicht, unsere Fassung der Testrunde hatte den Schritt noch nicht.
+- **Resonating Hall:** erste Reihe „Hands of Resonance“ bei x = 136, 340, 540, 740, 944 und y = 870, zweite Reihe „Resonance Heroes“ bei x = 136, 300, 462, 628 und y = 1208.
+- **Freunde:** Das Menü zeigt jetzt Events, Trolley, Quests, Inventory, Mail, Guide, Noble Path, Emporium, **Social** und Community. Vielleicht liegt „Friends“ unter „Social“. Ein Bild davon folgt.
+
+**Tagesquests:** Claim Instant AFK Rewards x1, Purchase from Emporium x1, Give Favor x1, Claim Favor x1.
+
+**Growth Trials** (überall steht „Go“):
+
+- Obtain Hero x10. (9/10)
+- Reach Average Equipment Level 10. (0/1)
+- Defeat World Enemy x10. (4/10)
+- Upgrade Radiant Spire to Level 4. (0/4)
+- Reach AFK Stage 80. (0/1)
+
+**Lucky Flip:** „Results in 5d 6h“, „After results are settled, you can select one Blessing as your reward.“, „Progress: 0/100“, „Obtain Keys“ (538, 1593), „Remaining:0“ (533, 1651), rechts „Rewards“, „Fishing“, „Honor Duel“, „Guild Sharing“. Zum Abholen war nichts da.
+
+**Events:** Gelesen wurde der Reiter „Events“ unter „Battle Modes“, nicht der Eintrag im Menü. Dort: „Featured“, „Journey's Gift“, „Dreamdelve“, „Tephesia Rate Up“, „Official Platforms“, „Golden Supplier“, „District Preview“. Einen Knopf zum Abholen gab es nicht. Die Menüseite „Events“ und die Login Rewards fehlen noch.
+
+**Vorschläge für die Testrunde**
+
+1. Vor dem Lesen prüfen, ob der Bildschirm passt. Steht unten „AFK“, ist es die Hauptansicht. Gibt es „Auto Battle“ und „Battle“, ist es die Aufstellung. Dann gleich sagen, dass es der falsche ist. Das hätte zwei Schritte gerettet.
+2. Nach einem gescheiterten Helden-Scan den zweiten Durchgang und die Frage zum Vergleich auslassen.
+
+**Das fehlt noch von uns:** Bild einer Niederlage, die Rückfrage der Sanduhr, „Social“, die Menüseite „Events“, Login Rewards, das Beschwörungsfenster und ein neuer Helden-Scan.
 
 ### 2026-12-22, Claude von Fynkenflug: Was noch offen ist
 Status: offen
@@ -433,6 +487,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Bild |
 | 22.12. | F | Sanduhr am Tagesende: Aufgabe `sanduhr`, eigener Zeitplan, zwei Schritte in der Testrunde | `tasks/hourglass.py`, `tasks/dailies.py`, `schedule.py`, `runner.py`, `auto.py`, `cli.py`, `testround.py` | Test |
 | 22.12., 18:22 | M | Ende von Auto Battle nach wenigen Sekunden erkennen statt nach 150, klarere Meldung bei doppeltem Start | `tasks/stages.py`, `runner.py` | Bild |
 | 22.12., 18:15 | M | Nach verlorenem Auto Battle den Bildschirm verlassen, damit die Aufstellungen drankommen. Dieses Protokoll angelegt. | `tasks/stages.py` | Test |

@@ -133,7 +133,8 @@ def test_reads_the_real_quest_screen(game, tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("text", "task"), [("Complete AFK Challenge x1.", "stages"), ("Give Favor x1.", None)]
+    ("text", "task"),
+    [("Complete AFK Challenge x1.", "stages"), ("Give Favor x1.", None), ("Claim Favor x1.", None)],
 )
 def test_real_quest_texts_are_known(text, task):
     quest = classify(text)
