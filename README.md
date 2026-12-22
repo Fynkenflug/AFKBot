@@ -51,7 +51,23 @@ Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl d
 
 Nach jedem Lauf, aber höchstens einmal am Tag, lädt der Bot die Rangliste von [gacha.gg](https://www.gacha.gg/afk-journey/tier-list) und schreibt `guide.txt`: eure Helden nach Wichtigkeit sortiert, mit allen Auf- und Abstiegen seit der letzten Änderung. Sofort geht es mit `guide.bat`, auch ohne BlueStacks.
 
-Tragt dafür eure Helden in `config.toml` unter `[guide]` ein. Die Liste enthält die besten 100 Helden. Sie ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
+Tragt dafür eure Helden in `config.toml` unter `[guide]` ein, am besten mit Aufstieg und EX-Stufe:
+
+    helden = [
+      "Rolan, Supreme+, EX10",
+      "Gunnar, Mythic+, EX5",
+    ]
+
+Dann steht in `guide.txt` auch ein Investitionsplan: das Ziel je Held, die restlichen Kopien, Eicheln und Essenzen und die Reihenfolge der nächsten Schritte.
+
+| Held | Aufstieg | Exklusive Ausrüstung |
+|---|---|---|
+| Stufe S und A, seltene Fraktionen ab B | Supreme+ | erst +10, dann +15, später +20 und +25 |
+| Stufe B | Mythic+ | +10 |
+| Stufe C | kein Ziel | +10, falls oft genutzt |
+| Stufe D oder nicht in der Liste | kein Ziel | nichts Seltenes |
+
+Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Der Plan ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
 
 ## Schutz vor Ausgaben
 
@@ -70,6 +86,7 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/vision.py`: Texte und Popups erkennen
 - `afkbot/bot.py`: Tippen, Navigation, Popups
 - `afkbot/guide.py`: Abgleich mit der Rangliste
+- `afkbot/invest.py`: Kosten und Faustregeln für den Investitionsplan
 - `afkbot/tasks/`: die Aufgaben
 
 Eine neue Aufgabe ist eine Funktion `def name(bot)`, die in `afkbot/tasks/__init__.py` eingetragen wird.

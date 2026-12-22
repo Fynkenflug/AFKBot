@@ -42,7 +42,7 @@ def update_guide(config: dict, root: Path = ROOT) -> bool:
     """Ein Fehler beim Abgleich darf den eigentlichen Lauf nie stören."""
     try:
         log.info("%s", guide.update(root, config["guide"]["helden"]))
-    except (guide.GuideError, OSError) as error:
+    except (guide.GuideError, OSError, ValueError) as error:
         log.warning("Guide-Abgleich: %s", error)
         return False
     return True

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from afkbot import guide
+from afkbot.invest import Hero
 from afkbot.cli import update_guide
 from afkbot.config import DEFAULTS
 
@@ -15,14 +16,22 @@ def page(heroes=TOP, date="2026-12-18T10:17:01.960Z"):
     data = {
         "@type": "WebPage", "dateModified": date,
         "mainEntity": {"itemListElement": [
-            {"@type": "ListItem", "position": i, "name": f"{n} ({t} tier)"} for i, (n, t) in enumerate(heroes, 1)
+            {"@type": "ListItem", "position": i, "name": f"{n} ({t} tier)",
+             "url": "https://www.gacha.gg/afk-journey/characters/" + n.lower().replace(" & ", "-").replace(" ", "-")} for i, (n, t) in enumerate(heroes, 1)
         ]},
     }  # fmt: skip
     crumbs = '<script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[]}</script>'
     return f'<html>{crumbs}<script type="application/ld+json">{json.dumps(data)}</script></html>'
 
 
-def fail():
+def fetch_all(url):
+    if url == guide.URL:
+        return page()
+    kind = "A-Level Mauler Mage" if "zanie" in url else "S-Level Hypogean Tank"
+    return f'<meta name="description" content="Skills for X, an {kind} hero in AFK Journey"/>'
+
+
+def fail(_url):
     raise guide.GuideError("offline")
 
 
@@ -47,7 +56,7 @@ def test_unexpected_names_are_dropped():
 def test_downloads_once_per_day_and_survives_outage(tmp_path):
     path, calls = tmp_path / "guide.json", []
 
-    def fetch():
+    def fetch(_url):
         calls.append(1)
         return page()
 
@@ -62,27 +71,54 @@ def test_downloads_once_per_day_and_survives_outage(tmp_path):
 def test_changes_stay_visible_until_next_change(tmp_path):
     path = tmp_path / "guide.json"
     day = 86400 + 1
-    guide.refresh(path, page, lambda: 0.0)
+    guide.refresh(path, lambda _: page(), lambda: 0.0)
     lower = [("Rolan", "A"), *TOP[1:]]
     for i in (1, 2):
-        data, _ = guide.refresh(path, lambda: page(lower), lambda i=i: float(i * day))
-        assert "Rolan: S -> A (schlechter)" in guide.report(data, ["Rolan"])
+        data, _ = guide.refresh(path, lambda _: page(lower), lambda i=i: float(i * day))
+        assert "Rolan: S -> A (schlechter)" in guide.report(data, [Hero("Rolan")])
 
 
 def test_report_sorts_own_heroes_and_helps_with_typos():
     data = guide.parse(page())
-    text = guide.report(data, ["zanie", "elijah and lailah", "Rolan", "Guner"], datetime(2026, 12, 22, tzinfo=timezone.utc))
-    assert "zuerst in: Rolan, Elijah & Lailah, Zanie" in text
+    text = guide.report(data, [Hero(n) for n in ("zanie", "elijah and lailah", "Rolan", "Guner")], datetime(2026, 12, 22, tzinfo=timezone.utc))
+    assert text.index("S  Rolan") < text.index("A  Elijah & Lailah") < text.index("B  Zanie")
     assert "Meinst du Gunnar?" in text
     assert "Achtung" not in text
     assert "Achtung" in guide.report(data, [], datetime(2027, 6, 1, tzinfo=timezone.utc))
 
 
 def test_failure_never_breaks_the_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(guide.update, "__defaults__", (fail,))
+    monkeypatch.setattr(guide.update, "__defaults__", (fail, lambda _: None))
     assert update_guide(DEFAULTS, tmp_path) is False
 
 
 def test_writes_text_file(tmp_path):
-    guide.update(tmp_path, ["Rolan"], page)
+    guide.update(tmp_path, ["Rolan"], fetch_all, lambda _: None)
     assert "Rolan" in (tmp_path / "guide.txt").read_text(encoding="utf-8")
+
+
+def test_kind_is_loaded_once(tmp_path):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return fetch_all(url)
+
+    for _ in range(2):
+        text = guide.update(tmp_path, ["Gunnar, Mythic+, EX5", "Zanie"], fetch, lambda _: None)
+    assert len(calls) == 3
+    assert "Gunnar (S-Level Hypogean), jetzt: Mythic+, EX+5" in text
+    assert "noch 6 weitere Kopien" in text
+    assert "Bis EX+15: noch 275 Temporal Essence" in text
+
+
+def test_kind_outage_keeps_plan(tmp_path):
+    def fetch(url):
+        return page() if url == guide.URL else fail(url)
+
+    assert "Kosten unbekannt" in guide.update(tmp_path, ["Rolan"], fetch, lambda _: None)
+
+
+def test_foreign_links_are_ignored():
+    html = page().replace("www.gacha.gg/afk-journey/characters/rolan", "evil.example/rolan")
+    assert "Rolan" not in guide.parse(html)["links"]
