@@ -540,3 +540,39 @@ def test_stage_button_needs_the_right_screen(game, tmp_path):
     with pytest.raises(BotError, match="anders aus"):
         run(game, tmp_path, "stages")
     assert log == []
+
+
+# ---- "Battle Modes" eines neuen Kontos, Texte aus dem echten Spiel ----
+
+LOCKED_MODES = [
+    ("Battle Modes", 227, 91), ("AFK Stage", 192, 679),
+    ("Reach AFK Progress", 540, 555), ("80", 541, 581), ("Honor Duel", 537, 676),
+    ("Reach AFK Progress", 885, 555), ("40", 886, 581), ("Dream Realm", 883, 676),
+    ("Reach AFK Progress", 195, 1096), ("20", 195, 1122), ("Arena", 191, 1219),
+    ("Coming Soon", 162, 1370), ("Events", 940, 1666),
+    ("Mystical", 312, 1875), ("Resonating", 615, 1877), ("Battle Modes", 464, 1888), ("Guild", 769, 1888),
+]  # fmt: skip
+
+
+def test_battle_modes_with_bar_is_no_overview(game, tmp_path):
+    game.add("modes", LOCKED_MODES)
+    game.state = "modes"
+    bot = game.bot(tmp_path)
+    assert not bot.look().is_overview()
+    bot.goto_overview()
+    assert game.state == "overview"
+
+
+@pytest.mark.parametrize(("task", "progress"), [("dream_realm", 40), ("arena", 20)])
+def test_locked_mode_names_needed_progress(game, tmp_path, task, progress):
+    game.add("modes", LOCKED_MODES)
+    with pytest.raises(NotAvailable, match=f"nötig: AFK Progress {progress}$"):
+        run(game, tmp_path, task)
+    assert [t for t in game.taps if t[0] == "modes"] == []
+
+
+def test_open_mode_next_to_locked_ones_is_opened(game, tmp_path):
+    game.add("modes", LOCKED_MODES, {(192, 679): "afk"})
+    game.add("afk", [("AFK Stage", 540, 100)])
+    game.bot(tmp_path).open_battle_mode("AFK Stages", "AFK Stage")
+    assert game.state == "afk"

@@ -309,6 +309,8 @@ class Bot:
             if hit:
                 if soon and soon.y < hit.y:
                     raise NotAvailable(f"'{names[0]}' ist noch nicht freigeschaltet")
+                if needed := self._needed_progress(screen, hit):
+                    raise NotAvailable(f"'{names[0]}' ist noch gesperrt, nötig: {needed}")
                 self.tap(hit, wait=3)
                 return
             others += screen.find("AFK Stages", "AFK Stage", "Dura's Trials", "Arena") is not None
@@ -320,6 +322,19 @@ class Bot:
                 f"'{names[0]}' fehlt unter 'Battle Modes', vermutlich noch nicht freigeschaltet"
             )
         raise BotError(f"'{names[0]}' nicht unter 'Battle Modes' gefunden.")
+
+    @staticmethod
+    def _needed_progress(screen: Screen, mode: Line) -> str | None:
+        """Gesperrte Modi tragen über dem Namen "Reach AFK Progress" und darunter eine Zahl."""
+
+        def above(line: Line) -> bool:
+            return abs(line.x - mode.x) < 120 and 0 < mode.y - line.y < 200
+
+        lock = next((ln for ln in screen.find_all("Reach AFK Progress", contains=True) if above(ln)), None)
+        if lock is None:
+            return None
+        number = next((ln.text for ln in screen.lines if ln.text.isdigit() and above(ln)), "")
+        return f"AFK Progress {number}".strip()
 
     # ---- Fehlersuche ----
 
