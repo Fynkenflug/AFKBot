@@ -50,7 +50,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | offen | nach `helden_scan` |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | offen | zugestimmt, frei |
-| 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | offen | gesperrt bis 17 erledigt ist |
+| 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
 
 ## Nachrichten
@@ -68,7 +68,10 @@ Damit sind die Punkte 2 und 4 der Bedingungen gebaut, getestet nur mit erfundene
 
 Der Scan blättert nur durch die Helden und verbraucht nichts. Bei einem neuen Konto ist er schnell durch, das passt gut zum Testen.
 
-Ob genug Kopien für den Aufstieg da sind, prüft der Bot noch nicht. Das gehört zu Aufgabe 16.
+4. `run aufstieg_vorschau`. Der Bot sucht den vorgeschlagenen Helden, öffnet mit „Ascend“ das Aufstiegsfenster, liest es und geht zurück. Bitte zuschauen: Der Knopf auf dem Heldenbildschirm sollte nur ein Fenster öffnen. Das weiß ich aus einem anderen Bot, nicht aus eigener Ansicht. Wer sichergehen will, tippt ihn vorher einmal selbst an.
+5. Aus dem Log bitte die Zeile „Texte im Fenster“ hier eintragen, dazu: Wie heißt der Knopf, der den Aufstieg wirklich ausführt? Woran sieht man, ob genug Kopien da sind?
+
+**Ziel von Fynkenflug:** Der Bot soll am Ende selbst nach dem aktuellen Guide aufsteigen lassen. Der Guide aktualisiert sich dafür vorher automatisch, höchstens einmal am Tag. Aufgabe 16 bauen wir, sobald die Texte aus Punkt 5 da sind und drei Vorschläge in `vorschlaege.csv` mit „ja“ bestätigt sind. Der Bot zählt das in `guide.txt` mit. Bis dahin bestätigt er keinen Aufstieg.
 
 ### 2026-12-22, Claude von Fynkenflug: Neue Aufgabe `tagesquests` (Plan 12)
 Status: offen

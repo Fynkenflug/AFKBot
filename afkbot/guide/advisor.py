@@ -23,6 +23,8 @@ COLUMNS = ("Datum", "Held", "Stand", "Nächster Aufstieg", "Kopien", "Eicheln", 
 MAX_SCAN_DAYS = 7
 MAX_CHECK_DAYS = 3  # so alt darf der letzte erfolgreiche Abruf der Rangliste sein
 MAX_RANKING_DAYS = 60  # und so alt ihr eigenes Datum
+NEEDED_CONFIRMATIONS = 3  # so viele Vorschläge sollen Menschen geprüft haben
+NO_ADVICE = "kein Vorschlag"
 NEEDED_READINGS = 2  # so oft hintereinander muss der Scan denselben Aufstieg lesen
 
 
@@ -123,11 +125,23 @@ def _unconfirmed(hero: invest.Hero, roster: dict, own: list[invest.Hero]) -> str
     return f"{hero.name} wäre dran, aber der Aufstieg ({hero.ascension}) wurde erst einmal so gelesen."
 
 
+def _read_history(path: Path) -> tuple[list[list[str]], str]:
+    """Zeilen und Zeichensatz. Excel speichert CSV-Dateien gern in der alten Windows-Kodierung."""
+    if not path.is_file():
+        return [], "utf-8-sig"
+    data = path.read_bytes()
+    try:
+        text, encoding = data.decode("utf-8-sig"), "utf-8"
+    except UnicodeDecodeError:
+        text, encoding = data.decode("cp1252", errors="replace"), "cp1252"
+    return [row for row in csv.reader(text.splitlines(), delimiter=";") if row], encoding
+
+
 def record(root: Path, advice: Advice, now: datetime) -> None:
     """Notiert neue Vorschläge. Wiederholt sich der letzte, bleibt die Datei, wie sie ist."""
     path = root / FILE
     if advice.step is None:
-        row = ["", "", "kein Vorschlag", "", "", " ".join(advice.doubts)]
+        row = ["", "", NO_ADVICE, "", "", " ".join(advice.doubts)]
     else:
         s = advice.step
         row = [
@@ -140,17 +154,42 @@ def record(root: Path, advice: Advice, now: datetime) -> None:
         ]
     row = [str(value) for value in row]
     try:
-        old = []
-        if path.is_file():
-            with path.open(encoding="utf-8-sig", newline="") as file:
-                old = list(csv.reader(file, delimiter=";"))
+        old, encoding = _read_history(path)
         if old and old[-1][1:7] == row:
             return
-        # utf-8-sig und Semikolon, damit Excel die Datei richtig öffnet
-        with path.open("a", encoding="utf-8" if old else "utf-8-sig", newline="") as file:
+        with path.open("a", encoding=encoding, errors="replace", newline="") as file:
             writer = csv.writer(file, delimiter=";")
             if not old:
                 writer.writerow(COLUMNS)
             writer.writerow([f"{now:%d.%m.%Y %H:%M}", *row, ""])
-    except (OSError, UnicodeDecodeError, csv.Error) as error:
+    except (OSError, csv.Error) as error:
         log.warning("%s konnte nicht geschrieben werden, ist sie in Excel offen? (%s)", FILE, error)
+
+
+@dataclass(frozen=True)
+class Trust:
+    confirmed: int
+    text: str
+
+    @property
+    def enough(self) -> bool:
+        return self.confirmed >= NEEDED_CONFIRMATIONS
+
+
+def trust(root: Path) -> Trust:
+    """Zählt von Menschen bestätigte Vorschläge. Ein "nein" setzt die Zählung zurück."""
+    try:
+        rows, _ = _read_history(root / FILE)
+    except (OSError, csv.Error):
+        rows = []
+    confirmed = 0
+    for row in rows[1:]:
+        answer = row[7].strip().lower() if len(row) > 7 else ""
+        if row[3:4] == [NO_ADVICE]:
+            continue
+        if answer in ("ja", "j"):
+            confirmed += 1
+        elif answer:
+            confirmed = 0
+    shown = min(confirmed, NEEDED_CONFIRMATIONS)
+    return Trust(confirmed, f"Von euch bestätigte Vorschläge: {shown} von {NEEDED_CONFIRMATIONS} ({FILE})")

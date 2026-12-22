@@ -40,6 +40,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“) |
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen (im Standardlauf alle sieben Tage) |
+| `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `saison_stages` | Saison-Stages |
 
@@ -105,6 +106,8 @@ Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln steh
 ### Probelauf für Aufstiege
 
 Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Er tippt dafür im Spiel nichts an. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.
+
+`starten.bat aufstieg_vorschau` geht einen Schritt weiter: Der Bot aktualisiert den Guide, sucht den Helden im Spiel, prüft seinen Aufstieg noch einmal und öffnet das Aufstiegsfenster. Er liest es, speichert ein Bild und geht zurück. Bestätigen kann er noch nicht.
 
 Keinen Vorschlag gibt es, wenn etwas unklar ist, zum Beispiel:
 

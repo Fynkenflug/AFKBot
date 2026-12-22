@@ -132,3 +132,29 @@ def test_shown_in_guide_text(tmp_path):
     assert "Probelauf: Der Bot würde gerade niemanden aufsteigen lassen." in text
     assert read_csv(tmp_path)[1][3] == "kein Vorschlag"
     assert web.URL in text
+
+
+def test_trust_counts_human_answers(tmp_path):
+    path = tmp_path / advisor.FILE
+    line = "22.12.2026 18:00;Rolan;Supreme;Supreme+;4;0;Ziel;{}\n"
+    none = f"22.12.2026 18:00;;;{advisor.NO_ADVICE};;;Grund;\n"
+    assert advisor.trust(tmp_path).confirmed == 0
+    path.write_text(
+        "Kopf\n" + line.format("ja") + none + line.format("") + line.format("Ja "), encoding="utf-8"
+    )
+    assert advisor.trust(tmp_path).confirmed == 2
+    assert "2 von 3" in advisor.trust(tmp_path).text
+    with path.open("a", encoding="utf-8") as file:
+        file.write(line.format("nein") + line.format("ja"))
+    assert advisor.trust(tmp_path).confirmed == 1
+    assert not advisor.trust(tmp_path).enough
+
+
+def test_file_saved_by_excel_stays_usable(tmp_path):
+    advisor.record(tmp_path, advise(roster()), NOW)
+    path = tmp_path / advisor.FILE
+    path.write_bytes(path.read_text(encoding="utf-8-sig").encode("cp1252"))
+    advisor.record(tmp_path, advise({}), NOW)
+    text = path.read_bytes().decode("cp1252")
+    assert "Nächster Aufstieg" in text
+    assert "kein Vorschlag" in text

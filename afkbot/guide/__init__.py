@@ -7,6 +7,7 @@ Das Ergebnis ist nur eine Empfehlung in guide.txt. Aus dem Netz wird nichts
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -15,11 +16,22 @@ from . import advisor, store
 from .report import make_plan, report
 from .web import GuideError
 
-__all__ = ["GuideError", "report", "update"]
+__all__ = ["GuideError", "State", "load", "report", "update"]
 
 
-def update(root: Path, own: list[str], fetch=None, pause=time.sleep, phase: str = "auto") -> str:
-    """Aktualisiert die Liste und schreibt guide.txt."""
+@dataclass
+class State:
+    """Aktueller Guide zusammen mit den eigenen Helden und dem nächsten Vorschlag."""
+
+    guide: dict
+    heroes: list[invest.Hero]
+    roster: dict
+    advice: advisor.Advice
+    warning: str
+
+
+def load(root: Path, own: list[str], fetch=None, pause=time.sleep, phase: str = "auto") -> State:
+    """Aktualisiert die Rangliste, falls sie älter als einen Tag ist, und wertet sie aus."""
     if phase not in ("auto", *invest.PHASES):
         raise ValueError(f"guide.phase muss auto, {', '.join(invest.PHASES)} sein, nicht {phase!r}")
     roster = store.load_roster(root)
@@ -28,13 +40,19 @@ def update(root: Path, own: list[str], fetch=None, pause=time.sleep, phase: str 
     path = root / store.RANKING_FILE
     guide, warning = store.refresh(path, fetch)
     store.add_kinds(guide, heroes, path, fetch, pause)
-    text = report(guide, heroes, scanned=roster, wanted_phase=phase)
     now = datetime.now()
     advice = advisor.advise(guide, make_plan(guide, heroes), heroes, roster, entries, phase, now)
-    text += "\n\n" + "\n".join(advice.lines())
     if heroes:
         advisor.record(root, advice, now)
-    if warning:
-        text += f"\n\nHinweis: {warning}"
+    return State(guide, heroes, roster, advice, warning)
+
+
+def update(root: Path, own: list[str], fetch=None, pause=time.sleep, phase: str = "auto") -> str:
+    """Aktualisiert alles und schreibt guide.txt."""
+    state = load(root, own, fetch, pause, phase)
+    text = report(state.guide, state.heroes, scanned=state.roster, wanted_phase=phase)
+    text += "\n\n" + "\n".join([*state.advice.lines(), f"  {advisor.trust(root).text}"])
+    if state.warning:
+        text += f"\n\nHinweis: {state.warning}"
     (root / "guide.txt").write_text(text + "\n", encoding="utf-8")
     return text

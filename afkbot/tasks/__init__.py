@@ -1,6 +1,6 @@
 """Alle Aufgaben: Name -> (Beschreibung, Funktion)."""
 
-from . import arena, dailies, dream_realm, guild, heroes, open_quests, roster, stages
+from . import arena, ascend, dailies, dream_realm, guild, heroes, open_quests, roster, stages
 
 TASKS = {
     "belohnungen": ("AFK-Belohnungen und kostenlose Instant-AFK abholen", dailies.afk_rewards),
@@ -16,6 +16,7 @@ TASKS = {
     "leveln": ("Haupthelden gemeinsam leveln", heroes.level_up),
     "ausruestung": ("Bessere Ausrüstung anlegen", heroes.equip),
     "helden_scan": ("Eigene Helden für den Guide auslesen", roster.scan),
+    "aufstieg_vorschau": ("Nächsten Aufstieg im Spiel ansehen, ohne ihn zu bestätigen", ascend.preview),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),
 }
