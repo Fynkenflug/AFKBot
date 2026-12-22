@@ -12,8 +12,8 @@ from pathlib import Path
 
 import cv2
 
-from .errors import BotError, SetupError
-from .vision import FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches
+from .errors import BotError, NotAvailable, SetupError
+from .vision import BAR, FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches
 
 log = logging.getLogger("afkbot")
 
@@ -262,16 +262,33 @@ class Bot:
 
     def open_menu(self, entry: str) -> None:
         """Öffnet einen Eintrag im Menü unten rechts."""
+        if not self.look().menu_open():
+            self.open_from_overview(MENU, "Menü")
+        # Bei offenem Menü liegt auf dem Punkt MENU ein Hinweis-Knopf, also nicht noch einmal tippen.
+        if not self.wait_until(lambda s: s.menu_open(), timeout=8):
+            raise BotError("Das Menü hat sich nicht geöffnet.")
+        hit = self.wait_for(entry, timeout=4)
+        if hit is None:
+            self.save_debug("menueeintrag_fehlt")
+            raise NotAvailable(f"'{entry}' fehlt im Menü, vermutlich noch nicht freigeschaltet")
+        self.tap(hit, wait=2.5)
+
+    def open_from_overview(self, point: tuple[int, int], name: str, label: str | None = None) -> None:
+        """Tippt in der Menüleiste und wiederholt das, falls ein Tipp verloren geht."""
         self.goto_overview()
-        self.tap(MENU)
-        self.tap(self.need(entry), wait=2.5)
+        if label and self.look().find(label, region=BAR, contains=True) is None:
+            raise NotAvailable(f"'{name}' fehlt in der Leiste, vermutlich noch nicht freigeschaltet")
+        for _ in range(3):
+            self.tap(point, wait=3)
+            if self.wait_until(lambda s: not s.is_overview(), timeout=6):
+                return
+            log.info("'%s' ist noch zu, tippe noch einmal.", name)
+        raise BotError(f"'{name}' hat sich nicht geöffnet.")
 
     def open_battle_mode(self, *names: str, tab: str | None = None) -> None:
         """Öffnet einen Modus unter 'Battle Modes' und scrollt bei Bedarf."""
-        self.goto_overview()
-        self.tap(BATTLE_MODES, wait=3)
-        if not self.wait_until(lambda s: not s.is_overview(), timeout=10):
-            raise BotError("'Battle Modes' hat sich nicht geöffnet.")
+        self.open_from_overview(BATTLE_MODES, "Battle Modes")
+        others = 0
         if tab:
             self.tap(self.need(tab, region=(0, 0.75, 1, 1), contains=True), wait=2.5)
         for _ in range(5):
@@ -280,11 +297,17 @@ class Bot:
             soon = screen.find("Coming Soon", contains=True)
             if hit:
                 if soon and soon.y < hit.y:
-                    raise BotError(f"'{names[0]}' ist noch nicht freigeschaltet.")
+                    raise NotAvailable(f"'{names[0]}' ist noch nicht freigeschaltet")
                 self.tap(hit, wait=3)
                 return
+            others += screen.find("AFK Stages", "AFK Stage", "Dura's Trials", "Arena") is not None
             self.device.swipe(540, 1200, 540, 700, 1500)
             self.sleep(2)
+        self.save_debug("modus_fehlt")
+        if others:  # die Liste war lesbar, der Modus steht nur nicht darin
+            raise NotAvailable(
+                f"'{names[0]}' fehlt unter 'Battle Modes', vermutlich noch nicht freigeschaltet"
+            )
         raise BotError(f"'{names[0]}' nicht unter 'Battle Modes' gefunden.")
 
     # ---- Fehlersuche ----

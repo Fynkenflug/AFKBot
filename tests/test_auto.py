@@ -9,7 +9,7 @@ import pytest
 import afkbot.auto as auto_module
 from afkbot import bluestacks, discord, runner, schedule
 from afkbot.config import DEFAULTS
-from afkbot.errors import BotError, DeviceError, SetupError
+from afkbot.errors import BotError, DeviceError, NotAvailable, SetupError
 from afkbot.runner import Result, Run, run_with_reconnect, single_instance
 from afkbot.tasks import TASKS
 
@@ -68,6 +68,19 @@ def test_stops_after_many_failures(game, tmp_path, tasks):
     assert "hintereinander" in run.aborted
     assert run.open() == ["events", "quests"]
     assert all(r.attempts == 1 for r in run.results.values())
+
+
+def test_locked_features_do_not_count_as_failures(game, tmp_path, tasks):
+    names = ["post", "freunde", "arena", "gilde", "dream_realm", "quests"]
+    tasks(**{n: failing(9, NotAvailable("fehlt")) for n in names[:-1]}, quests=failing(0))
+    run = Run(names)
+    run.execute(game.bot(tmp_path))
+    assert not run.failed()
+    assert not run.aborted
+    assert run.results["post"].attempts == 1
+    text = discord.report(run, 1)
+    assert "1 geschafft, 0 fehlgeschlagen, 5 übersprungen" in text
+    assert "⏭️ Post: fehlt" in text
 
 
 def test_time_limit(game, tmp_path, tasks):

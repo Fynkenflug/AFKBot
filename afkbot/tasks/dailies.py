@@ -39,10 +39,7 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
 
 
 def afk_rewards(bot: Bot) -> None:
-    bot.goto_overview()
-    bot.tap(AFK_PROGRESS, wait=4)
-    if not bot.wait_until(lambda s: not s.is_overview(), timeout=10):
-        raise BotError("'AFK Progress' hat sich nicht geöffnet.")
+    bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
     if not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
     for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen

@@ -12,8 +12,6 @@ def rewards(bot: Bot) -> None:
     if bot.tap_point((830, 1670), "Quest", "Daily", "Weekly", wait=2.5):  # Reiter "Guild Quests"
         claimed = claim_visible(bot)
 
-    bot.goto_overview()
-    bot.tap(GUILD, wait=4)
-    if bot.wait_until(lambda s: not s.is_overview(), timeout=10):
-        claimed += claim_visible(bot)
+    bot.open_from_overview(GUILD, "Guild", label="Guild")
+    claimed += claim_visible(bot)
     bot.note(f"{claimed} Gilden-Knöpfe angetippt")

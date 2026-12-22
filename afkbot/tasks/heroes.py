@@ -27,9 +27,8 @@ CLASS_AREA = (216, 768, 864, 1536)
 
 
 def open_hall(bot: Bot) -> None:
-    bot.goto_overview()
-    bot.tap(HALL, wait=4)
-    if not bot.wait_until(lambda s: not s.is_overview() and s.find(*HALL_LABELS)):
+    bot.open_from_overview(HALL, "Resonating Hall", label="Resonating")
+    if not bot.wait_until(lambda s: s.find(*HALL_LABELS)):
         raise BotError("Die Resonating Hall hat sich nicht geöffnet.")
 
 

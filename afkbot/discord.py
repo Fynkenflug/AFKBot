@@ -45,17 +45,21 @@ def save_url(root: Path, url: str) -> None:
 
 
 def report(run: Run, minutes: float) -> str:
-    good = sum(r.ok for r in run.results.values())
+    good = sum(r.ok and not r.skipped for r in run.results.values())
+    skipped = sum(r.skipped for r in run.results.values())
     failed = [r for r in run.results.values() if not r.ok]
     state = "abgebrochen" if run.aborted else "fertig"
     lines = [f"**AFKBot {state}** nach {minutes:.0f} Minuten: {good} geschafft, {len(failed)} fehlgeschlagen"]
+    if skipped:
+        lines[0] += f", {skipped} übersprungen"
     if run.aborted:
         lines.append(f"Grund: {run.aborted}")
     for result in run.results.values():
         title = TASKS[result.name][0] if result.name in TASKS else "Spielstart"
         text = "; ".join(result.notes) if result.ok else result.error
+        mark = "⏭️" if result.skipped else "✅" if result.ok else "❌"
         again = " (im zweiten Versuch)" if result.ok and result.attempts > 1 else ""
-        lines.append(f"{'✅' if result.ok else '❌'} {title}{again}" + (f": {text}" if text else ""))
+        lines.append(f"{mark} {title}{again}" + (f": {text}" if text else ""))
     if missing := run.open():
         lines.append("Nicht mehr drangekommen: " + ", ".join(missing))
     message = "\n".join(lines)

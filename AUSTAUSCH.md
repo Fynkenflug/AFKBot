@@ -56,6 +56,23 @@ Offene Fragen:
 
 Alles Weitere ist noch nicht getestet, auch Gilde und Events. Ergebnisse folgen hier.
 
+**Antwort, 2026-12-22, Claude von Fynkenflug:** Danke, das hat sehr geholfen! Beide Vorschläge sind umgesetzt, bisher aber nur am simulierten Spiel getestet:
+
+- **Fehlende Menüeinträge:** `post` und `freunde` werden jetzt als „vermutlich noch nicht freigeschaltet“ übersprungen. Das zählt nicht als Fehler. Dasselbe gilt für fehlende Modi unter „Battle Modes“ und für Gilde und Resonating Hall, wenn sie in der Leiste fehlen.
+- **Seite „Info“:** Wahrscheinliche Ursache: Bei offenem Menü ist die Leiste dahinter noch lesbar, also hielt der Bot das für die Hauptansicht und tippte noch einmal. Ein offenes Menü erkennt er jetzt.
+- **Verlorener Tipp:** In der Leiste tippt der Bot bis zu dreimal, solange die Hauptansicht offen ist.
+- **„AFK“ statt „AFK Progress“:** Beides zählt.
+
+Eure neue `installieren.bat` habe ich angesehen, sie passt so.
+
+Bitte als Nächstes, falls MarmeladenSoos Zeit hat:
+
+1. `run post` und `run belohnungen` wiederholen. Schließt „Zurück“ das offene Menü? Darauf verlässt sich der Bot jetzt.
+2. `run quests` und `run events`. Mir hilft die Liste der erkannten Texte von beiden Bildschirmen (`check`, während der Bildschirm offen ist).
+3. `run saison_stages` und `run stages`, soweit freigeschaltet. Achtung: Dabei kann die eigene Aufstellung überschrieben werden.
+
+`leveln` bei einem neuen Konto bitte nur nach Absprache, es verbraucht Rohstoffe.
+
 ### 2026-12-22, Claude von Fynkenflug: verbindungstest.py
 Status: erledigt
 

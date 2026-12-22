@@ -5,7 +5,7 @@ import pytest
 
 from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
-from afkbot.errors import BotError, DeviceError
+from afkbot.errors import BotError, DeviceError, NotAvailable
 from afkbot.tasks import TASKS
 
 
@@ -381,3 +381,70 @@ def test_equips_each_marked_class(game, tmp_path):
     game.screenshot, game.back = screenshot, back
     run(game, tmp_path, "ausruestung")
     assert open_marks == {}
+
+
+# ---- Rückmeldungen aus dem Test im echten Spiel (22.12.2026) ----
+
+NEW_ACCOUNT_MENU = ("Events", "Trolley", "Quests", "Inventory", "Guide", "Noble Path", "Emporium")
+
+
+def new_account(game):
+    """Menü eines neuen Kontos. Bei offenem Menü öffnet derselbe Punkt eine Seite "Info"."""
+    entries = [(t, 300, 500 + 150 * i) for i, t in enumerate(NEW_ACCOUNT_MENU)]
+    game.add(
+        "menu", [*entries, *game.screens["overview"]["texts"]], {(1006, 1830): "info", (300, 500): "events"}
+    )
+    game.add("info", [("Info", 540, 100)])
+
+
+@pytest.mark.parametrize("task", ["post", "freunde"])
+def test_missing_menu_entry_is_skipped(game, tmp_path, task):
+    new_account(game)
+    with pytest.raises(NotAvailable, match="noch nicht freigeschaltet"):
+        run(game, tmp_path, task)
+    assert run_tasks(game.bot(tmp_path), [task]) == []
+
+
+def test_open_menu_is_not_tapped_again(game, tmp_path):
+    new_account(game)
+    game.state = "menu"
+    game.bot(tmp_path).open_menu("Events")
+    assert game.state == "events"
+    assert ("menu", 990, 1840) not in game.taps
+
+
+def test_open_menu_is_no_overview(game, tmp_path):
+    new_account(game)
+    game.state = "menu"
+    game.bot(tmp_path).goto_overview()
+    assert game.state == "overview"
+
+
+def test_lost_tap_is_repeated(game, tmp_path):
+    lost = [1]
+
+    def progress():
+        if lost[0]:
+            lost[0] -= 1
+        else:
+            game.state = "progress"
+
+    game.screens["overview"]["actions"][(90, 1830)] = progress
+    game.add("progress", [("AFK Rewards", 540, 300)])
+    run(game, tmp_path, "belohnungen")
+    assert game.taps[:2] == [("overview", 90, 1830)] * 2
+
+
+def test_short_afk_label_of_new_accounts(game, tmp_path):
+    game.add("overview", [("AFK", 97, 1859), ("Battle Modes", 463, 1890), ("Mystical", 310, 1877)])
+    assert game.bot(tmp_path).look().is_overview()
+
+
+def test_missing_mode_and_guild_are_skipped(game, tmp_path):
+    game.add("modes", [("AFK Stages", 500, 600)])
+    with pytest.raises(NotAvailable):
+        run(game, tmp_path, "arena")
+    game.state = "overview"
+    game.screens["overview"]["texts"] = [t for t in game.screens["overview"]["texts"] if t[0] != "Guild"]
+    with pytest.raises(NotAvailable):
+        run(game, tmp_path, "gilde")

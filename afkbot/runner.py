@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .bot import Bot
-from .errors import BotError, DeviceError, SetupError
+from .errors import BotError, DeviceError, NotAvailable, SetupError
 from .tasks import TASKS
 
 log = logging.getLogger("afkbot")
@@ -30,6 +30,7 @@ class Result:
     error: str = ""
     picture: Path | None = None
     attempts: int = 1
+    skipped: bool = False  # im Spiel noch nicht freigeschaltet
 
 
 @dataclass
@@ -79,6 +80,10 @@ class Run:
             TASKS[name][1](bot)
         except DeviceError:
             raise
+        except NotAvailable as problem:
+            log.info("Übersprungen: %s", problem)
+            self.results[name] = Result(name, True, [str(problem)], attempts=attempts, skipped=True)
+            return True
         except BotError as problem:
             error = str(problem)
         except Exception as problem:  # ein Programmfehler soll nicht den ganzen Lauf beenden

@@ -22,6 +22,13 @@ BOTTOM = (0.0, 0.8, 1.0, 1.0)
 
 Region = tuple[float, float, float, float]
 
+BAR = (0.0, 0.93, 1.0, 1.0)
+# Einträge im Menü unten rechts. Neue Konten sehen nur einen Teil davon.
+MENU_ENTRIES = (
+    "Friends", "Mail", "Quests", "Events", "Noble Path",
+    "Trolley", "Inventory", "Guide", "Emporium",
+)  # fmt: skip
+
 
 @dataclass(frozen=True)
 class Line:
@@ -127,10 +134,15 @@ class Screen:
 
     def is_overview(self) -> bool:
         """Hauptansicht mit der Menüleiste am unteren Rand."""
-        bar = (0.0, 0.93, 1.0, 1.0)
-        others = ("AFK Progress", "Mystical", "Resonating", "Guild")
-        found = sum(self.find(o, region=bar, contains=True) is not None for o in others)
-        return self.find("Battle Modes", region=bar) is not None and found >= 2
+        if self.menu_open():
+            return False  # die Leiste kann hinter dem Menü sichtbar bleiben
+        # Neue Konten zeigen nur "AFK" statt "AFK Progress".
+        others = ("AFK", "Mystical", "Resonating", "Guild")
+        found = sum(self.find(o, region=BAR, contains=True) is not None for o in others)
+        return self.find("Battle Modes", region=BAR) is not None and found >= 2
+
+    def menu_open(self) -> bool:
+        return sum(self.find(entry) is not None for entry in MENU_ENTRIES) >= 3
 
     def popup(self) -> Popup | None:
         return self._icon_popup() or self._text_popup()
