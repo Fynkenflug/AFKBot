@@ -52,6 +52,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
+| 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | in Arbeit, Branch `testhelfer` |
 
 ## Nachrichten
 
