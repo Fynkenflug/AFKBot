@@ -614,3 +614,29 @@ def test_guide_card_is_closed(game, tmp_path, before):
     run(game, tmp_path, "stages", kampf={"aufstellungen": 0, "versuche": 1})
     assert log == ["afk", "win", "loss"]
     assert [t for t in game.taps if t[0] == "card"] == []
+
+
+# ---- Kontoseite: dort stehen "Log Out" und "Delete Account" ----
+
+ACCOUNT_PAGE = [
+    ("< User Center", 124, 33), ("Contact Support", 227, 792), ("Delete Account", 218, 877),
+    ("Switch Accounts", 539, 1002), ("Log Out", 540, 1109),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_account_page_is_left_without_tapping(game, tmp_path, running):
+    game.add("account", ACCOUNT_PAGE)
+    game.state, game.running = "account", running
+    game.bot(tmp_path).goto_overview()
+    assert game.state == "overview"
+    assert game.taps == []
+
+
+def test_stuck_account_page_is_an_error(game, tmp_path):
+    game.add("account", ACCOUNT_PAGE)
+    game.state = "account"
+    game.back = lambda: None
+    with pytest.raises(BotError, match="Kontoseite"):
+        game.bot(tmp_path).look()
+    assert game.taps == []

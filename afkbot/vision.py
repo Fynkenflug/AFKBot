@@ -149,6 +149,11 @@ class Screen:
     def menu_open(self) -> bool:
         return sum(self.find(entry) is not None for entry in MENU_ENTRIES) >= 3
 
+    def account_page(self) -> bool:
+        """Kontoseite des Spiels mit "Log Out" und "Delete Account". Dort darf der Bot nichts antippen."""
+        entries = ("User Center", "Switch Accounts", "Log Out", "Delete Account")
+        return sum(self.find(entry) is not None for entry in entries) >= 2
+
     def popup(self) -> Popup | None:
         return self._icon_popup() or self._text_popup()
 
