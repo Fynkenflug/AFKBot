@@ -67,6 +67,8 @@ Neu:
 - Fragt das Spiel nach „Zurück“, ob es beendet werden soll, und ist die Menüleiste zu sehen, gilt das als Hauptansicht, egal was unten links steht.
 - `hourglass.open_afk_screen()` öffnet Truhe und Sanduhr für `belohnungen` und `sanduhr`. Landet der Tipp im laufenden Kampf, schaltet der Bot Auto Battle ab, wartet das Kampfende ab und versucht es noch einmal.
 
+**Nachtrag, 21:15 Uhr:** Im Spiel erkennt der Bot die Hauptansicht jetzt und öffnet den Bildschirm mit der Truhe. Dann brach er aber mit „noch nicht freigeschaltet“ ab. `open_from_overview()` suchte „unlock“ auch auf dem schon geöffneten Bildschirm. Der Hinweis zählt jetzt nur noch, solange die Hauptansicht zu sehen ist. Wo genau das Wort steht, wissen wir nicht, davon gibt es kein Bild. `belohnungen` meldet nun, ob ein Belohnungsfenster kam, und speichert sonst das Bild `truhe`.
+
 Noch nicht im Spiel gesehen: was ein Tipp auf „Auto Progress“ wirklich öffnet. Der dritte Punkt ist deshalb eine Vermutung und nur am simulierten Spiel geprüft.
 
 **Zweiter `helden_scan`** (20:51 Uhr): 13 Helden, bei keinem fehlt Aufstieg oder EX-Stufe. Die sieben vom ersten Lauf wurden gleich gelesen, Koko also zweimal als Elite+. Neu dabei: Solise und Lily May (Epic), Thador, Silven, Shadewing und Bonnie (Elite), alle EX+0. Einmal kam zwischen Antandra und Solise ein `held_unbekannt`.
@@ -532,6 +534,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Test |
 | 22.12., 21:10 | M | Hauptansicht auch bei „Auto Progress“ und nach der Frage zum Beenden erkennen, laufendes Auto Battle vor Truhe und Sanduhr abschalten | `vision.py`, `bot.py`, `tasks/stages.py`, `tasks/hourglass.py`, `tasks/dailies.py` | Bild (Beschriftung), sonst Test |
 | 22.12., 20:50 | M | Echte Frage der Sanduhr bestätigen: Hamster und orange Schrift sind kein Preis-Symbol, „Don't remind“ dort nie ankreuzen. Ergebnisse vom Abend eingetragen. | `vision.py`, `bot.py` | Bild |
 | 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Spiel, Scan und Truhe laufen |

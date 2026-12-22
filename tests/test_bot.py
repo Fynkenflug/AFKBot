@@ -499,6 +499,23 @@ def test_rewards_while_auto_battle_runs(game, tmp_path):
     assert ("progress", 520, 1420) in game.taps
 
 
+def test_word_unlock_on_opened_screen_is_no_lock(game, tmp_path):
+    """Der offene Bildschirm mit der Truhe enthielt "Unlock", der Bot brach deshalb ab (22.12.2026)."""
+    texts = [("Unlock", 757, 760), ("Battle", 538, 1603), ("Resonating Hall", 538, 1842)]
+    game.add("progress", texts, {(520, 1420): "reward"})
+    game.add("reward", [("Tap to close", 540, 1750)], {(540, 1750): "progress"})
+    bot = game.bot(tmp_path)
+    TASKS["belohnungen"][1](bot)
+    assert ("progress", 520, 1420) in game.taps
+    assert "AFK-Belohnungen abgeholt" in bot.notes
+
+
+def test_unseen_reward_leaves_a_picture(game, tmp_path):
+    game.add("progress", [("Resonating Hall", 538, 1842)])
+    TASKS["belohnungen"][1](game.bot(tmp_path))
+    assert list((tmp_path / "debug").glob("*truhe.png"))
+
+
 def test_missing_mode_and_guild_are_skipped(game, tmp_path):
     game.add("modes", [("AFK Stages", 500, 600)])
     with pytest.raises(NotAvailable):

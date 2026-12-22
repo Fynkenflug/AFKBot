@@ -41,9 +41,17 @@ def afk_rewards(bot: Bot) -> None:
     hourglass.open_afk_screen(bot)
     if not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
+    collected = False
     for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen
-        if not bot.close_reward(timeout=2) and not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
+        if bot.close_reward(timeout=2):
+            collected = True
+        elif not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
             break
+    if collected:
+        bot.note("AFK-Belohnungen abgeholt")
+    else:
+        bot.save_debug("truhe")
+        bot.note("Kein Belohnungsfenster gesehen, Bild siehe Ordner debug")
     if hourglass.reserved_for_evening(bot.data_dir):
         log.info("Die Sanduhr bleibt für das Tagesende.")
     elif used := hourglass.use_free(bot, limit=3):

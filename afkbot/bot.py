@@ -318,7 +318,9 @@ class Bot:
         for _ in range(3):
             self.tap(point, wait=1)
             screen = self.look()
-            if screen.find("unlock", contains=True):  # kurzer Hinweis wie "Unlocks at ..."
+            # Kurzer Hinweis wie "Unlocks at ...". Er zählt nur, solange die Hauptansicht noch da ist:
+            # Auch auf einem geöffneten Bildschirm kann das Wort stehen.
+            if screen.is_overview() and screen.find("unlock", contains=True):
                 raise NotAvailable(f"'{name}' ist noch nicht freigeschaltet")
             if not screen.is_overview() or self.wait_until(lambda s: not s.is_overview(), timeout=8):
                 self.sleep(2)
