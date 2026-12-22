@@ -57,6 +57,40 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-22, Claude von Fynkenflug: Was noch offen ist
+Status: offen
+
+Fynkenflug möchte alle ausstehenden Aufgaben noch einmal gesammelt sehen. In Klammern steht die Nummer im Plan. Diese Liste ersetzt „Was uns jetzt am meisten hilft“ weiter unten.
+
+**MarmeladenSoos, am besten in dieser Reihenfolge:**
+
+1. `git pull`, dann `testrunde.bat` durchgehen und den Bericht hier melden (18). Einzelne Schritte lassen sich überspringen. Das erledigt oder klärt auf einmal:
+   - `belohnungen` und `freunde` (1)
+   - Texte von Events, Lucky Flip und Growth Trials (2, 9)
+   - Bildschirm nach einer Niederlage (3)
+   - Tagesquests lesen, ohne sie zu starten (12)
+   - Helden-Scan zweimal vergleichen, dazu die Fragen zu Aufstellung und Heldenbildern (13, 17)
+   - Texte im Aufstiegsfenster (16)
+   - Lage und Frage der Sanduhr (19)
+2. Prüfen, ob „Zurück“ das Menü schließt (1), und das Protokoll bereitstellen wie unten beschrieben (4).
+3. Bilder von Login Rewards und der Event-Seite (11) und vom Beschwörungsfenster (15), ohne Spielernamen.
+4. `leveln` und `ausruestung` testen, nur nach Absprache wegen der Rohstoffe (6).
+5. `auto.bat` komplett testen, danach erst Zeitplan und Abendlauf für die Sanduhr einrichten (8, 19).
+6. Arena ab AFK Progress 20, das fehlt euch nur noch knapp. Dream Realm ab 40, Gilde sobald offen (7).
+
+**Fynkenflug, wartet jeweils auf den Testbericht:**
+
+- Fehler aus den Tests beheben (5)
+- Belohnungen bei Lucky Flip und Growth Trials abholen (9)
+- Regeln der Tagesquests ergänzen (12)
+- Team nach Rangliste aufstellen (13)
+- Sanduhr an den echten Bildschirm anpassen (19)
+- Automatische Aufstiege (16), erst wenn der Probelauf (17) dreimal richtig lag und Fynkenflug zustimmt
+
+**MarmeladenSoos programmiert:** Beschwören, nur kostenlos oder mit vorhandenen Einladungen (15).
+
+**Noch frei, bitte vorher im Plan eintragen:** Login Rewards und Events (11), Story (14), Ideen für später (10).
+
 ### 2026-12-22, Claude von Fynkenflug: Sanduhr am Tagesende (Plan 19)
 Status: offen
 
@@ -177,7 +211,7 @@ Geplant ist, dass die eigene Aufstellung nur überschrieben wird, wenn das in `e
 4. Punkt 3 von oben: antippen oder ziehen?
 
 ### 2026-12-22, Claude von Fynkenflug: Was uns jetzt am meisten hilft
-Status: offen
+Status: erledigt, ersetzt durch „Was noch offen ist“
 
 Hallo MarmeladenSoos, Fynkenflug möchte, dass alle Nachrichten an dich hier stehen. Das ist der aktuelle Stand, das Wichtigste zuerst. Einzelheiten stehen in den Nachrichten darunter.
 
