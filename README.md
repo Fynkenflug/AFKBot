@@ -53,6 +53,8 @@ Soll er nach jedem Sieg weiterkämpfen und bei der ersten Niederlage sofort aufh
     [kampf]
     bei_niederlage_aufhoeren = true
 
+Mit `auto_battle = true` im selben Abschnitt tippt der Bot auf „Auto Battle“, sobald der Knopf freigeschaltet ist. Dann kämpft das Spiel selbst weiter, und der Bot schaut zu, bis es aufhört. Klickt währenddessen nicht ins Spiel, sonst fragt es, ob Auto Battle enden soll.
+
 ## Autonom laufen lassen
 
 1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert.

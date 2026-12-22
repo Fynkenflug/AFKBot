@@ -49,7 +49,13 @@ HARMLESS = (
 # Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5"
 COUNTS = re.compile(r"\d+\s*(?:minutes?|hours?|days?)|attempts?\s*:?\s*\d+|\d+\s*/\s*\d+", re.I)
 # Bekannte Rückfragen, die abgelehnt werden.
-UNWANTED = ("exit the game", "want to exit", "Heading to Homestead", "Heading to World")
+UNWANTED = (
+    "exit the game",
+    "want to exit",
+    "Heading to Homestead",
+    "Heading to World",
+    "Turn off Auto Battle mode",
+)
 
 
 class PopupResult(Enum):

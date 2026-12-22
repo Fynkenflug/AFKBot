@@ -708,3 +708,115 @@ def test_short_misreading_of_the_bar_does_not_count_as_opened(game, tmp_path):
     game.add("afk", [("Resonating Hall", 540, 1850)])
     game.bot(tmp_path).open_battle_mode("AFK Stage")
     assert (game.state, len(taps)) == ("afk", 2)
+
+
+# ---- "Auto Battle" des Spiels, Bildschirme aus dem echten Spiel ----
+
+AUTO = {"auto_battle": True, "bei_niederlage_aufhoeren": True}
+TURN_OFF = "Turn off Auto Battle mode? Current AFK Progress: 11"
+
+
+class AutoBattle:
+    """Das Spiel gewinnt von allein, bis die Zeit für die letzte Stage vorbei ist."""
+
+    def __init__(self, game, first=11, last=14, defeat=None, unlocked=True):
+        self.log = new_account_stages(game, [])
+        self.game, self.first, self.last, self.unlocked = game, first, last, unlocked
+        self.started = None
+        self.defeat = defeat or [("DEFEAT", 540, 300)]
+        prep = game.screens["prep"]
+        prep["texts"] = [(f"AFK Stage {first}", 549, 66), ("Auto Battle", 416, 1784), ("Battle", 849, 1786)]
+        prep["actions"][(416, 1784)] = self.start
+        game.add("auto", [], {(540, 960): lambda: game.ask(TURN_OFF, then=self.off)})
+        game.screens["auto"]["texts"] = self.texts
+        game.add("ende", self.defeat)
+        plain = game.screenshot
+
+        def screenshot():
+            image = plain()
+            if game.state == "prep" and not game.popup:
+                image[1710:1860, 210:630] = 243 if self.unlocked else 181
+            return image
+
+        game.screenshot = screenshot
+
+    def start(self):
+        self.log.append("auto")
+        self.started, self.game.state = self.game.now, "auto"
+
+    def off(self):
+        self.log.append("aus")
+        self.game.state = "prep"
+
+    def texts(self):
+        stage = self.first + int((self.game.now - self.started) // 40)
+        if stage > self.last:
+            self.game.state = "ende"
+            return self.defeat
+        return [(f"AFK Stage {stage}", 553, 65), ("89s", 1012, 73), ("Auto", 948, 1140),
+                ("Progress", 948, 1184), ("Auto Battling...", 526, 1776)]  # fmt: skip
+
+
+def run_auto(game, tmp_path, **kampf):
+    bot = game.bot(tmp_path, kampf=AUTO | kampf)
+    TASKS["stages"][1](bot)
+    return bot
+
+
+def test_auto_battle_runs_until_defeat(game, tmp_path):
+    fight = AutoBattle(game)
+    bot = run_auto(game, tmp_path)
+    assert fight.log == ["afk", "auto"]
+    assert "3 Stages geschafft" in bot.notes
+    assert [t for t in game.taps if t[0] in ("auto", "ende")] == []
+
+
+def test_auto_battle_end_on_formation_screen(game, tmp_path):
+    fight = AutoBattle(game, last=12)
+    game.screens["ende"]["texts"] = game.screens["prep"]["texts"]
+    assert "1 Stages geschafft" in run_auto(game, tmp_path).notes
+    assert fight.log == ["afk", "auto"]
+
+
+def test_locked_auto_battle_is_not_tapped(game, tmp_path):
+    fight = AutoBattle(game, unlocked=False)
+    game.screens["prep"]["actions"][(850, 1789)] = lambda: setattr(game, "state", "ende")
+    run_auto(game, tmp_path)
+    assert fight.log == ["afk"]
+
+
+def test_auto_battle_is_off_by_default(game, tmp_path):
+    fight = AutoBattle(game)
+    game.screens["prep"]["actions"][(850, 1789)] = lambda: setattr(game, "state", "ende")
+    run_auto(game, tmp_path, auto_battle=False)
+    assert fight.log == ["afk"]
+
+
+def test_question_to_turn_auto_battle_off_is_declined(game, tmp_path):
+    fight = AutoBattle(game)
+    start = fight.start
+    game.screens["prep"]["actions"][(416, 1784)] = lambda: (start(), game.ask(TURN_OFF, then=fight.off))
+    run_auto(game, tmp_path)
+    assert fight.log == ["afk", "auto"]
+    assert game.confirmed == []
+
+
+def test_auto_battle_is_turned_off_when_time_is_up(game, tmp_path):
+    fight = AutoBattle(game, last=999)
+    run_auto(game, tmp_path, max_minuten=5)
+    assert fight.log == ["afk", "auto", "aus"]
+
+
+def test_auto_battle_turned_off_by_hand_goes_on_after_victory(game, tmp_path):
+    fight = AutoBattle(game, last=11, defeat=REAL_VICTORY)
+
+    def next_stage():
+        fight.first, fight.last, fight.defeat = 12, 13, [("DEFEAT", 540, 300)]
+        game.add("ende", fight.defeat)
+        game.screens["prep"]["texts"][0] = ("AFK Stage 12", 549, 66)
+        game.state = "prep"
+
+    game.screens["ende"]["actions"][(748, 1801)] = next_stage
+    bot = run_auto(game, tmp_path)
+    assert fight.log == ["afk", "auto", "auto"]
+    assert "2 Stages geschafft" in bot.notes

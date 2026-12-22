@@ -20,6 +20,7 @@ DEFAULTS: dict[str, dict] = {
         "aufstellungen": 5,
         "versuche": 2,
         "bei_niederlage_aufhoeren": False,
+        "auto_battle": False,
         "max_minuten": 60,
         "max_siege": 100,
     },

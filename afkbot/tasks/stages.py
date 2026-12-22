@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+import re
 from enum import Enum, auto
 
-from ..bot import COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
+import numpy as np
+
+from ..bot import CENTER, COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Line, Screen
 
@@ -14,6 +17,7 @@ log = logging.getLogger("afkbot")
 NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
+AUTO_UNKNOWN_SECONDS = 150  # länger dauert ein einzelner Kampf nicht, er hat 90 Sekunden
 
 
 class Outcome(Enum):
@@ -73,16 +77,98 @@ def _enter(bot: Bot, button: tuple[int, int]) -> None:
     bot.handle_popup()
 
 
+def _auto_button(screen: Screen) -> Line | None:
+    """Der Knopf "Auto Battle", aber nur wenn er freigeschaltet ist: dann ist er hell, sonst grau."""
+    hit = screen.find("Auto Battle", region=BOTTOM_BAR)
+    if hit is None:
+        return None
+    patch = screen.image[hit.y - 55 : hit.y - 35, hit.x - 80 : hit.x + 80]
+    return hit if patch.size and np.median(patch.min(axis=2)) > 215 else None
+
+
+def _auto_running(screen: Screen) -> bool:
+    label = screen.find("Auto Battling", contains=True)
+    return bool(label or (screen.find("Auto") and screen.find("Progress")))
+
+
+def _stage_number(screen: Screen) -> int | None:
+    for line in screen.lines:
+        if line.y < 150 and (m := re.search(r"Stage\s*(\d+)", line.text)):
+            return int(m[1])
+    return None
+
+
+def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
+    """Lässt das Spiel selbst kämpfen und schaut nur zu. Gibt Siege und Ausgang zurück."""
+    first = last = _stage_number(bot.look())
+    log.info("Starte Auto Battle%s.", f" ab Stage {first}" if first else "")
+    bot.tap(button, wait=4)
+    seen = bot.clock()
+    ended = 0
+
+    def wins() -> int:
+        return last - first if first and last else 0
+
+    while bot.clock() < end:
+        screen = bot.look()
+        if bot.handle_popup(screen, NETWORK_POPUPS) is not PopupResult.NONE:
+            continue
+        if (number := _stage_number(screen)) and number > (last or 0):
+            first, last = first or number, number
+            log.info("Auto Battle: Stage %d", number)
+        if _auto_running(screen):
+            seen, ended = bot.clock(), 0
+            bot.sleep(5)
+            continue
+        if _is_defeat(screen):
+            return wins(), Outcome.LOST
+        # Zwischen zwei Stages kann kurz etwas anderes zu sehen sein, deshalb mehrmals hinschauen.
+        ended = ended + 1 if _victory(screen) or _ready(screen) else 0
+        if ended >= 3:
+            bot.save_debug("auto_battle_ende", screen)
+            if _won(bot, screen):  # von Hand abgeschaltet, der letzte Kampf ging noch gut aus
+                return wins() + 1, Outcome.WON
+            return wins(), Outcome.LOST
+        if bot.clock() - seen > AUTO_UNKNOWN_SECONDS:
+            bot.note(f"{wins()} Stages mit Auto Battle")
+            raise BotError("Auto Battle ist zu Ende, aber der Bildschirm danach ist unbekannt.")
+        bot.sleep(2)
+    _stop_auto(bot)
+    return wins(), Outcome.STOP
+
+
+def _stop_auto(bot: Bot) -> None:
+    """Schaltet Auto Battle nach Ablauf der Zeit ab. Ein Tipp öffnet die Rückfrage dazu."""
+    log.info("Zeit ist um, schalte Auto Battle ab.")
+    for _ in range(3):
+        if not _auto_running(bot.look()):
+            return
+        bot.tap(CENTER)
+        popup = bot.look().popup()
+        if popup and "auto battle" in popup.text.lower():
+            bot.tap(popup.confirm, wait=3)
+            return
+
+
 def push(bot: Bot, name: str) -> None:
     cfg = bot.config["kampf"]
     end = bot.clock() + cfg["max_minuten"] * 60
     wins = 0
+    auto = cfg["auto_battle"]
     try:
         while wins < cfg["max_siege"] and bot.clock() < end:
             if not _wait_ready(bot, timeout=25):
                 if wins:
                     break  # nach dem letzten Sieg kommt keine weitere Stage
                 raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
+            button = _auto_button(bot.look()) if auto else None
+            if button:
+                more, outcome = _auto_battle(bot, button, end)
+                wins += more
+                if outcome is Outcome.STOP or (outcome is Outcome.LOST and cfg["bei_niederlage_aufhoeren"]):
+                    break
+                auto = outcome is Outcome.WON  # nach einer Niederlage weiter mit den Aufstellungen
+                continue
             if _beat_stage(bot, end) is not Outcome.WON:
                 break
             wins += 1
@@ -188,12 +274,15 @@ def _start(bot: Bot) -> bool:
     raise BotError("Der Kampf startet nicht. Sind Helden aufgestellt?")
 
 
+def _is_defeat(screen: Screen) -> bool:
+    return bool(screen.find("Retry", "Power Up", region=LOWER) or screen.find("Defeat"))
+
+
 def _lost(bot: Bot, screen: Screen) -> bool:
     """Erkennt eine Niederlage und verlässt den Bildschirm, außer der Bot soll danach aufhören."""
-    retry = screen.find("Retry", region=LOWER)
-    if not (retry or screen.find("Power Up", region=LOWER) or screen.find("Defeat")):
+    if not _is_defeat(screen):
         return False
-    _leave_defeat(bot, retry)
+    _leave_defeat(bot, screen.find("Retry", region=LOWER))
     return True
 
 

@@ -26,6 +26,9 @@ aufstellungen = 5
 versuche = 2
 # true: nach jedem Sieg weiterkämpfen, bei der ersten Niederlage sofort aufhören.
 bei_niederlage_aufhoeren = false
+# true: "Auto Battle" des Spiels benutzen, sobald es freigeschaltet ist. Das Spiel kämpft dann
+# von allein Stage für Stage weiter, der Bot schaut nur zu.
+auto_battle = false
 # Obergrenzen pro Lauf.
 max_minuten = 60
 max_siege = 100
