@@ -8,7 +8,7 @@ from afkbot.tasks.open_quests import RULES, classify, open_quests
 
 def row(y, title, button="Go", progress="0/1"):
     """Eine Zeile der Questliste. Die Texte sind angenommen, die Lage ist aus dem Spiel."""
-    return [("20", 138, y), (title, 420, y - 20), (progress, 985, y + 45), (button, 900, y)]
+    return [("20", 137, y + 15), (title, 420, y - 127), (progress, 985, y - 122), (button, 861, y)]
 
 
 def quest_list(game, *rows, actions=None):
@@ -57,7 +57,7 @@ def test_starts_each_allowed_task_once_and_never_taps_go(game, tmp_path, done):
     assert "Nicht erlaubt (leveln): Level up heroes 3 times" in notes
     assert "Unbekannte Quest: Pet the squirrel" in notes
     assert "Bitte selbst erledigen: Summon 1 hero" in notes
-    assert not [t for t in game.taps if t[0] == "quests" and t[1] == 900]
+    assert not [t for t in game.taps if t[0] == "quests" and t[1] == 861]
 
 
 def test_allowed_tasks_can_be_changed(game, tmp_path, done):
@@ -107,3 +107,34 @@ def test_wrong_screen_is_reported(game, tmp_path, done):
     with pytest.raises(BotError, match="Tagesquests"):
         TASKS["tagesquests"][1](game.bot(tmp_path))
     assert done == []
+
+
+# Alle Texte des Bildschirms "Daily Quests" aus dem echten Spiel (22.12.2026)
+REAL_SCREEN = [
+    ("Daily Quests", 218, 67), ("Refreshes in: 08:04:52", 899, 50),
+    ("20", 71, 200), ("20", 222, 279), ("40", 372, 280), ("60", 518, 280), ("80", 665, 280),
+    ("100", 950, 291), ("100", 897, 358),
+    ("Complete AFK Challenge x1.", 493, 474), ("1/1", 987, 477), ("Claim", 886, 597), ("20", 138, 614),
+    ("Claim Instant AFK Rewards xl.", 523, 762), ("0/1", 985, 767), ("Go", 861, 889), ("20", 137, 904),
+    ("Purchase from Emporium xl.", 500, 1054), ("0/1", 985, 1058), ("Go", 860, 1180), ("20", 135, 1195),
+    ("Give Favor x1.", 357, 1344), ("0/1", 985, 1348), ("20", 136, 1485), ("Quick Claim", 849, 1521),
+    ("Daily Quests", 328, 1660), ("Guild Quests", 862, 1668),
+]  # fmt: skip
+
+
+def test_reads_the_real_quest_screen(game, tmp_path):
+    game.add("quests", REAL_SCREEN)
+    game.state = "quests"
+    found = open_quests(game.bot(tmp_path).look())
+    assert [(q.text, q.task) for q in found] == [
+        ("Claim Instant AFK Rewards xl.", "belohnungen"),
+        ("Purchase from Emporium xl.", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "task"), [("Complete AFK Challenge x1.", "stages"), ("Give Favor x1.", None)]
+)
+def test_real_quest_texts_are_known(text, task):
+    quest = classify(text)
+    assert (quest.known, quest.task) == (True, task)

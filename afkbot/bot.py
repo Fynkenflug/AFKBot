@@ -87,6 +87,15 @@ class Bot:
     # ---- Sehen und Tippen ----
 
     def look(self) -> Screen:
+        for _ in range(3):
+            screen = self._look()
+            if not screen.account_page():
+                return screen
+            log.warning("Die Kontoseite ist offen, gehe zurück ohne etwas anzutippen.")
+            self.back()
+        raise BotError("Die Kontoseite des Spiels ist offen. Bitte von Hand schließen.")
+
+    def _look(self) -> Screen:
         image = self.device.screenshot()
         height, width = image.shape[:2]
         if (width, height) != (WIDTH, HEIGHT):
@@ -243,8 +252,8 @@ class Bot:
                 if screen.is_overview():
                     return
                 if self.handle_popup(screen) is PopupResult.NONE and not self._close(screen):
-                    if self.price_near(screen, CENTER):
-                        self.back()  # Werbeangebot
+                    if self.price_near(screen, CENTER) or screen.account_page():
+                        self.back()  # Werbeangebot oder Kontoseite
                     else:
                         self.tap(CENTER)  # Startbildschirm: zum Spielen antippen
             self.sleep(4)

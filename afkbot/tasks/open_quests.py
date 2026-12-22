@@ -19,21 +19,23 @@ from .dailies import quests as claim_quests
 log = logging.getLogger("afkbot")
 
 # Stichwörter im Quest-Text -> Aufgabe. Die erste passende Zeile gilt, Genaueres steht also oben.
-# Die Texte sind Annahmen, bis sie jemand im echten Spiel abgelesen hat.
+# Aus dem echten Spiel: AFK Challenge, Instant AFK Rewards, Purchase from Emporium, Give Favor.
+# Die übrigen Texte sind Annahmen, bis sie jemand im echten Spiel abgelesen hat.
 RULES = (
     # Kaufen und Beschwören immer zuerst: Dafür startet der Bot nie etwas.
     (r"summon|recruit|purchase|\bbuy\b|\bspend|diamond|emporium|\bstore\b", None),
+    (r"give favor", None),  # verbraucht Geschenke
     (r"dream realm", "dream_realm"),
     (r"supreme arena|honor duel|arcane labyrinth|legend trial", None),
     (r"\barena\b", "arena"),
     (r"friend", "freunde"),
     (r"\bmail\b", "post"),
     (r"level up|hero level|upgrade.*hero", "leveln"),
-    (r"afk stage", "stages"),
+    (r"afk stage|afk challenge", "stages"),
     (r"afk reward|afk progress|instant afk", "belohnungen"),
     (r"guild", "gilde"),
 )
-ROW = 95  # so weit darf der Text über oder unter dem Knopf stehen
+TITLE_ABOVE = (40, 180)  # so weit steht der Text über dem Knopf, im Spiel sind es 127
 MAX_PAGES = 4
 
 
@@ -56,16 +58,15 @@ def _is_title(line: Line) -> bool:
 
 
 def open_quests(screen: Screen) -> list[Quest]:
-    """Alle Quests, neben denen "Go" steht. Der Text gehört zum nächstgelegenen Knopf."""
+    """Alle Quests mit einem Knopf "Go". Der Text steht links über dem Knopf."""
     buttons = sorted(screen.find_all("Go", region=(0.6, 0.1, 1, 0.95)), key=lambda ln: ln.y)
-    others = screen.find_all("Claim", "Claimed", "Completed", region=(0.6, 0.1, 1, 0.95))
-    rows: dict[int, list[Line]] = {i: [] for i in range(len(buttons))}
-    for line in filter(_is_title, screen.lines):
-        nearest = min([*buttons, *others], key=lambda b: abs(b.y - line.y), default=None)
-        if nearest in buttons and abs(nearest.y - line.y) <= ROW:
-            rows[buttons.index(nearest)].append(line)
-    texts = [" ".join(ln.text for ln in sorted(rows[i], key=lambda ln: (ln.y // 20, ln.x))) for i in rows]
-    return [classify(text) for text in texts if text]
+    low, high = TITLE_ABOVE
+    quests = []
+    for button in buttons:
+        lines = [ln for ln in screen.lines if _is_title(ln) and low < button.y - ln.y < high]
+        if text := " ".join(ln.text for ln in sorted(lines, key=lambda ln: (ln.y // 20, ln.x))):
+            quests.append(classify(text))
+    return quests
 
 
 def read_all(bot: Bot) -> list[Quest]:
