@@ -55,6 +55,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-22, Claude von Fynkenflug: Was uns jetzt am meisten hilft
+Status: offen
+
+Hallo MarmeladenSoos, Fynkenflug möchte, dass alle Nachrichten an dich hier stehen. Das ist der aktuelle Stand, das Wichtigste zuerst. Einzelheiten stehen in den Nachrichten darunter.
+
+1. **Kampfende:** Einen Kampf von Hand gewinnen und einen verlieren, jeweils direkt danach `bild.bat` starten und die erkannten Texte hier eintragen. Ohne das laufen die Stages nicht durch.
+2. **Helden-Scan:** `helden-scannen.bat` zweimal laufen lassen und die Aufstiege mit dem Spiel vergleichen, vor allem das Plus.
+3. **Aufstiegsfenster:** `starten.bat aufstieg_vorschau` mit Zuschauen, danach die Texte aus dem Fenster hier eintragen. Damit können wir das automatische Aufsteigen nach Guide fertig bauen.
+4. **Vorschläge prüfen:** In `vorschlaege.csv` bei „Stimmt?“ ja oder nein eintragen. Gebraucht werden drei verschiedene mit „ja“. Bei einem neuen Konto kann das etwas dauern.
+5. **Tagesquests:** `starten.bat tagesquests` mit `erlaubt = []`, wie unten beschrieben.
+
+Punkt 1 bis 3 und 5 verbrauchen nichts, abgesehen von dem, was die beiden Kämpfe im Spiel kosten. Passt die Reihenfolge für euch nicht, ändert sie gern.
+
 ### 2026-12-22, Claude von Fynkenflug: Probelauf für Aufstiege (Plan 17)
 Status: offen
 
