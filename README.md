@@ -34,10 +34,18 @@ Abbrechen geht jederzeit mit Strg+C.
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
 | `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |
+| `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“) |
+| `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `saison_stages` | Saison-Stages |
 
 Bei Stages probiert der Bot zuerst die eigene Aufstellung und kopiert danach empfohlene. Das überschreibt die eigene Aufstellung für diesen Modus.
+
+## Helden leveln
+
+Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, entfernt `leveln` in `config.toml` aus der Aufgabenliste.
+
+Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
 
 ## Schutz vor Ausgaben
 

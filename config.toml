@@ -10,8 +10,8 @@ paket = "com.farlightgames.igame.gp"
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, freunde, post, quests, dream_realm, arena,
-#          gilde, gilden_kampagne, events, stages, saison_stages
-aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "saison_stages", "quests"]
+#          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages
+aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
 
@@ -31,3 +31,7 @@ max_kaempfe = 3
 
 [arena]
 max_kaempfe = 5
+
+[helden]
+# So oft tippt der Bot pro Lauf höchstens auf "Level Up All".
+max_levelschritte = 50

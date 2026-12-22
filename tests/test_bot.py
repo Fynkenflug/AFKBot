@@ -241,3 +241,76 @@ def test_guild_rewards(game, tmp_path):
     run(game, tmp_path, "gilde")
     assert ("guildquests", 540, 1500) in game.taps
     assert ("guild", 800, 700) in game.taps
+
+
+# ---- Helden ----
+
+
+def hall(game):
+    game.screens["overview"]["actions"][(620, 1830)] = "hall"
+    game.add("hall", [("Artifacts", 700, 1660), ("Equipment", 940, 1660)], {(940, 1660): "equipment"})
+
+
+def test_level_up_until_resources_run_out(game, tmp_path):
+    hall(game)
+    level, essence = [100], [4]
+
+    def tap():
+        if essence[0]:
+            essence[0] -= 1
+            level[0] += 1
+
+    game.screens["hall"]["texts"] = lambda: [
+        ("Artifacts", 700, 1660), ("Level Up All", 540, 1500), (f"Level {level[0]}", 540, 400),
+    ]  # fmt: skip
+    game.screens["hall"]["actions"][(540, 1500)] = tap
+    run(game, tmp_path, "leveln")
+    assert (level, essence) == ([104], [0])
+    assert sum(t == ("hall", 540, 1500) for t in game.taps) == 6
+
+    essence[0] = 9
+    game.state = "overview"
+    run(game, tmp_path, "leveln", helden={"max_levelschritte": 3})
+    assert level == [107]
+
+
+def test_level_up_stops_at_paid_popup(game, tmp_path):
+    hall(game)
+    game.screens["hall"]["texts"].append(("Level Up All", 540, 1500))
+    game.screens["hall"]["actions"][(540, 1500)] = lambda: game.ask("Purchase more Essence?")
+    run(game, tmp_path, "leveln")
+    assert game.confirmed == []
+
+
+def test_level_up_without_button_is_fine(game, tmp_path):
+    hall(game)
+    run(game, tmp_path, "leveln")
+
+
+def test_equips_each_marked_class(game, tmp_path):
+    hall(game)
+    icons = {"mage": (300, 900), "tank": (700, 1200)}
+    open_marks = dict(icons)
+    game.add("equipment", [], {pos: name for name, pos in icons.items()})
+    for name in icons:
+        game.add(name, [("Quick Equip", 540, 1500)],
+                 {(540, 1500): lambda name=name: open_marks.pop(name, None)})  # fmt: skip
+    plain, plain_back = game.screenshot, game.back
+
+    def screenshot():
+        image = plain()
+        if game.state == "equipment":
+            for x, y in open_marks.values():
+                image[y - 62 : y - 22, x + 22 : x + 48] = (30, 120, 255)
+                image[y - 55 : y - 30, x + 33 : x + 38] = 255
+        return image
+
+    def back():
+        if game.state in icons:
+            game.state = "equipment"
+        else:
+            plain_back()
+
+    game.screenshot, game.back = screenshot, back
+    run(game, tmp_path, "ausruestung")
+    assert open_marks == {}

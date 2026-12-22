@@ -1,0 +1,125 @@
+"""Helden stärker machen: gemeinsam leveln und bessere Ausrüstung anlegen.
+
+Alle Helden teilen sich das Level des schwächsten der fünf Haupthelden
+("Hands of Resonance"). Deshalb wird nur "Level Up All" benutzt und nie ein
+einzelner Held hochgezogen. Aufstiege und exklusive Ausrüstung bleiben
+Handarbeit, weil die Materialien dafür selten sind.
+"""
+
+from __future__ import annotations
+
+import logging
+
+import cv2
+import numpy as np
+
+from ..bot import Bot, PopupResult
+from ..errors import BotError
+from ..vision import LOWER, Line, Screen
+
+log = logging.getLogger("afkbot")
+
+HALL = (620, 1830)
+HALL_LABELS = ("Artifacts", "Equipment")
+LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
+# Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
+CLASS_AREA = (216, 768, 864, 1536)
+
+
+def open_hall(bot: Bot) -> None:
+    bot.goto_overview()
+    bot.tap(HALL, wait=4)
+    if not bot.wait_until(lambda s: not s.is_overview() and s.find(*HALL_LABELS)):
+        raise BotError("Die Resonating Hall hat sich nicht geöffnet.")
+
+
+def _level_button(screen: Screen) -> Line | None:
+    return screen.find("Level Up All", region=LEVEL_REGION)
+
+
+def level_up(bot: Bot) -> None:
+    open_hall(bot)
+    if bot.wait_until(_level_button, timeout=6) is None:
+        log.info("'Level Up All' ist gerade nicht verfügbar.")
+        bot.save_debug("kein_level_knopf")
+        return
+    limit = bot.config["helden"]["max_levelschritte"]
+    steps = unchanged = 0
+    screen = bot.look()
+    while steps < limit and unchanged < 2:
+        button = _level_button(screen)
+        if button is None:
+            break
+        before = {line.key for line in screen.lines}
+        bot.tap(button, wait=2)
+        screen = bot.look()
+        result = bot.handle_popup(screen)
+        if result in (PopupResult.COSTS, PopupResult.DECLINED):
+            break
+        if result is PopupResult.CONFIRMED:
+            screen = bot.look()
+        elif close := screen.find("Tap to close", contains=True):
+            bot.tap(close)
+            screen = bot.look()
+        # Bleibt alles gleich, reichen die Rohstoffe nicht mehr.
+        if {line.key for line in screen.lines} == before:
+            unchanged += 1
+        else:
+            unchanged = 0
+            steps += 1
+    log.info("Leveln fertig: %d Schritte.", steps)
+
+
+def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
+    """Orange Ausrufezeichen an Klassen, für die es bessere Ausrüstung gibt."""
+    x1, y1, x2, y2 = CLASS_AREA
+    area = image[y1:y2, x1:x2]
+    hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, (4, 150, 200), (30, 255, 255))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    marks = []
+    for x, y, w, h, size in stats[1:count].tolist():
+        if not (14 <= w <= 45 and 24 <= h <= 55 and h > w and size > 0.6 * w * h):
+            continue
+        # Das Ausrufezeichen selbst ist cremefarben, also deutlich heller als das Orange.
+        white = (area[y : y + h, x : x + w].min(axis=2) > 145).mean()
+        if 0.03 < white < 0.5:
+            marks.append((x1 + x + w // 2, y1 + y + h // 2))
+    return sorted(marks, key=lambda p: (p[1], p[0]))
+
+
+def equip(bot: Bot) -> None:
+    open_hall(bot)
+    bot.tap(bot.need("Equipment"), wait=4)
+    for _ in range(3):  # Ausrüstungstruhen
+        if not bot.tap_text("Open All", timeout=3, wait=3):
+            break
+        bot.tap_text("Tap to close", contains=True, timeout=6)
+
+    equipped = 0
+    skipped: set[tuple[int, int]] = set()
+    for _ in range(12):
+        marks = new_item_marks(bot.look().image)
+        mark = next((m for m in marks if (m[0] // 40, m[1] // 40) not in skipped), None)
+        if mark is None:
+            break
+        if _equip_class(bot, mark):
+            equipped += 1
+        # Jede Klasse nur einmal, auch wenn die Markierung stehen bleibt.
+        skipped.add((mark[0] // 40, mark[1] // 40))
+    log.info("Ausrüstung bei %d Klassen verbessert.", equipped)
+
+
+def _equip_class(bot: Bot, mark: tuple[int, int]) -> bool:
+    x, y = mark
+    # Die Markierung sitzt oben an einer Ecke des Klassensymbols.
+    for dx in (-35, 35):
+        bot.tap((x + dx, y + 45), wait=2)
+        if bot.tap_text("Quick Equip", region=LOWER, timeout=4, wait=2.5):
+            bot.handle_popup()
+            bot.back(wait=3)
+            return True
+    log.warning("Ausrüstung bei einer Markierung nicht gefunden.")
+    bot.save_debug("ausruestung")
+    return False
