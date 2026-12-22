@@ -37,6 +37,11 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
     return claimed
 
 
+def _chest_empty(screen: Screen) -> bool:
+    """Unter der Truhe steht, wie lange sie schon sammelt. Direkt nach dem Abholen ist das fast null."""
+    return any(re.fullmatch(r"00:00:\d{2}", ln.text.strip()) for ln in screen.lines if 1400 < ln.y < 1600)
+
+
 def afk_rewards(bot: Bot) -> None:
     hourglass.open_afk_screen(bot)
     if not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
@@ -47,11 +52,11 @@ def afk_rewards(bot: Bot) -> None:
             collected = True
         elif not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
             break
-    if collected:
+    if collected or _chest_empty(bot.look()):
         bot.note("AFK-Belohnungen abgeholt")
     else:
         bot.save_debug("truhe")
-        bot.note("Kein Belohnungsfenster gesehen, Bild siehe Ordner debug")
+        bot.note("Unklar, ob die AFK-Belohnungen abgeholt sind, Bild siehe Ordner debug")
     if hourglass.reserved_for_evening(bot.data_dir):
         log.info("Die Sanduhr bleibt für das Tagesende.")
     elif used := hourglass.use_free(bot, limit=3):

@@ -195,3 +195,26 @@ def test_orange_text_with_a_price_is_declined(game, tmp_path):
     assert answer(game, tmp_path, real_question(lines=lines))[0] is PopupResult.COSTS
     lines[3] = Line("50", 552, 1041, 358)
     assert answer(game, tmp_path, real_question(lines=lines))[0] is PopupResult.DECLINED
+
+
+HINT = Line("Free attempt +2 in 03:44:59", 742, 1130, 550)
+
+
+def with_hint(text=HINT.text, symbol=None):
+    """Ab dem zweiten Versuch steht darunter blass rot, wann es neue gibt (echtes Spiel, 22.12.2026)."""
+    screen = real_question(symbol, [*QUESTION, Line(text, HINT.x, HINT.y, HINT.left)])
+    screen.image[1118:1142, 550:934] = (150, 170, 195)
+    return screen
+
+
+def test_time_until_next_free_attempts_is_no_price(game, tmp_path):
+    assert answer(game, tmp_path, with_hint())[0] is PopupResult.CONFIRMED
+
+
+@pytest.mark.parametrize("text", ["Free attempt +2 in 03:44:59 50", "Free attempt 50", "50 in 03:44:59"])
+def test_other_numbers_next_to_the_hint_still_count(game, tmp_path, text):
+    assert answer(game, tmp_path, with_hint(text))[0] is PopupResult.DECLINED
+
+
+def test_symbol_next_to_the_hint_is_still_a_price(game, tmp_path):
+    assert answer(game, tmp_path, with_hint(symbol=(500, 1130)))[0] is PopupResult.DECLINED

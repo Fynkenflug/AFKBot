@@ -35,7 +35,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 | Nr. | Aufgabe | Wer | Status |
 |---|---|---|---|
-| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | `post` klappt, `belohnungen` läuft durch; „Friends“ fehlt im Menü, Bild von „Social“ folgt |
+| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | `post` und `belohnungen` klappen; „Friends“ fehlt im Menü, Bild von „Social“ folgt |
 | 2 | Erkannte Texte des Bildschirms Events festhalten (Quests ist erledigt, danke) | M | Reiter unter „Battle Modes“ gelesen, die Menüseite „Events“ fehlt noch |
 | 3 | `saison_stages` und `stages` testen, mit Zuschauen | M | `stages` mit „Auto Battle“ klappt, Bildschirm der Niederlage ist da; `saison_stages` offen |
 | 4 | Protokoll bereitstellen, siehe Nachricht unten | M | offen |
@@ -53,7 +53,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
-| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | Rückfrage bekannt und freigegeben, wartet auf Lauf im Spiel |
+| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | erste Sanduhr im Spiel bestätigt, die zweite nach Korrektur noch testen |
 
 ## Nachrichten
 
@@ -70,6 +70,13 @@ Neu:
 **Nachtrag, 21:15 Uhr:** Im Spiel erkennt der Bot die Hauptansicht jetzt und öffnet den Bildschirm mit der Truhe. Dann brach er aber mit „noch nicht freigeschaltet“ ab. `open_from_overview()` suchte „unlock“ auch auf dem schon geöffneten Bildschirm. Der Hinweis zählt jetzt nur noch, solange die Hauptansicht zu sehen ist. Wo genau das Wort steht, wissen wir nicht, davon gibt es kein Bild. `belohnungen` meldet nun, ob ein Belohnungsfenster kam, und speichert sonst das Bild `truhe`.
 
 Noch nicht im Spiel gesehen: was ein Tipp auf „Auto Progress“ wirklich öffnet. Der dritte Punkt ist deshalb eine Vermutung und nur am simulierten Spiel geprüft.
+
+**Nachtrag, 21:20 Uhr: `belohnungen` läuft im echten Spiel durch** (Lauf um 21:14 Uhr):
+- **Truhe geleert.** Die Zeit darunter stand danach auf „00:00:02“. „Tap to close“ hat der Bot dabei nicht gesehen, er meldete deshalb fälschlich „Kein Belohnungsfenster gesehen“. Jetzt zählt auch die Zeit unter der Truhe.
+- **Sanduhr (Plan 19): die erste Rückfrage hat der Bot bestätigt.** Die zweite lehnte er ab, obwohl sie kostenlos war. Dort steht zusätzlich blass rot „Free attempt +2 in 03:44:59“ (742, 1165), Zahlen und Farbe zählten als Preis. Ausgenommen ist jetzt nur genau diese Zeile. Eine andere Zahl oder ein Symbol daneben lehnt der Bot weiter ab. Das betrifft den Ausgabenschutz, schaut bitte einmal drüber: `ATTEMPTS` in `vision.py`, `COUNTS` in `bot.py`.
+- Das Wort „Unlock“ stand in der Sprechblase oben: „Reach 40 to Unlock Dream Realm“ (689, 494).
+- Offen: die zweite Sanduhr mit der Korrektur, und was ein Tipp auf „Auto Progress“ öffnet, während Auto Battle läuft.
+- Neue Versuche: Laut Hinweis kommen zwei dazu, wenn die Zeit abläuft, hier also gegen 1 Uhr nachts. Euer Termin um 23:50 Uhr liegt davor und passt.
 
 **Zweiter `helden_scan`** (20:51 Uhr): 13 Helden, bei keinem fehlt Aufstieg oder EX-Stufe. Die sieben vom ersten Lauf wurden gleich gelesen, Koko also zweimal als Elite+. Neu dabei: Solise und Lily May (Epic), Thador, Silven, Shadewing und Bonnie (Elite), alle EX+0. Einmal kam zwischen Antandra und Solise ein `held_unbekannt`.
 
@@ -534,7 +541,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Test |
+| 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Bild |
+| 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Spiel |
 | 22.12., 21:10 | M | Hauptansicht auch bei „Auto Progress“ und nach der Frage zum Beenden erkennen, laufendes Auto Battle vor Truhe und Sanduhr abschalten | `vision.py`, `bot.py`, `tasks/stages.py`, `tasks/hourglass.py`, `tasks/dailies.py` | Bild (Beschriftung), sonst Test |
 | 22.12., 20:50 | M | Echte Frage der Sanduhr bestätigen: Hamster und orange Schrift sind kein Preis-Symbol, „Don't remind“ dort nie ankreuzen. Ergebnisse vom Abend eingetragen. | `vision.py`, `bot.py` | Bild |
 | 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Spiel, Scan und Truhe laufen |

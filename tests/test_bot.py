@@ -510,6 +510,15 @@ def test_word_unlock_on_opened_screen_is_no_lock(game, tmp_path):
     assert "AFK-Belohnungen abgeholt" in bot.notes
 
 
+@pytest.mark.parametrize(("time", "collected"), [("00:00:02", True), ("00:07:42", False)])
+def test_chest_time_shows_that_rewards_were_collected(game, tmp_path, time, collected):
+    """Im echten Spiel kam kein "Tap to close", die Zeit unter der Truhe stand danach auf 00:00:02."""
+    game.add("progress", [(time, 540, 1500), ("Resonating Hall", 539, 1842)])
+    bot = game.bot(tmp_path)
+    TASKS["belohnungen"][1](bot)
+    assert ("AFK-Belohnungen abgeholt" in bot.notes) == collected
+
+
 def test_unseen_reward_leaves_a_picture(game, tmp_path):
     game.add("progress", [("Resonating Hall", 538, 1842)])
     TASKS["belohnungen"][1](game.bot(tmp_path))

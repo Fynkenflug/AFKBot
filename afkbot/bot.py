@@ -46,8 +46,13 @@ HARMLESS = (
     "Use a free Instant AFK attempt",
     "Keep challenging this stage",
 )
-# Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5"
-COUNTS = re.compile(r"\d+\s*(?:minutes?|hours?|days?)|attempts?\s*:?\s*\d+|\d+\s*/\s*\d+", re.I)
+# Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5" und
+# "Free attempt +2 in 03:44:59" (Sanduhr im echten Spiel, 22.12.2026)
+COUNTS = re.compile(
+    r"\d+\s*(?:minutes?|hours?|days?)|attempts?\s*:?\s*\d+|\d+\s*/\s*\d+"
+    r"|Free attempts?\s*\+\s*\d\s*in\s*\d{1,2}:\d{2}:\d{2}",
+    re.I,
+)
 # Bekannte Rückfragen, die abgelehnt werden.
 UNWANTED = (
     "exit the game",

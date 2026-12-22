@@ -31,7 +31,10 @@ MENU_ENTRIES = (
 )  # fmt: skip
 
 
-ATTEMPTS = re.compile(r"Remaining attempts\s*:?\s*\d{1,2}", re.I)
+# Farbige Zeilen in der Frage der Sanduhr: orange die Versuche, blass rot die Zeit bis zu den nächsten.
+ATTEMPTS = re.compile(
+    r"Remaining attempts\s*:?\s*\d{1,2}|Free attempts?\s*\+\s*\d\s*in\s*\d{1,2}:\d{2}:\d{2}", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -186,7 +189,7 @@ class Screen:
         band = self.image[max(0, min(rows) - 35) : max(rows) + 35, 150:930]
         saturation = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)[:, :, 1]
         for ln in question:
-            # Diese Zeile ist im Spiel orange. Ausgenommen ist nur ihr eigener Text, ein Symbol
+            # Diese Zeilen sind im Spiel farbig. Ausgenommen ist nur ihr eigener Text, ein Symbol
             # daneben oder in einer anderen Zeile zählt weiter.
             if ATTEMPTS.fullmatch(ln.text.strip()) and ln.left > 150:
                 y, left, right = ln.y - max(0, min(rows) - 35), ln.left - 150, 2 * ln.x - ln.left - 150
