@@ -120,7 +120,7 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
             seen, ended = bot.clock(), 0
             bot.sleep(5)
             continue
-        if _is_defeat(screen):
+        if _lost(bot, screen):
             return wins(), Outcome.LOST
         # Zwischen zwei Stages kann kurz etwas anderes zu sehen sein, deshalb mehrmals hinschauen.
         ended = ended + 1 if _victory(screen) or _ready(screen) else 0

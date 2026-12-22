@@ -820,3 +820,20 @@ def test_auto_battle_turned_off_by_hand_goes_on_after_victory(game, tmp_path):
     bot = run_auto(game, tmp_path)
     assert fight.log == ["afk", "auto", "auto"]
     assert "2 Stages geschafft" in bot.notes
+
+
+@pytest.mark.parametrize(
+    "defeat", [[("Retry", 750, 1800)], [("DEFEAT", 540, 300)], [("Power Up", 300, 1500)]]
+)
+def test_formations_are_tried_after_auto_battle_is_lost(game, tmp_path, defeat):
+    """Soll der Bot nicht aufhören, muss er den Bildschirm der Niederlage selbst verlassen."""
+    fight = AutoBattle(game, last=11, defeat=defeat)
+    prep = game.screens["prep"]
+    prep["texts"].append(("Records", 297, 1828))
+    prep["actions"][(297, 1828)] = "records"
+    prep["actions"][(850, 1789)] = lambda: (fight.log.append("kampf"), setattr(game, "state", "ende"))
+    game.screens["ende"]["actions"][(750, 1800)] = "prep"
+    plain_back = game.back
+    game.back = lambda: setattr(game, "state", "prep") if game.state == "ende" else plain_back()
+    run_auto(game, tmp_path, bei_niederlage_aufhoeren=False, aufstellungen=1, versuche=1)
+    assert fight.log == ["afk", "auto", "kampf", "copy", "kampf"]
