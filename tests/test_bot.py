@@ -1,0 +1,243 @@
+import pytest
+
+from afkbot.bot import PopupResult
+from afkbot.cli import run_tasks
+from afkbot.errors import BotError, DeviceError
+from afkbot.tasks import TASKS
+
+
+def run(game, tmp_path, name, **config):
+    TASKS[name][1](game.bot(tmp_path, **config))
+
+
+# ---- Popups ----
+
+
+@pytest.mark.parametrize("text", [
+    "Spend 100 to challenge this stage again?",
+    "Confirm to use Diamonds?",
+    "Use to purchase a challenge attempt?",
+    "Use 300 to continue?",
+    "Your formation is incomplete. Costs 50 Gold",
+])  # fmt: skip
+def test_never_confirms_costs(game, tmp_path, text):
+    game.ask(text)
+    assert game.bot(tmp_path).handle_popup(trust_unknown=True) is PopupResult.COSTS
+    assert game.confirmed == []
+    assert game.popup is None
+
+
+def test_confirms_harmless(game, tmp_path):
+    game.ask("Use a free Instant AFK attempt to get 120 minutes worth of AFK Rewards.")
+    assert game.bot(tmp_path).handle_popup() is PopupResult.CONFIRMED
+
+
+@pytest.mark.parametrize("text", ["Something nobody has seen", ""])
+def test_declines_unknown_and_saves_picture(game, tmp_path, text):
+    game.ask(text)
+    assert game.bot(tmp_path).handle_popup() is PopupResult.DECLINED
+    assert game.confirmed == []
+    assert list((tmp_path / "debug").glob("*unbekanntes_popup.png"))
+
+
+def test_unreadable_popup_is_never_trusted(game, tmp_path):
+    game.ask("")
+    assert game.bot(tmp_path).handle_popup(trust_unknown=True) is PopupResult.DECLINED
+
+
+# ---- Navigation ----
+
+
+def test_returns_from_submenu(game, tmp_path):
+    game.state = "mail"
+    game.bot(tmp_path).goto_overview()
+    assert game.state == "overview"
+
+
+def test_declines_exit_game(game, tmp_path):
+    game.ask("Are you sure you want to exit the game?")
+    game.bot(tmp_path).goto_overview()
+    assert game.confirmed == []
+
+
+def test_restarts_when_stuck(game, tmp_path):
+    game.add("stuck", [("???", 500, 500)])
+    game.state = "stuck"
+    game.back = lambda: None
+    game.bot(tmp_path).goto_overview()
+    assert game.starts == 1
+
+
+def test_wrong_resolution_stops_run(game, tmp_path):
+    full = game.screenshot
+    game.screenshot = lambda: full()[:1080]
+    with pytest.raises(DeviceError, match="1080 x 1920"):
+        run_tasks(game.bot(tmp_path), ["post"])
+
+
+def test_failed_task_does_not_stop_others(game, tmp_path):
+    assert run_tasks(game.bot(tmp_path), ["arena", "post"]) == ["arena"]
+
+
+# ---- Tägliche Aufgaben ----
+
+
+def test_mail(game, tmp_path):
+    game.add("mail", [("Read All", 540, 1700)], {(540, 1700): lambda: game.add("mail", [])})
+    run(game, tmp_path, "post")
+    assert ("mail", 540, 1700) in game.taps
+
+
+def test_events_only_taps_free_buttons(game, tmp_path):
+    game.add("events", [("Claim", 800, 600), ("Claim", 800, 900), ("€4.99", 800, 1200), ("Purchase", 800, 1400)])
+    run(game, tmp_path, "events")
+    assert sorted(y for s, _, y in game.taps if s == "events") == [600, 900]
+
+
+def test_instant_afk_stops_when_not_free(game, tmp_path):
+    answers = ["Use a free Instant AFK attempt to get 120 minutes", "Spend 50 Diamonds for Instant AFK"]
+    game.add("progress", [("Instant AFK", 300, 1650)], {(300, 1650): lambda: game.ask(answers.pop(0))})
+    run(game, tmp_path, "belohnungen")
+    assert answers == []
+    assert len(game.confirmed) == 1
+
+
+# ---- Dream Realm und Arena ----
+
+
+def test_dream_realm_uses_free_attempts_only(game, tmp_path):
+    left = [2]
+
+    def fight():
+        assert left[0] > 0, "Kampf ohne freien Versuch"
+        left[0] -= 1
+        game.state = "dr_fight"
+
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.screens["dr"] = {
+        "texts": lambda: [("Battle", 550, 1790), (f"Attempts: {left[0]}/2", 550, 1850)],
+        "actions": {(550, 1790): fight}, "blobs": (),
+    }  # fmt: skip
+    game.add("dr_fight", [("Skip", 550, 1790)], {(550, 1790): "dr"})
+    run(game, tmp_path, "dream_realm")
+    assert left == [0]
+
+
+def arena(game, attempts):
+    left = [attempts]
+    game.add("modes", [("Arena", 500, 600)], {(500, 600): "arena"})
+    game.screens["arena"] = {
+        "texts": lambda: [("Challenge", 540, 1700), (f"{left[0]}/1", 540, 1760)],
+        "actions": {(540, 1700): "choose"}, "blobs": ((540, 1700),),
+    }  # fmt: skip
+    game.add("choose", [("Gegner", 540, 300)], {(200, 1300): "prep"}, ((200, 1300), (540, 1300), (880, 1300)))
+    game.add("prep", [("Battle", 850, 1780)], {(850, 1780): "fight"})
+    game.add("fight", [("Skip", 1000, 200)], {(1000, 200): "done"})
+
+    def finish():
+        left[0] -= 1
+        game.state = "arena"
+
+    game.add("done", [("Tap to close", 540, 1800)], {(540, 1800): finish})
+    return left
+
+
+def test_arena_takes_left_opponent_until_empty(game, tmp_path):
+    left = arena(game, 3)
+    run(game, tmp_path, "arena")
+    assert left == [0]
+    assert all(x < 432 for s, x, _ in game.taps if s == "choose")
+
+
+def test_arena_respects_limit(game, tmp_path):
+    left = arena(game, 9)
+    run(game, tmp_path, "arena", arena={"max_kaempfe": 2})
+    assert left == [7]
+
+
+# ---- Stages ----
+
+
+def stages(game, results):
+    """results: Ausgang jedes Kampfes, 'win', 'loss' oder 'end'."""
+    log = []
+    game.add("modes", [("AFK Stages", 500, 600)], {(500, 600): "afk"})
+    game.add("afk", [("Resonating Hall", 540, 1850)], {
+        (800, 1610): lambda: enter("afk"), (300, 1610): lambda: enter("season"),
+    })  # fmt: skip
+
+    def enter(kind):
+        log.append(kind)
+        game.state = "prep"
+
+    def fight():
+        result = results.pop(0)
+        log.append(result)
+        game.state = result
+
+    game.add("prep", [("Records", 297, 1828), ("Auto Battle", 559, 1787), ("Battle", 897, 1789)],
+             {(897, 1789): fight, (297, 1828): "records"})
+    game.add("records", [("Copy", 637, 1598), ("Tap to close", 539, 1813)],
+             {(637, 1598): lambda: (log.append("copy"), setattr(game, "state", "prep")),
+              (539, 1813): "prep", (989, 1030): lambda: log.append("next")})
+    game.add("win", [("Next", 750, 1800)], {(750, 1800): "prep"})
+    game.add("loss", [("Retry", 750, 1800)], {(750, 1800): "prep"})
+    game.add("end", [("Tap to close", 540, 1800)])
+    return log
+
+
+def test_stages_win_and_final_stage(game, tmp_path):
+    log = stages(game, ["win", "win", "end"])
+    run(game, tmp_path, "saison_stages")
+    assert log == ["season", "win", "win", "end"]
+
+
+def test_stages_try_formations_after_losses(game, tmp_path):
+    log = stages(game, ["loss", "loss", "loss", "win", "loss", "loss", "loss", "loss"])
+    run(game, tmp_path, "stages", kampf={"aufstellungen": 1, "versuche": 2})
+    assert log == ["afk", "loss", "loss", "copy", "loss", "win", "loss", "loss", "copy", "loss", "loss"]
+
+
+def test_second_formation_is_selected(game, tmp_path):
+    log = stages(game, ["loss"] * 3)
+    run(game, tmp_path, "stages", kampf={"aufstellungen": 2, "versuche": 1})
+    assert log == ["afk", "loss", "copy", "loss", "next", "copy", "loss"]
+
+
+def test_stage_stops_when_fight_costs_gold(game, tmp_path):
+    log = stages(game, [])
+    game.screens["prep"]["actions"][(897, 1789)] = lambda: game.ask("Spend 500 Gold to challenge?")
+    run(game, tmp_path, "stages")
+    assert log == ["afk"]
+    assert game.confirmed == []
+
+
+def test_missing_heroes_skip_formation(game, tmp_path):
+    log = stages(game, ["loss"])
+    game.screens["records"]["actions"][(637, 1598)] = "missing"
+    game.add("missing", [("Cancel", 300, 1300), ("Confirm", 800, 1300)], {(300, 1300): "records"})
+    run(game, tmp_path, "stages", kampf={"aufstellungen": 1, "versuche": 1})
+    assert log == ["afk", "loss"]
+
+
+def test_stages_missing_screen_is_reported(game, tmp_path):
+    with pytest.raises(BotError):
+        run(game, tmp_path, "stages")
+
+
+def test_union_campaign(game, tmp_path):
+    log = stages(game, ["win", "loss"])
+    game.add("modes", [("Guild", 700, 1600), ("Mode", 700, 1640)], {(700, 1600): "guildmodes"})
+    game.add("guildmodes", [("Union", 540, 600), ("Campaign", 540, 650)], {(540, 650): "floor"})
+    game.add("floor", [("Battle", 540, 1700)], {(540, 1700): "prep"})
+    run(game, tmp_path, "gilden_kampagne", kampf={"aufstellungen": 0, "versuche": 1})
+    assert log == ["win", "loss"]
+
+
+def test_guild_rewards(game, tmp_path):
+    game.add("quests", [("Quick Claim", 540, 1500)], {(830, 1670): "guildquests"})
+    game.add("guildquests", [("Quick Claim", 540, 1500)])
+    game.add("guild", [("Claim", 800, 700)])
+    run(game, tmp_path, "gilde")
+    assert ("guildquests", 540, 1500) in game.taps
+    assert ("guild", 800, 700) in game.taps

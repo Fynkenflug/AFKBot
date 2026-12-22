@@ -1,0 +1,190 @@
+"""Stages pushen: eigene Aufstellung, dann empfohlene Aufstellungen."""
+
+from __future__ import annotations
+
+import logging
+from enum import Enum, auto
+
+from ..bot import Bot, PopupResult
+from ..errors import BotError
+from ..vision import LOWER, Screen
+
+log = logging.getLogger("afkbot")
+
+NEXT_FORMATION = (989, 1030)
+BATTLE = (850, 1780)
+BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
+
+
+class Outcome(Enum):
+    WON = auto()
+    LOST = auto()
+    STOP = auto()  # keine Versuche mehr oder letzte Stage erreicht
+
+
+def _ready(screen: Screen) -> bool:
+    """Aufstellungsbildschirm vor einem Kampf."""
+    return bool(
+        screen.find("Records", region=BOTTOM_BAR) and screen.find("Battle", region=BOTTOM_BAR)
+    )
+
+
+def afk_stages(bot: Bot) -> None:
+    _open_afk_screen(bot)
+    _enter(bot, (800, 1610))
+    push(bot, "AFK Stages")
+
+
+def season_stages(bot: Bot) -> None:
+    _open_afk_screen(bot)
+    _enter(bot, (300, 1610))
+    push(bot, "Saison-Stages")
+
+
+def union_campaign(bot: Bot) -> None:
+    bot.open_battle_mode("Campaign", "Union Campaign", tab="Guild")
+    if button := bot.wait_for("Battle", region=LOWER):
+        bot.tap(button, wait=3)
+    push(bot, "Union Campaign")
+
+
+def _open_afk_screen(bot: Bot) -> None:
+    bot.open_battle_mode("AFK Stages", "AFK Stage")
+    bot.need("Resonating Hall", region=(0.2, 0.88, 0.8, 1))
+    bot.tap((550, 1080), wait=2)  # evtl. Belohnungsfenster schließen
+
+
+def _enter(bot: Bot, button: tuple[int, int]) -> None:
+    bot.tap(button, wait=3)
+    bot.handle_popup()
+
+
+def push(bot: Bot, name: str) -> None:
+    cfg = bot.config["kampf"]
+    end = bot.clock() + cfg["max_minuten"] * 60
+    wins = 0
+    while wins < cfg["max_siege"] and bot.clock() < end:
+        if not bot.wait_until(_ready, timeout=25):
+            if wins:
+                break  # nach dem letzten Sieg kommt keine weitere Stage
+            raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
+        if _beat_stage(bot, end) is not Outcome.WON:
+            break
+        wins += 1
+        log.info("%s: %d geschafft.", name, wins)
+    log.info("%s beendet: %d Siege.", name, wins)
+
+
+def _beat_stage(bot: Bot, end: float) -> Outcome:
+    """Probiert Aufstellungen durch, bis die Stage gewonnen ist."""
+    cfg = bot.config["kampf"]
+    first = 0 if cfg["eigene_aufstellung_zuerst"] or cfg["aufstellungen"] == 0 else 1
+    for number in range(first, cfg["aufstellungen"] + 1):
+        if number > 0:
+            copied = _copy_formation(bot, number)
+            if copied is None:
+                break
+            if not copied:
+                continue
+        for attempt in range(1, cfg["versuche"] + 1):
+            if bot.clock() >= end:
+                return Outcome.STOP
+            source = f"Aufstellung {number}" if number else "eigene Aufstellung"
+            log.info("Kampf mit %s, Versuch %d", source, attempt)
+            outcome = _fight(bot)
+            if outcome is not Outcome.LOST:
+                return outcome
+            if not bot.wait_until(_ready, timeout=25):
+                raise BotError("Nach der Niederlage ging es nicht zurück zur Aufstellung.")
+    log.info("Alle Aufstellungen probiert, hier geht es gerade nicht weiter.")
+    return Outcome.STOP
+
+
+def _copy_formation(bot: Bot, number: int) -> bool | None:
+    """Kopiert eine Aufstellung. False: nicht nutzbar, None: keine weiteren vorhanden."""
+    bot.tap(bot.need("Records", region=BOTTOM_BAR), wait=3)
+    if not bot.wait_for("Copy", region=LOWER, timeout=8):
+        log.info("Keine empfohlenen Aufstellungen vorhanden.")
+        _leave_records(bot)
+        return None
+    for _ in range(number - 1):
+        bot.tap(NEXT_FORMATION)
+    screen = bot.look()
+    if screen.find("Manual Battle", contains=True):
+        log.info("Aufstellung %d braucht Handsteuerung, überspringe.", number)
+        _leave_records(bot)
+        return False
+    copy = screen.find("Copy", region=LOWER)
+    if copy is None:
+        _leave_records(bot)
+        return None
+    bot.tap(copy, wait=2)
+    screen = bot.look()
+    if cancel := screen.find("Cancel", region=LOWER):
+        log.info("Für Aufstellung %d fehlen Helden oder Artefakte, überspringe.", number)
+        bot.tap(cancel)
+        _leave_records(bot)
+        return False
+    if bot.handle_popup(screen, trust_unknown=True) is PopupResult.COSTS:
+        _leave_records(bot)
+        return False
+    if not bot.wait_until(_ready, timeout=10):
+        _leave_records(bot)
+        return False
+    return True
+
+
+def _leave_records(bot: Bot) -> None:
+    for _ in range(3):
+        screen = bot.look()
+        if _ready(screen):
+            return
+        if close := screen.find("Tap to close", contains=True):
+            bot.tap(close)
+        else:
+            bot.back()
+    if not bot.wait_until(_ready, timeout=5):
+        raise BotError("Die Aufstellungsliste ließ sich nicht schließen.")
+
+
+def _start(bot: Bot) -> bool:
+    for _ in range(8):
+        screen = bot.look()
+        result = bot.handle_popup(screen)
+        if result in (PopupResult.COSTS, PopupResult.DECLINED):
+            return False
+        if result is PopupResult.CONFIRMED:
+            continue
+        if not _ready(screen):
+            return True
+        bot.tap(screen.find("Battle", region=BOTTOM_BAR) or BATTLE, wait=3)
+    log.warning("Der Kampf startet nicht. Sind Helden aufgestellt?")
+    return False
+
+
+def _fight(bot: Bot) -> Outcome:
+    if not _start(bot):
+        return Outcome.STOP
+    end = bot.clock() + 300
+    while bot.clock() < end:
+        screen = bot.look()
+        if bot.handle_popup(screen, trust_unknown=True) is not PopupResult.NONE:
+            continue
+        # Niederlage zuerst prüfen: dort kann zusätzlich "Next" o. Ä. stehen.
+        if retry := screen.find("Retry", region=LOWER):
+            bot.tap(retry, wait=3)
+            return Outcome.LOST
+        if screen.find("Power Up", region=LOWER):
+            bot.back(wait=3)
+            return Outcome.LOST
+        if hit := screen.find("Next", "Continue", region=LOWER):
+            bot.tap(hit, wait=3)
+            return Outcome.WON
+        if screen.find("Victory Rewards", contains=True):
+            bot.tap((550, 1800), wait=3)
+            return Outcome.WON
+        if screen.find("Tap to close", region=LOWER, contains=True):
+            log.info("Letzte Stage erreicht.")
+            return Outcome.STOP
+        bot.sleep(2)
+    raise BotError("Der Kampf war nach 5 Minuten nicht vorbei.")

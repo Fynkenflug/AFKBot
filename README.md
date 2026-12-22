@@ -1,1 +1,66 @@
 # AFKBot
+
+Ein Bot für AFK Journey auf BlueStacks 5 (Windows). Er macht Bildschirmfotos über ADB, liest die Knöpfe per Texterkennung und tippt sie an. Er verändert weder das Spiel noch dessen Daten.
+
+> **Risiko:** Spielehersteller verbieten Bots in der Regel und können Konten sperren. Die Nutzung ist deine Entscheidung, am besten nicht mit einem Konto, das du nicht verlieren willst.
+
+## Einrichten
+
+Auf dem PC, auf dem BlueStacks läuft:
+
+1. In BlueStacks unter **Einstellungen > Anzeige** Hochformat **1080 x 1920** wählen.
+2. Unter **Einstellungen > Erweitert** **Android Debug Bridge** einschalten und speichern.
+3. AFK Journey einmal von Hand starten, anmelden und die Spielsprache auf **Englisch** stellen.
+4. [Python](https://www.python.org/downloads/) 3.11 oder neuer installieren.
+5. `installieren.bat` doppelklicken.
+6. Im Spiel zur Hauptansicht gehen und `testen.bat` doppelklicken. Am Ende muss „Hauptansicht erkannt: ja“ stehen. Der Test tippt nichts an.
+
+## Benutzen
+
+`starten.bat` führt alle Aufgaben aus `config.toml` aus. Einzelne Aufgaben startest du in der Eingabeaufforderung, zum Beispiel:
+
+    starten.bat post freunde
+
+Abbrechen geht jederzeit mit Strg+C.
+
+| Aufgabe | Was sie macht |
+|---|---|
+| `belohnungen` | AFK-Belohnungen und kostenlose Instant-AFK |
+| `freunde` | Freundschaftspunkte senden und empfangen |
+| `post` | Post einsammeln |
+| `quests` | Belohnungen der Tagesquests |
+| `dream_realm` | kostenlose Dream-Realm-Versuche |
+| `arena` | kostenlose Arena-Kämpfe gegen den linken Gegner |
+| `gilde` | Gildenquests und Gildenbelohnungen |
+| `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
+| `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |
+| `stages` | AFK Stages (nicht im Standardlauf) |
+| `saison_stages` | Saison-Stages |
+
+Bei Stages probiert der Bot zuerst die eigene Aufstellung und kopiert danach empfohlene. Das überschreibt die eigene Aufstellung für diesen Modus.
+
+## Schutz vor Ausgaben
+
+Popups, in denen Wörter wie Diamonds, Gold, Spend oder Purchase stehen, lehnt der Bot immer ab. Unbekannte Popups lehnt er ab und speichert ein Bild davon. Zwei Ausnahmen: Beim Kopieren einer Aufstellung und während eines Kampfes bestätigt er auch unbekannte Popups, solange kein solches Wort darin steht.
+
+## Wenn etwas nicht klappt
+
+Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
+
+- **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `config.toml` unter `adresse` eintragen.
+- **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.
+
+## Aufbau
+
+- `afkbot/device.py`: Verbindung zu BlueStacks
+- `afkbot/vision.py`: Texte und Popups erkennen
+- `afkbot/bot.py`: Tippen, Navigation, Popups
+- `afkbot/tasks/`: die Aufgaben
+
+Eine neue Aufgabe ist eine Funktion `def name(bot)`, die in `afkbot/tasks/__init__.py` eingetragen wird.
+
+Tests: `pip install pytest`, dann `python -m pytest`. Sie laufen gegen ein simuliertes Spiel.
+
+## Dank
+
+Die Menüwege und Bildschirmpositionen orientieren sich an [AdbAutoPlayer](https://github.com/AdbAutoPlayer/AdbAutoPlayer) (MIT-Lizenz).

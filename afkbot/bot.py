@@ -1,0 +1,258 @@
+"""Grundfunktionen, auf denen alle Aufgaben aufbauen."""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+from collections.abc import Callable
+from datetime import datetime
+from enum import Enum, auto
+from pathlib import Path
+
+import cv2
+
+from .errors import BotError, DeviceError
+from .vision import FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches, normalize
+
+log = logging.getLogger("afkbot")
+
+# Feste Punkte der Menüleiste (1080 x 1920)
+AFK_PROGRESS = (90, 1830)
+BATTLE_MODES = (460, 1830)
+GUILD = (769, 1850)
+MENU = (990, 1840)
+CENTER = (540, 960)
+CLOSE_REWARD = (540, 1620)
+
+# Popups mit diesen Wörtern werden nie bestätigt.
+SPENDING = re.compile(
+    r"diamond|dragon crystal|\bgold\b|\bspend|purchas|\bbuy\b|recharge|top.?up|\bcosts?\b|\buse\s+(?:x?\d|to\b)|[€$£]",
+    re.I,
+)
+# Harmlose Rückfragen, die bestätigt werden dürfen.
+HARMLESS = (
+    "activated any Season Faction Talent",
+    "No hero is placed on the Talent Buff",
+    "Your formation is incomplete",
+    "Blessed Heroes are not deployed",
+    "Skip this battle",
+    "Use a free Instant AFK attempt",
+    "Keep challenging this stage",
+)
+# Bekannte Rückfragen, die abgelehnt werden.
+UNWANTED = ("exit the game", "want to exit", "Heading to Homestead", "Heading to World")
+
+
+class PopupResult(Enum):
+    NONE = auto()
+    CONFIRMED = auto()
+    DECLINED = auto()
+    COSTS = auto()
+
+
+class Bot:
+    def __init__(
+        self,
+        device,
+        reader: Reader,
+        config: dict[str, dict],
+        debug_dir: Path = Path("debug"),
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.device = device
+        self.reader = reader
+        self.config = config
+        self.debug_dir = debug_dir
+        self.sleep = sleep
+        self.clock = clock
+
+    # ---- Sehen und Tippen ----
+
+    def look(self) -> Screen:
+        image = self.device.screenshot()
+        height, width = image.shape[:2]
+        if (width, height) != (WIDTH, HEIGHT):
+            raise DeviceError(
+                f"Falsche Auflösung {width}x{height}. In BlueStacks unter "
+                "Einstellungen > Anzeige Hochformat 1080 x 1920 einstellen."
+            )
+        return Screen(image, self.reader(image))
+
+    def tap(self, target: Line | tuple[int, int], wait: float = 1.5) -> None:
+        x, y = (target.x, target.y) if isinstance(target, Line) else target
+        self.device.tap(x, y)
+        self.sleep(wait)
+
+    def back(self, wait: float = 1.5) -> None:
+        self.device.back()
+        self.sleep(wait)
+
+    def wait_until(self, check: Callable[[Screen], object], timeout: float = 15):
+        """Schaut wiederholt hin, bis check etwas liefert. Sonst None."""
+        end = self.clock() + timeout
+        while True:
+            if result := check(self.look()):
+                return result
+            if self.clock() >= end:
+                return None
+            self.sleep(1)
+
+    def wait_for(
+        self, *texts: str, region: Region = FULL, contains: bool = False, timeout: float = 15
+    ) -> Line | None:
+        return self.wait_until(lambda s: s.find(*texts, region=region, contains=contains), timeout)
+
+    def need(self, *texts: str, **kwargs) -> Line:
+        if hit := self.wait_for(*texts, **kwargs):
+            return hit
+        raise BotError(f"'{texts[0]}' nicht gefunden. Ist die Spielsprache Englisch?")
+
+    def tap_text(self, *texts: str, wait: float = 1.5, **kwargs) -> bool:
+        if hit := self.wait_for(*texts, **kwargs):
+            self.tap(hit, wait)
+            return True
+        return False
+
+    # ---- Popups ----
+
+    def handle_popup(self, screen: Screen | None = None, trust_unknown: bool = False) -> PopupResult:
+        """Beantwortet ein Popup. Alles, was etwas kosten könnte, wird abgelehnt."""
+        popup = (screen or self.look()).popup()
+        if popup is None:
+            return PopupResult.NONE
+        if SPENDING.search(popup.text):
+            log.info("Popup kostet etwas, lehne ab: %s", popup.text)
+            self._decline(popup)
+            return PopupResult.COSTS
+        if any(self._contains(popup.text, t) for t in UNWANTED):
+            self._decline(popup)
+            return PopupResult.DECLINED
+        harmless = any(self._contains(popup.text, t) for t in HARMLESS)
+        # Ohne lesbaren Text nie zustimmen, auch nicht bei trust_unknown.
+        if harmless or (trust_unknown and normalize(popup.text)):
+            if harmless and popup.checkbox:
+                self.tap(popup.checkbox, wait=0.5)
+            self.tap(popup.confirm)
+            return PopupResult.CONFIRMED
+        log.warning("Unbekanntes Popup, lehne ab: %s", popup.text or "(kein Text erkannt)")
+        self.save_debug("unbekanntes_popup", screen)
+        self._decline(popup)
+        return PopupResult.DECLINED
+
+    @staticmethod
+    def _contains(text: str, wanted: str) -> bool:
+        if matches(text, wanted, contains=True):
+            return True
+        # Wortweise vergleichen, damit ein einzelner Lesefehler nicht stört.
+        have, need = text.split(), wanted.split()
+        return any(
+            matches(" ".join(have[i : i + len(need)]), wanted)
+            for i in range(len(have) - len(need) + 1)
+        )
+
+    def _decline(self, popup: Popup) -> None:
+        if popup.cancel:
+            self.tap(popup.cancel)
+        else:
+            self.back()
+
+    # ---- Navigation ----
+
+    def launch(self) -> None:
+        """Startet das Spiel oder holt es in den Vordergrund."""
+        if self.device.game_running():
+            self.device.start_game()
+            self.sleep(3)
+        else:
+            self.ensure_game()
+
+    def ensure_game(self) -> None:
+        if not self.device.game_running():
+            log.info("Starte AFK Journey ...")
+            self._start_and_wait()
+
+    def _start_and_wait(self) -> None:
+        self.device.start_game()
+        end = self.clock() + 300
+        self.sleep(20)
+        while self.clock() < end:
+            image = self.device.screenshot()
+            if image.shape[:2] == (HEIGHT, WIDTH):
+                screen = Screen(image, self.reader(image))
+                if screen.is_overview():
+                    return
+                if self.handle_popup(screen) is PopupResult.NONE and not self._close(screen):
+                    self.tap(CENTER)  # Startbildschirm: zum Spielen antippen
+            self.sleep(4)
+        self.look()  # meldet eine falsche Auflösung verständlich
+        raise BotError("Das Spiel ist nach 5 Minuten noch nicht bereit.")
+
+    def _close(self, screen: Screen) -> bool:
+        hit = screen.find("Tap to close", contains=True) or screen.find("Close", region=(0, 0.4, 1, 1))
+        if hit:
+            self.tap(hit)
+        return hit is not None
+
+    def goto_overview(self) -> None:
+        """Geht zurück zur Hauptansicht, egal wo der Bot gerade ist."""
+        for round_ in range(2):
+            self.ensure_game()
+            for _ in range(15):
+                screen = self.look()
+                if screen.is_overview():
+                    return
+                if self.handle_popup(screen) is PopupResult.NONE and not self._close(screen):
+                    self.back()
+            if round_ == 0:
+                self.save_debug("verlaufen")
+                if not self.config["ablauf"]["neustart_erlaubt"]:
+                    break
+                log.warning("Finde nicht zurück, starte das Spiel neu.")
+                self.device.stop_game()
+                self.sleep(3)
+        raise BotError("Die Hauptansicht wurde nicht gefunden.")
+
+    def open_menu(self, entry: str) -> None:
+        """Öffnet einen Eintrag im Menü unten rechts."""
+        self.goto_overview()
+        self.tap(MENU)
+        self.tap(self.need(entry), wait=2.5)
+
+    def open_battle_mode(self, *names: str, tab: str | None = None) -> None:
+        """Öffnet einen Modus unter 'Battle Modes' und scrollt bei Bedarf."""
+        self.goto_overview()
+        self.tap(BATTLE_MODES, wait=3)
+        if not self.wait_until(lambda s: not s.is_overview(), timeout=10):
+            raise BotError("'Battle Modes' hat sich nicht geöffnet.")
+        if tab:
+            self.tap(self.need(tab, region=(0, 0.75, 1, 1), contains=True), wait=2.5)
+        for _ in range(5):
+            screen = self.look()
+            hit = screen.find(*names)
+            soon = screen.find("Coming Soon", contains=True)
+            if hit:
+                if soon and soon.y < hit.y:
+                    raise BotError(f"'{names[0]}' ist noch nicht freigeschaltet.")
+                self.tap(hit, wait=3)
+                return
+            self.device.swipe(540, 1200, 540, 700, 1500)
+            self.sleep(2)
+        raise BotError(f"'{names[0]}' nicht unter 'Battle Modes' gefunden.")
+
+    # ---- Fehlersuche ----
+
+    def save_debug(self, name: str, screen: Screen | None = None) -> None:
+        """Speichert Bild und erkannte Texte, damit sich Fehler nachvollziehen lassen."""
+        if screen is None:
+            image = self.device.screenshot()
+            screen = Screen(image, self.reader(image))
+        self.debug_dir.mkdir(parents=True, exist_ok=True)
+        base = self.debug_dir / f"{datetime.now():%Y%m%d-%H%M%S-%f}_{name}"
+        ok, png = cv2.imencode(".png", screen.image)
+        if ok:
+            base.with_suffix(".png").write_bytes(png.tobytes())
+        text = "\n".join(f"{ln.x:5} {ln.y:5}  {ln.text}" for ln in screen.lines)
+        base.with_suffix(".txt").write_text(text, encoding="utf-8")
+        log.info("Bildschirmfoto gespeichert: %s", base.with_suffix(".png"))
