@@ -460,6 +460,45 @@ def test_short_afk_label_of_new_accounts(game, tmp_path):
     assert game.bot(tmp_path).look().is_overview()
 
 
+def bar_with(label):
+    """Menüleiste der Hauptansicht mit anderem Text unten links."""
+    return ([(label, 85, 1860)] if label else []) + [t for t in OVERVIEW if t[0] != "AFK Progress"]
+
+
+@pytest.mark.parametrize("label", ["Auto Progr...", "Auto Progress", "Auto"])
+def test_auto_progress_is_the_overview(game, tmp_path, label):
+    """Läuft Auto Battle im Hintergrund, steht unten links "Auto Progress" statt "AFK Progress"."""
+    game.add("overview", bar_with(label))
+    game.bot(tmp_path).goto_overview()
+    assert game.popup is None and game.starts == 0
+
+
+def test_unreadable_label_is_overview_after_exit_question(game, tmp_path):
+    """Kommt nach "Zurück" die Frage nach dem Beenden, ist es die Hauptansicht."""
+    game.add("overview", bar_with(""))
+    game.bot(tmp_path).goto_overview()
+    assert game.starts == 0
+    assert game.confirmed == []
+
+
+def test_rewards_while_auto_battle_runs(game, tmp_path):
+    """Hinter "Auto Progress" kann der Kampf stecken. Erst abschalten, dann die Truhe holen."""
+    game.add("overview", bar_with("Auto Progr..."), {(90, 1830): "fight"})
+    fight = [("AFK Stage 20", 553, 65), ("89s", 1012, 73), ("Auto", 948, 1140), ("Progress", 948, 1184)]
+
+    def off():
+        game.state = "overview"
+        game.add("overview", OVERVIEW, {(90, 1830): "progress"})
+
+    game.add("fight", fight, {(540, 960): lambda: game.ask("Turn off Auto Battle mode?", then=off)})
+    game.add("progress", [("AFK Rewards", 540, 300)])
+    bot = game.bot(tmp_path)
+    TASKS["belohnungen"][1](bot)
+    assert "Auto Battle für die AFK-Belohnungen abgeschaltet" in bot.notes
+    assert ("fight", 520, 1420) not in game.taps
+    assert ("progress", 520, 1420) in game.taps
+
+
 def test_missing_mode_and_guild_are_skipped(game, tmp_path):
     game.add("modes", [("AFK Stages", 500, 600)])
     with pytest.raises(NotAvailable):

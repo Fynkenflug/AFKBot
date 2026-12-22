@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 
-from ..bot import AFK_PROGRESS, Bot, PopupResult
+from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import Screen
 from . import hourglass
@@ -38,7 +38,7 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
 
 
 def afk_rewards(bot: Bot) -> None:
-    bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
+    hourglass.open_afk_screen(bot)
     if not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
     for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen

@@ -278,10 +278,14 @@ class Bot:
         """Geht zurück zur Hauptansicht, egal wo der Bot gerade ist."""
         for round_ in range(2):
             self.ensure_game()
+            asked_to_exit = False
             for _ in range(15):
                 screen = self.look()
-                if screen.is_overview():
+                # Nur in der Hauptansicht führt "Zurück" zur Frage, ob das Spiel beendet werden soll.
+                if screen.is_overview() or (asked_to_exit and screen.has_bar() and not screen.menu_open()):
                     return
+                popup = screen.popup()
+                asked_to_exit = popup is not None and "exit the game" in popup.text.lower()
                 if self.handle_popup(screen) is PopupResult.NONE and not self._close(screen):
                     self.back()
             if round_ == 0:

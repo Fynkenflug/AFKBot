@@ -13,6 +13,7 @@ from pathlib import Path
 from ..bot import AFK_PROGRESS, Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Line, Screen
+from . import stages
 
 log = logging.getLogger("afkbot")
 
@@ -84,9 +85,21 @@ def _find(bot: Bot) -> tuple[int, int] | None:
     return None
 
 
+def open_afk_screen(bot: Bot) -> None:
+    """Öffnet den Bildschirm mit Truhe und Sanduhr.
+
+    Läuft Auto Battle im Hintergrund, kann stattdessen der Kampf aufgehen. Dann erst abschalten.
+    """
+    bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
+    if stages.in_battle(bot.look()):
+        bot.note("Auto Battle für die AFK-Belohnungen abgeschaltet")
+        stages.end_battle(bot)
+        bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
+
+
 def run(bot: Bot) -> None:
     limit = bot.config["sanduhr"]["anzahl"]
-    bot.open_from_overview(AFK_PROGRESS, "AFK Progress")
+    open_afk_screen(bot)
     if not bot.wait_for(*AFK_SCREEN, contains=True, timeout=8):
         raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
     used = use_free(bot, limit)

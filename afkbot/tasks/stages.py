@@ -17,6 +17,7 @@ log = logging.getLogger("afkbot")
 NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
+RIGHT = (0.75, 0.0, 1.0, 0.9)
 
 
 class Outcome(Enum):
@@ -87,7 +88,7 @@ def _auto_button(screen: Screen) -> Line | None:
 
 def _auto_running(screen: Screen) -> bool:
     label = screen.find("Auto Battling", contains=True)
-    return bool(label or (screen.find("Auto") and screen.find("Progress")))
+    return bool(label or (screen.find("Auto", region=RIGHT) and screen.find("Progress", region=RIGHT)))
 
 
 def _battle_timer(screen: Screen) -> bool:
@@ -119,7 +120,7 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
         if (number := _stage_number(screen)) and number > (last or 0):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
-        if _auto_running(screen) or _battle_timer(screen):
+        if in_battle(screen):
             ended = 0
             bot.sleep(5)
             continue
@@ -138,9 +139,19 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
     return wins(), Outcome.STOP
 
 
+def in_battle(screen: Screen) -> bool:
+    return _auto_running(screen) or _battle_timer(screen)
+
+
+def end_battle(bot: Bot) -> None:
+    """Schaltet Auto Battle ab und wartet, bis der laufende Kampf vorbei ist."""
+    _stop_auto(bot)
+    bot.wait_until(lambda s: not in_battle(s), timeout=120)
+
+
 def _stop_auto(bot: Bot) -> None:
-    """Schaltet Auto Battle nach Ablauf der Zeit ab. Ein Tipp öffnet die Rückfrage dazu."""
-    log.info("Zeit ist um, schalte Auto Battle ab.")
+    """Schaltet Auto Battle ab. Ein Tipp öffnet die Rückfrage dazu."""
+    log.info("Schalte Auto Battle ab.")
     for _ in range(3):
         if not _auto_running(bot.look()):
             return

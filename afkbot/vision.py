@@ -142,9 +142,15 @@ class Screen:
         if self.menu_open():
             return False  # die Leiste kann hinter dem Menü sichtbar bleiben
         # Auch "Battle Modes" zeigt die Leiste, dort steht links aber ein Pfeil statt "AFK".
-        # Neue Konten zeigen nur "AFK" statt "AFK Progress".
-        if self.find("AFK", region=BAR_LEFT, contains=True) is None:
+        # Neue Konten zeigen nur "AFK" statt "AFK Progress". Läuft Auto Battle im Hintergrund,
+        # heißt der Knopf "Auto Progress" und ist rechts abgeschnitten (echtes Spiel, 22.12.2026).
+        labels = ("AFK", "Auto", "Progr")
+        if not any(self.find(label, region=BAR_LEFT, contains=True) for label in labels):
             return False
+        return self.has_bar()
+
+    def has_bar(self) -> bool:
+        """Die Menüleiste ist zu sehen, in der Hauptansicht oder unter "Battle Modes"."""
         others = ("Mystical", "Resonating", "Guild")
         found = any(self.find(o, region=BAR, contains=True) for o in others)
         return found and self.find("Battle Modes", region=BAR) is not None

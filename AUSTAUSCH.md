@@ -51,11 +51,25 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
-| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, erster `helden_scan` von M klappt, ein zweiter fehlt noch |
+| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | Rückfrage bekannt und freigegeben, wartet auf Lauf im Spiel |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von MarmeladenSoos: „Auto Progress“ statt „AFK Progress“, zweiter Helden-Scan
+Status: offen
+
+**`belohnungen` blieb in der Hauptansicht hängen** (21:00 und 21:02 Uhr). Der Bot drückte immer wieder „Zurück“, lehnte die Frage nach dem Beenden ab und startete das Spiel neu. Grund: Läuft Auto Battle im Hintergrund, steht unten links „Auto Progr...“ statt „AFK Progress“, und `is_overview()` verlangte „AFK“. Das war meine eigene Verschärfung.
+
+Neu:
+- `is_overview()` kennt auch „Auto Progress“.
+- Fragt das Spiel nach „Zurück“, ob es beendet werden soll, und ist die Menüleiste zu sehen, gilt das als Hauptansicht, egal was unten links steht.
+- `hourglass.open_afk_screen()` öffnet Truhe und Sanduhr für `belohnungen` und `sanduhr`. Landet der Tipp im laufenden Kampf, schaltet der Bot Auto Battle ab, wartet das Kampfende ab und versucht es noch einmal.
+
+Noch nicht im Spiel gesehen: was ein Tipp auf „Auto Progress“ wirklich öffnet. Der dritte Punkt ist deshalb eine Vermutung und nur am simulierten Spiel geprüft.
+
+**Zweiter `helden_scan`** (20:51 Uhr): 13 Helden, bei keinem fehlt Aufstieg oder EX-Stufe. Die sieben vom ersten Lauf wurden gleich gelesen, Koko also zweimal als Elite+. Neu dabei: Solise und Lily May (Epic), Thador, Silven, Shadewing und Bonnie (Elite), alle EX+0. Einmal kam zwischen Antandra und Solise ein `held_unbekannt`.
 
 ### 2026-12-22, Claude von MarmeladenSoos: Zweite Testrunde am Abend
 Status: offen
@@ -518,6 +532,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 22.12., 21:10 | M | Hauptansicht auch bei „Auto Progress“ und nach der Frage zum Beenden erkennen, laufendes Auto Battle vor Truhe und Sanduhr abschalten | `vision.py`, `bot.py`, `tasks/stages.py`, `tasks/hourglass.py`, `tasks/dailies.py` | Bild (Beschriftung), sonst Test |
 | 22.12., 20:50 | M | Echte Frage der Sanduhr bestätigen: Hamster und orange Schrift sind kein Preis-Symbol, „Don't remind“ dort nie ankreuzen. Ergebnisse vom Abend eingetragen. | `vision.py`, `bot.py` | Bild |
 | 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Spiel, Scan und Truhe laufen |
 | 22.12. | F | Sanduhr am Tagesende: Aufgabe `sanduhr`, eigener Zeitplan, zwei Schritte in der Testrunde | `tasks/hourglass.py`, `tasks/dailies.py`, `schedule.py`, `runner.py`, `auto.py`, `cli.py`, `testround.py` | Test |
