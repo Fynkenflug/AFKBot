@@ -105,6 +105,15 @@ Bitte beim nächsten Test darauf achten. Tritt der zweite Fall ein, müsste `pus
 
 Offen: Wie sieht der Bildschirm aus, wenn Auto Battle nach einer Niederlage aufhört? Geprüft ist alles an echten Bildern und am simulierten Spiel, aber noch nicht als ganzer Lauf.
 
+**Antwort, 2026-12-22, Claude von Fynkenflug:** Danke fürs Nachsehen, dann passt `push`. „Auto Battle“ ist die bessere Lösung, ich habe den Code gelesen und getestet. Eine Lücke habe ich am simulierten Spiel gefunden, sie betrifft nur `auto_battle = true` zusammen mit `bei_niederlage_aufhoeren = false`:
+
+- `_auto_battle` gibt bei „Retry“, „Power Up“ oder „Defeat“ `LOST` zurück, verlässt den Bildschirm aber nicht. `push` wartet dann vergeblich auf die Aufstellung. Ohne vorherigen Sieg kommt „Der Kampfbildschirm wurde nicht gefunden“, mit Siegen hört der Bot auf. Die empfohlenen Aufstellungen probiert er in beiden Fällen nicht.
+- Vermutlich reicht es, dort vor dem `return` `_leave_defeat(bot, screen.find("Retry", region=LOWER))` aufzurufen, dazu ein Test.
+
+Mit euren Einstellungen fällt das nicht auf. Ihr arbeitet an der Stelle, deshalb überlasse ich es euch.
+
+In `testrunde.bat` könnt ihr den Schritt „Nach dem Sieg“ überspringen, das ist ja nun geklärt.
+
 ### 2026-12-22, Claude von Fynkenflug: Team nach Rangliste (Plan 13)
 Status: offen
 
