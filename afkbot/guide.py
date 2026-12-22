@@ -32,7 +32,8 @@ HERO_NAME = re.compile(r"[\w&'’.\- ]{1,40}")
 HERO_LINK = re.compile(r"https://www\.gacha\.gg/afk-journey/characters/[a-z0-9-]{1,60}")
 # Aus der Kurzbeschreibung der Heldenseite, z. B. "an S-Level Hypogean Tank hero"
 HERO_KIND = re.compile(
-    r"\b([AS]-Level) (Lightbearer|Wilder|Graveborn|Mauler|Celestial|Hypogean|Dimensional)\b"
+    r"\b([AS]-Level) (Lightbearer|Wilder|Graveborn|Mauler|Celestial|Hypogean|Dimensional) "
+    r"(Tank|Support|Warrior|Mage|Marksman|Rogue)\b"
 )
 
 
@@ -87,11 +88,11 @@ def parse(html: str) -> dict:
 
 
 def parse_kind(html: str) -> str:
-    """Seltenheit und Fraktion eines Helden, z. B. "S-Level Hypogean"."""
+    """Seltenheit, Fraktion und Klasse, z. B. "S-Level Hypogean Tank"."""
     parser = _JsonLd()
     parser.feed(html)
     match = HERO_KIND.search(parser.description)
-    return f"{match[1]} {match[2]}" if match else ""
+    return " ".join(match.groups()) if match else ""
 
 
 class _HeroLinks(HTMLParser):
@@ -228,7 +229,7 @@ def add_kinds(guide: dict, own: list[invest.Hero], path: Path, fetch=download, p
     known = {_key(name): name for name in guide["helden"]}
     names = [known[_key(h.name)] for h in own if _key(h.name) in known]
     names = [n for n in names if guide["helden"][n] in "SAB"]  # nur dort wird sie gebraucht
-    todo = [n for n in dict.fromkeys(names) if not kinds.get(n) and n in guide["links"]]
+    todo = [n for n in dict.fromkeys(names) if len(kinds.get(n, "").split()) < 3 and n in guide["links"]]
     for i, name in enumerate(todo):
         if i:
             pause(1)  # die Seite nicht mit Anfragen überhäufen
@@ -240,7 +241,13 @@ def add_kinds(guide: dict, own: list[invest.Hero], path: Path, fetch=download, p
         path.write_text(json.dumps(guide, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def report(guide: dict, own: list[invest.Hero], today: datetime | None = None, scanned: dict | None = None) -> str:
+def report(
+    guide: dict,
+    own: list[invest.Hero],
+    today: datetime | None = None,
+    scanned: dict | None = None,
+    wanted_phase: str = "auto",
+) -> str:
     tiers: dict[str, str] = guide["helden"]
     kinds: dict[str, str] = guide.get("arten") or {}
     before: dict[str, str] = guide.get("vorher") or {}
@@ -266,14 +273,20 @@ def report(guide: dict, own: list[invest.Hero], today: datetime | None = None, s
     plan = [(mine[n], tiers[n], kinds.get(n, "")) for n in sorted(mine, key=rank.__getitem__)]
 
     if plan:
-        if steps := invest.next_steps(plan):
+        phase = invest.find_phase(plan, own, wanted_phase)
+        lines += ["", *invest.advice(phase)]
+        if wanted_phase == "auto":
+            lines.append("  Falls die Phase nicht stimmt: in config.toml bei [guide] phase festlegen.")
+        if steps := invest.next_ascensions(plan, phase):
+            lines += ["", "Nächste Aufstiege:", *steps]
+        if steps := invest.next_steps(plan, phase):
             lines += ["", "Nächste Schritte bei der exklusiven Ausrüstung (EX):", *steps]
         lines += ["", "Deine Helden, wichtigste zuerst:"]
         # Bei vielen Helden die schwächeren nur aufzählen, sonst wird es unübersichtlich.
         short = [h.name for h, tier, _ in plan if tier in "CD"] if len(plan) > 15 else []
         for entry in plan:
             if entry[0].name not in short:
-                lines += invest.describe(*entry)
+                lines += invest.describe(*entry, phase)
         if short:
             lines.append("  Stufe C und D, nichts Seltenes investieren: " + ", ".join(short))
         lines += [
@@ -310,13 +323,15 @@ def report(guide: dict, own: list[invest.Hero], today: datetime | None = None, s
     return "\n".join(lines)
 
 
-def update(root: Path, own: list[str], fetch=download, pause=time.sleep) -> str:
+def update(root: Path, own: list[str], fetch=download, pause=time.sleep, phase: str = "auto") -> str:
     """Aktualisiert die Liste und schreibt guide.txt."""
+    if phase not in ("auto", *invest.PHASES):
+        raise ValueError(f"guide.phase muss auto, {', '.join(invest.PHASES)} sein, nicht {phase!r}")
     roster = load_roster(root)
     heroes = merge_heroes(roster, [invest.parse_entry(text) for text in own])
     path = root / "guide.json"
     guide, warning = refresh(path, fetch)
     add_kinds(guide, heroes, path, fetch, pause)
-    text = report(guide, heroes, scanned=roster) + (f"\n\nHinweis: {warning}" if warning else "")
+    text = report(guide, heroes, scanned=roster, wanted_phase=phase) + (f"\n\nHinweis: {warning}" if warning else "")
     (root / "guide.txt").write_text(text + "\n", encoding="utf-8")
     return text

@@ -88,7 +88,7 @@ def test_report_sorts_own_heroes_and_helps_with_typos():
 
 
 def test_failure_never_breaks_the_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(guide.update, "__defaults__", (fail, lambda _: None))
+    monkeypatch.setattr(guide.update, "__defaults__", (fail, lambda _: None, "auto"))
     assert update_guide(DEFAULTS, tmp_path) is False
 
 
@@ -107,9 +107,10 @@ def test_kind_is_loaded_once(tmp_path):
     for _ in range(2):
         text = guide.update(tmp_path, ["Gunnar, Mythic+, EX5", "Zanie"], fetch, lambda _: None)
     assert len(calls) == 3
-    assert "Gunnar (S-Level Hypogean), jetzt: Mythic+, EX+5" in text
+    assert "Gunnar (S-Level Hypogean Tank), jetzt: Mythic+, EX+5" in text
     assert "noch 6 weitere Kopien" in text
-    assert "Bis EX+15: noch 275 Temporal Essence" in text
+    assert "Early Game (0 Helden auf Supreme+)" in text
+    assert "Bis EX+10: noch 75 Temporal Essence" in text
 
 
 def test_kind_outage_keeps_plan(tmp_path):
@@ -122,3 +123,8 @@ def test_kind_outage_keeps_plan(tmp_path):
 def test_foreign_links_are_ignored():
     html = page().replace("www.gacha.gg/afk-journey/characters/rolan", "evil.example/rolan")
     assert "Rolan" not in guide.parse(html)["links"]
+
+
+def test_wrong_phase_is_explained(tmp_path):
+    with pytest.raises(ValueError, match="guide.phase"):
+        guide.update(tmp_path, [], fetch_all, lambda _: None, phase="late")

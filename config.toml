@@ -42,6 +42,8 @@ max_levelschritte = 50
 aktiv = true
 # helden_scan liest eure Helden im Standardlauf nur alle so viele Tage neu ein.
 scan_tage = 7
+# Spielphase für den Investitionsplan: auto, frueh, mittel oder spaet.
+phase = "auto"
 # Nur nötig, wenn der Scan etwas falsch liest: Angaben hier haben Vorrang.
 # Englischer Name, Aufstieg, Stufe der exklusiven Ausrüstung (EX).
 # Aufstieg und EX dürfen fehlen. Beispiel:

@@ -1,6 +1,20 @@
 import pytest
 
-from afkbot.invest import Hero, ascension_cost, describe, ex_cost, next_steps, parse_entry, targets
+from afkbot.invest import (
+    Hero,
+    Phase,
+    advice,
+    ascension_cost,
+    describe,
+    ex_cost,
+    find_phase,
+    next_ascensions,
+    next_steps,
+    parse_entry,
+    targets,
+)
+
+MID = Phase("mittel", "Test")
 
 
 @pytest.mark.parametrize(("group", "copies", "acorns"), [
@@ -30,11 +44,13 @@ def test_parse_entry():
             parse_entry(bad)
 
 
-def test_targets():
-    assert targets("S", "S-Level Wilder") == ("Supreme+", 15, 25)
-    assert targets("B", "S-Level Celestial")[0] == "Supreme+"
-    assert targets("B", "A-Level Mauler") == ("Mythic+", 10, 10)
-    assert targets("D", "") == (None, 0, 0)
+def test_targets_mid():
+    hero = Hero("X", "Mythic")
+    assert targets(hero, "S", "S-Level Wilder Mage", MID) == ("Supreme+", 15, 25)
+    assert targets(hero, "B", "S-Level Celestial Mage", MID)[0] == "Supreme+"
+    assert targets(hero, "B", "A-Level Mauler Mage", MID) == ("Mythic+", 10, 10)
+    assert targets(Hero("X", "Mythic+"), "B", "A-Level Mauler Mage", MID)[0] == "Supreme+"
+    assert targets(hero, "D", "", MID) == (None, 0, 0)
 
 
 def test_order_is_broad_first_and_possible_first():
@@ -43,13 +59,76 @@ def test_order_is_broad_first_and_possible_first():
         (Hero("Haupt", "Supreme+", 10), "S", "S-Level Wilder"),
         (Hero("Bereit", "Mythic+", 5), "A", "S-Level Mauler"),
         (Hero("Solide", "Mythic+", 0), "B", "A-Level Mauler"),
-    ])  # fmt: skip
+    ], MID)  # fmt: skip
     order = [s.split(". ")[1].split(":")[0] for s in steps[:4]]
     assert order == ["Bereit auf EX+10", "Neu auf EX+10 (braucht Mythic+)", "Solide auf EX+10", "Haupt auf EX+15"]
 
 
 def test_finished_hero_has_no_costs():
-    text = "\n".join(describe(Hero("Rolan", "Supreme+", 25), "S", "S-Level Celestial"))
+    text = "\n".join(describe(Hero("Rolan", "Supreme+", 25), "S", "S-Level Celestial Support", MID))
     assert "noch" not in text
     assert "Danach" not in text
-    assert next_steps([(Hero("Rolan", "Supreme+", 25), "S", "")]) == []
+    assert next_steps([(Hero("Rolan", "Supreme+", 25), "S", "")], MID) == []
+
+
+@pytest.mark.parametrize(("count", "key"), [(0, "frueh"), (4, "frueh"), (5, "mittel"), (24, "mittel"), (25, "spaet")])
+def test_phase_from_supreme_count(count, key):
+    heroes = [Hero(str(i), "Supreme+") for i in range(count)] + [Hero("x", "Mythic+")]
+    assert find_phase([], heroes).key == key
+    assert find_phase([], heroes, "mittel").key == "mittel"
+
+
+def test_unknown_ascension_is_not_early_game():
+    phase = find_phase([], [Hero("x")])
+    assert phase.key == "mittel"
+    assert "angenommen" in phase.reason
+
+
+@pytest.mark.parametrize(("ranks", "paragon"), [
+    ({"Supreme+": 24}, None), ({"Supreme+": 25}, "Paragon 1"), ({"Supreme+": 6, "Paragon 1": 19}, "Paragon 1"),
+    ({"Supreme+": 5, "Paragon 1": 20}, "Paragon 2"), ({"Supreme+": 5, "Paragon 1": 5, "Paragon 2": 15}, "Paragon 3"),
+])  # fmt: skip
+def test_paragon_unlock(ranks, paragon):
+    heroes = [Hero(f"{r}{i}", r) for r, n in ranks.items() for i in range(n)]
+    assert find_phase([], heroes).paragon == paragon
+
+
+def test_early_team_has_tank_and_support():
+    entries = [
+        (Hero("M1", "Epic"), "S", "S-Level Wilder Mage"), (Hero("M2", "Epic"), "S", "S-Level Wilder Mage"),
+        (Hero("M3", "Epic"), "A", "S-Level Wilder Rogue"), (Hero("M4", "Epic"), "A", "S-Level Wilder Rogue"),
+        (Hero("Sup", "Mythic+", 0), "B", "A-Level Wilder Support"), (Hero("Tank", "Epic"), "B", "A-Level Wilder Tank"),
+        (Hero("Schwach", "Epic"), "C", "A-Level Wilder Tank"),
+    ]  # fmt: skip
+    phase = find_phase(entries, [e[0] for e in entries])
+    assert phase.team == ("Tank", "Sup", "M1", "M2", "M3")
+    steps = next_ascensions(entries, phase)
+    assert steps[0].startswith("  1. Tank auf Mythic+: 39 weitere Kopien")
+    assert steps[-1] == "  5. Sup auf Supreme+: 20 weitere Kopien, 200 Eicheln"
+    assert all("M4" not in s and "Schwach" not in s for s in steps + next_steps(entries, phase, 99))
+    assert "noch warten" in describe(*entries[3], phase)[1]
+    assert not any("Twilight" in s for s in next_steps(entries, phase, 99))
+
+
+def test_mid_game_prefers_nearly_finished():
+    entries = [
+        (Hero("Weit", "Epic"), "S", "S-Level Wilder Mage"), (Hero("Nah", "Supreme"), "A", "S-Level Wilder Mage"),
+        (Hero("Fertig", "Supreme+"), "S", "S-Level Wilder Mage"), (Hero("Solide", "Supreme"), "B", "A-Level Wilder Mage"),
+    ]  # fmt: skip
+    names = [s.split(". ")[1].split(" auf")[0] for s in next_ascensions(entries, MID)]
+    assert names == ["Nah", "Weit", "Solide"]
+
+
+def test_late_game_paragon_only_for_best():
+    entries = [(Hero("Top", "Supreme+", 25), "S", "S-Level Wilder Mage"), (Hero("B", "Supreme+", 10), "B", "A-Level Wilder Mage")]
+    phase = Phase("spaet", "Test", supreme=30, paragon="Paragon 1")
+    assert next_ascensions(entries, phase) == ["  1. Top auf Paragon 1: 6 weitere Kopien"]
+    assert "Ziel: Paragon 1" in describe(*entries[0], phase)[1]
+    done = (Hero("Top", "Paragon 1", 25), "S", "S-Level Wilder Mage")
+    assert next_ascensions([done], phase) == []  # Paragon 2 ist noch gesperrt
+    assert not any("noch" in line for line in describe(*done, phase))
+
+
+def test_advice_for_every_phase():
+    for key in ("frueh", "mittel", "spaet"):
+        assert "Game" in advice(Phase(key, "Test", ("A",)))[0]

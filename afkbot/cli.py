@@ -41,7 +41,7 @@ def run_tasks(bot: Bot, names: list[str]) -> list[str]:
 def update_guide(config: dict, root: Path = ROOT) -> bool:
     """Ein Fehler beim Abgleich darf den eigentlichen Lauf nie stören."""
     try:
-        log.info("%s", guide.update(root, config["guide"]["helden"]))
+        log.info("%s", guide.update(root, config["guide"]["helden"], phase=config["guide"]["phase"]))
     except (guide.GuideError, OSError, ValueError) as error:
         log.warning("Guide-Abgleich: %s", error)
         return False

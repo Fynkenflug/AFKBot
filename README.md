@@ -65,12 +65,17 @@ Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Fa
 
 Dann steht in `guide.txt` auch ein Investitionsplan: das Ziel je Held, die restlichen Kopien, Eicheln und Essenzen und die Reihenfolge der nächsten Schritte.
 
-| Held | Aufstieg | Exklusive Ausrüstung |
+Der Plan richtet sich nach der Spielphase. Der Bot erkennt sie an der Zahl eurer Helden auf Supreme+, mit `phase` in `config.toml` legt ihr sie selbst fest.
+
+| Phase | Erkannt an | Strategie |
 |---|---|---|
-| Stufe S und A, seltene Fraktionen ab B | Supreme+ | erst +10, dann +15, später +20 und +25 |
-| Stufe B | Mythic+ | +10 |
-| Stufe C | kein Ziel | +10, falls oft genutzt |
-| Stufe D oder nicht in der Liste | kein Ziel | nichts Seltenes |
+| Early Game | weniger als 5 auf Supreme+ | ein Team aus fünf Helden: alle auf Mythic+, dann auf Supreme+, EX+10 |
+| Mid Game | 5 bis 24 auf Supreme+ | in die Breite: S und A auf Supreme+ und EX+15, B erst auf Mythic+ und EX+10, dann Supreme+ |
+| Late Game | ab 25 auf Supreme+ | S und A auf Supreme+, dann Paragon, und bis EX+25; B auf Supreme+ und EX+10 |
+
+Seltene Fraktionen (Celestial, Hypogean, Dimensional) zählen schon ab Stufe B zu den wichtigen Helden. Stufe C lohnt sich höchstens bis EX+10, Stufe D gar nicht.
+
+Die Grenze von 25 stammt aus dem Spiel, denn ab da gibt es Paragon. Die Grenze von 5 und die Ziele je Phase sind Faustregeln.
 
 Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Der Plan ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
 
