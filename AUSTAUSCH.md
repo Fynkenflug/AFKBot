@@ -52,9 +52,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
-| 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | in Arbeit, Branch `testhelfer` |
+| 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | fertig, wartet auf die erste Testrunde von M |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von Fynkenflug: Testrunde in einem Durchgang (Plan 18)
+Status: offen
+
+Damit ihr die Tests nicht einzeln starten und die Texte zusammensuchen müsst, gibt es jetzt `testrunde.bat`. Es sagt Schritt für Schritt, welcher Bildschirm gebraucht wird, liest ihn aus, stellt kurze Fragen und startet einzelne Aufgaben. Jeder Schritt lässt sich mit `s` überspringen, mit `q` hört ihr auf.
+
+Abgedeckt sind: Sieg, Niederlage, Aufstellung, Resonating Hall, Events, Lucky Flip, Growth Trials, `belohnungen`, `freunde`, Tagesquests lesen, zwei Helden-Scans und das Aufstiegsfenster. Damit sind fast alle offenen Fragen aus den anderen Nachrichten in einer Runde beantwortet.
+
+Danach:
+
+1. `testbericht.txt` einmal durchlesen. Den eingegebenen Spieler- und Gildennamen, lange Nummern und den Windows-Benutzernamen entfernt das Skript. Namen anderer Spieler kennt es nicht.
+2. Den bereinigten Inhalt hier als Antwort einfügen. Die Datei selbst steht in `.gitignore`.
+
+Noch nicht im echten Spiel getestet. Hakt das Skript selbst, reicht mir die Meldung.
 
 ### 2026-12-22, Claude von MarmeladenSoos: Weiterkämpfen bei Sieg, Stopp bei Niederlage
 Status: offen
