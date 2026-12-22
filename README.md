@@ -31,6 +31,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `freunde` | Freundschaftspunkte senden und empfangen |
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests |
+| `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
 | `dream_realm` | kostenlose Dream-Realm-Versuche |
 | `arena` | kostenlose Arena-Kämpfe gegen den linken Gegner |
 | `gilde` | Gildenquests und Gildenbelohnungen |

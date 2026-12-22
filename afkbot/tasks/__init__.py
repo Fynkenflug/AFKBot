@@ -1,12 +1,13 @@
 """Alle Aufgaben: Name -> (Beschreibung, Funktion)."""
 
-from . import arena, dailies, dream_realm, guild, heroes, roster, stages
+from . import arena, dailies, dream_realm, guild, heroes, open_quests, roster, stages
 
 TASKS = {
     "belohnungen": ("AFK-Belohnungen und kostenlose Instant-AFK abholen", dailies.afk_rewards),
     "freunde": ("Freundschaftspunkte senden und empfangen", dailies.friends),
     "post": ("Post einsammeln", dailies.mail),
     "quests": ("Belohnungen der Tagesquests abholen", dailies.quests),
+    "tagesquests": ("Offene Tagesquests lesen und passende Aufgaben starten", open_quests.run),
     "dream_realm": ("Kostenlose Dream-Realm-Versuche nutzen", dream_realm.run),
     "arena": ("Kostenlose Arena-Kämpfe bestreiten", arena.run),
     "gilde": ("Gildenquests und Gildenbelohnungen abholen", guild.rewards),

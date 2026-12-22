@@ -92,6 +92,8 @@ class Run:
         if error:
             log.error("%s: %s", name, error)
             picture = bot.save_debug(f"fehler_{name}")
+        if not error:
+            bot.done.add(name)
         self.results[name] = Result(name, not error, list(bot.notes), error, picture, attempts)
         return not error
 
@@ -111,6 +113,7 @@ def run_with_reconnect(
             bot = connect()
             bot.launch()
             bot.goto_overview()
+            bot.done.update(n for n, r in run.results.items() if r.ok and not r.skipped)
             run.execute(bot, deadline=deadline)
             return
         except SetupError as error:
