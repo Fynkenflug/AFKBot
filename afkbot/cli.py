@@ -12,7 +12,7 @@ from . import guide
 from .bot import Bot
 from .device import Device
 from .errors import BotError, DeviceError
-from .tasks import TASKS
+from .tasks import TASKS, roster
 from .vision import make_ocr_reader
 
 log = logging.getLogger("afkbot")
@@ -81,6 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         names = getattr(args, "aufgaben", None) or config["ablauf"]["aufgaben"]
         if unknown := [n for n in names if n not in TASKS]:
             raise ValueError(f"Unbekannte Aufgabe: {', '.join(map(str, unknown))}")
+        # Der lange Scan läuft im Standardlauf nur, wenn die Liste veraltet ist.
+        if args.command == "run" and not args.aufgaben:
+            if roster.is_fresh(ROOT, config["guide"]["scan_tage"]):
+                names = [n for n in names if n != "helden_scan"]
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)
         bot = Bot(device, make_ocr_reader(), config, ROOT / "debug")

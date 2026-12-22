@@ -5,3 +5,6 @@ debug/
 *.log
 guide.json
 guide.txt
+helden.json
+heldennamen.json
+*.tmp

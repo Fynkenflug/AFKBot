@@ -65,6 +65,7 @@ class Bot:
         self.reader = reader
         self.config = config
         self.debug_dir = debug_dir
+        self.data_dir = debug_dir.parent
         self.sleep = sleep
         self.clock = clock
 

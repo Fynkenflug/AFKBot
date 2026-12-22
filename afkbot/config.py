@@ -11,7 +11,7 @@ DEFAULTS: dict[str, dict] = {
     "ablauf": {
         "aufgaben": [
             "belohnungen", "freunde", "post", "dream_realm", "arena",
-            "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests",
+            "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan",
         ],
         "neustart_erlaubt": True,
     },
@@ -25,7 +25,7 @@ DEFAULTS: dict[str, dict] = {
     "dream_realm": {"max_kaempfe": 3},
     "arena": {"max_kaempfe": 5},
     "helden": {"max_levelschritte": 50},
-    "guide": {"aktiv": True, "helden": []},
+    "guide": {"aktiv": True, "scan_tage": 7, "helden": []},
 }  # fmt: skip
 
 

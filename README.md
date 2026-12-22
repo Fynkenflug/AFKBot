@@ -36,6 +36,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |
 | `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“) |
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
+| `helden_scan` | eigene Helden auslesen (im Standardlauf alle sieben Tage) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `saison_stages` | Saison-Stages |
 
@@ -51,7 +52,11 @@ Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl d
 
 Nach jedem Lauf, aber höchstens einmal am Tag, lädt der Bot die Rangliste von [gacha.gg](https://www.gacha.gg/afk-journey/tier-list) und schreibt `guide.txt`: eure Helden nach Wichtigkeit sortiert, mit allen Auf- und Abstiegen seit der letzten Änderung. Sofort geht es mit `guide.bat`, auch ohne BlueStacks.
 
-Tragt dafür eure Helden in `config.toml` unter `[guide]` ein, am besten mit Aufstieg und EX-Stufe:
+### Eigene Helden
+
+`helden-scannen.bat` liest eure Helden aus dem Spiel: Name, Aufstieg und EX-Stufe. Der Bot blättert dafür in der Resonating Hall durch alle Helden, das dauert einige Minuten. Er tippt dabei nur auf „weiter“ und gibt nichts aus. Im Standardlauf wiederholt er das alle sieben Tage. Das Ergebnis steht in `helden.json`.
+
+Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Falsches korrigiert ihr in `config.toml` unter `[guide]`, diese Angaben haben Vorrang:
 
     helden = [
       "Rolan, Supreme+, EX10",

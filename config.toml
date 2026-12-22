@@ -10,8 +10,9 @@ paket = "com.farlightgames.igame.gp"
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, freunde, post, quests, dream_realm, arena,
-#          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages
-aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests"]
+#          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
+#          helden_scan
+aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
 
@@ -39,7 +40,10 @@ max_levelschritte = 50
 [guide]
 # Einmal am Tag die aktuelle Rangliste laden und guide.txt schreiben.
 aktiv = true
-# Eure Helden: englischer Name, Aufstieg, Stufe der exklusiven Ausrüstung (EX).
+# helden_scan liest eure Helden im Standardlauf nur alle so viele Tage neu ein.
+scan_tage = 7
+# Nur nötig, wenn der Scan etwas falsch liest: Angaben hier haben Vorrang.
+# Englischer Name, Aufstieg, Stufe der exklusiven Ausrüstung (EX).
 # Aufstieg und EX dürfen fehlen. Beispiel:
 # helden = [
 #   "Rolan, Supreme+, EX10",
