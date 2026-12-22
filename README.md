@@ -136,8 +136,6 @@ Tests und Prüfung, sie laufen gegen ein simuliertes Spiel und auf GitHub bei je
 
 Für die Arbeit mit Claude: `CLAUDE.md` enthält die Projektregeln, `AUSTAUSCH.md` die Absprachen.
 
-`verbindungstest.py` ist ein eigenständiges Skript zum Prüfen der ADB-Verbindung.
-
 ## Dank
 
 Die Menüwege und Bildschirmpositionen orientieren sich an [AdbAutoPlayer](https://github.com/AdbAutoPlayer/AdbAutoPlayer) (MIT-Lizenz).

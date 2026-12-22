@@ -11,8 +11,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-# Nicht unser Code-Stil, die Datei stammt von MarmeladenSoos.
-extend-exclude = ["verbindungstest.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "UP", "SIM", "I", "C90"]
