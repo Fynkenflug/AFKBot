@@ -9,7 +9,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import config as config_module
-from . import discord, schedule
+from . import discord, schedule, testround
 from .auto import auto, clean_debug, planned_tasks, update_guide
 from .bot import Bot
 from .device import Device
@@ -37,6 +37,14 @@ def show_screen(bot: Bot) -> None:
     print(f"Hauptansicht erkannt: {'ja' if screen.is_overview() else 'nein'}")
     if popup := screen.popup():
         print(f"Popup erkannt: {popup.text}")
+
+
+# Befehle, die nur einen verbundenen Bot brauchen
+BOT_COMMANDS = {
+    "check": show_screen,
+    "screenshot": lambda bot: bot.save_debug("manuell"),
+    "testrunde": testround.run,
+}
 
 
 def setup_discord() -> None:
@@ -80,6 +88,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("guide", help="eigene Helden mit der aktuellen Rangliste abgleichen")
     sub.add_parser("check", help="Verbindung testen und erkannte Texte zeigen (tippt nichts an)")
     sub.add_parser("screenshot", help="Bildschirmfoto in den Ordner debug speichern")
+    sub.add_parser("testrunde", help="durch die offenen Tests führen und einen Bericht schreiben")
     sub.add_parser("list", help="alle Aufgaben zeigen")
     return parser
 
@@ -126,11 +135,8 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)
         bot = Bot(device, make_ocr_reader(), config, ROOT / "debug")
-        if args.command == "check":
-            show_screen(bot)
-            return 0
-        if args.command == "screenshot":
-            bot.save_debug("manuell")
+        if args.command in BOT_COMMANDS:
+            BOT_COMMANDS[args.command](bot)
             return 0
         failed = run_tasks(bot, names)
         if config["guide"]["aktiv"]:

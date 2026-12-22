@@ -85,3 +85,10 @@ def test_discord_command(app, tmp_path, monkeypatch, capsys):
     assert sent[0][0] == url
     assert discord.load_url(tmp_path) == url
     assert "geheim" not in capsys.readouterr().out
+
+
+def test_testrunde_can_be_left_at_once(app, game, tmp_path, monkeypatch):
+    answers = iter(["", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert app("testrunde") == 0
+    assert game.taps == []

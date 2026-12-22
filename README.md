@@ -136,6 +136,12 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.
 
+## Testrunde
+
+`testrunde.bat` führt durch die offenen Tests: Es sagt, welcher Bildschirm gebraucht wird, liest ihn aus und startet einzelne Aufgaben. Jeder Schritt lässt sich überspringen. Das Ergebnis steht in `testbericht.txt`, auch wenn ihr mittendrin aufhört.
+
+Aus dem Bericht entfernt es den eingegebenen Spieler- und Gildennamen, lange Nummern und den Windows-Benutzernamen. Namen anderer Spieler kennt es nicht, also vor dem Weitergeben kurz durchlesen.
+
 ## Aufbau
 
 - `afkbot/device.py`: Verbindung zu BlueStacks
@@ -143,6 +149,7 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/bot.py`: Tippen, Navigation, Popups
 - `afkbot/guide/`: Abgleich mit der Rangliste (`web.py` lädt, `store.py` speichert, `report.py` schreibt den Text, `advisor.py` schlägt den nächsten Aufstieg vor)
 - `afkbot/invest.py`: Kosten und Faustregeln für den Investitionsplan
+- `afkbot/testround.py`: geführte Testrunde mit Bericht
 - `afkbot/auto.py`: unbeaufsichtigter Lauf
 - `afkbot/runner.py`: Ablauf, Wiederholungen, Neuverbindung
 - `afkbot/bluestacks.py`, `schedule.py`, `discord.py`: Start, Zeitplan, Bericht

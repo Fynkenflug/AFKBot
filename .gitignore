@@ -13,3 +13,4 @@ eigene-config.toml
 .coverage
 .ruff_cache/
 vorschlaege.csv
+testbericht*.txt
