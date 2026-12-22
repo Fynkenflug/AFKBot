@@ -448,3 +448,32 @@ def test_missing_mode_and_guild_are_skipped(game, tmp_path):
     game.screens["overview"]["texts"] = [t for t in game.screens["overview"]["texts"] if t[0] != "Guild"]
     with pytest.raises(NotAvailable):
         run(game, tmp_path, "gilde")
+
+
+def quest_screen(points):
+    """Texte wie im echten Spiel: links die Punkte, darunter die Schwellen."""
+    return [
+        ("Daily Quests", 218, 67), (str(points), 71, 200),
+        ("20", 222, 279), ("40", 372, 280), ("60", 518, 280), ("80", 665, 280),
+        ("100", 950, 291), ("100", 897, 358), ("20", 138, 614), ("0/1", 985, 767),
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("points", "expected"),
+    [(0, []), (20, [222]), (60, [222, 372, 518]), (100, [222, 372, 518, 665, 897])],
+)
+def test_only_reached_quest_rewards_are_tapped(game, tmp_path, points, expected):
+    game.add("quests", quest_screen(points))
+    run(game, tmp_path, "quests")
+    assert [x for state, x, y in game.taps if state == "quests" and y == 180] == expected
+
+
+def test_quest_points_are_read_after_claiming(game, tmp_path):
+    points = [0]
+    game.add("quests", [], {(849, 1521): lambda: points.__setitem__(0, 20)})
+    game.screens["quests"]["texts"] = lambda: [
+        *quest_screen(points[0]), *([] if points[0] else [("Quick Claim", 849, 1521)])
+    ]  # fmt: skip
+    run(game, tmp_path, "quests")
+    assert ("quests", 222, 180) in game.taps

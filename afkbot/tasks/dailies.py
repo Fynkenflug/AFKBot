@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from ..bot import AFK_PROGRESS, Bot, PopupResult
 from ..errors import BotError
-from ..vision import LOWER
+from ..vision import LOWER, Screen
 
 log = logging.getLogger("afkbot")
 
@@ -71,12 +72,27 @@ def mail(bot: Bot) -> None:
         log.info("Keine neue Post.")
 
 
+def reached_rewards(screen: Screen) -> list[tuple[int, int]]:
+    """Belohnungen der Punkteleiste, für die die Punkte schon reichen.
+
+    Links stehen die eigenen Punkte, unter jeder Belohnung die nötigen.
+    """
+    numbers = [(int(ln.text), ln) for ln in screen.lines if re.fullmatch(r"\d{1,3}", ln.text)]
+    points = next((n for n, ln in numbers if ln.x < 140 and 150 < ln.y < 250), None)
+    if points is None:
+        return []
+    needed = {n: ln.x for n, ln in numbers if n in (20, 40, 60, 80) and ln.x > 140 and 255 < ln.y < 310}
+    needed |= {n: ln.x for n, ln in numbers if n == 100 and ln.x > 750 and 330 < ln.y < 390}
+    return [(x, 180) for n, x in sorted(needed.items()) if n <= points]
+
+
 def quests(bot: Bot) -> None:
     bot.open_menu("Quests")
     claim_visible(bot)
-    # Truhen in der oberen Leiste
-    if bot.tap_point((370, 180), "Quest", "Daily", "Weekly", wait=2):
-        bot.close_reward()
+    for point in reached_rewards(bot.look()):
+        if not bot.tap_point(point, "Daily Quests", wait=2):
+            break
+        bot.close_reward(timeout=2)
 
 
 def events(bot: Bot) -> None:
