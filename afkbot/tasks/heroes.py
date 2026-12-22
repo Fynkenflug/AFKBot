@@ -114,7 +114,8 @@ def _equip_class(bot: Bot, mark: tuple[int, int]) -> bool:
     x, y = mark
     # Die Markierung sitzt oben an einer Ecke des Klassensymbols.
     for dx in (-35, 35):
-        bot.tap((x + dx, y + 45), wait=2)
+        if not bot.tap_point((x + dx, y + 45), wait=2):
+            break
         if bot.tap_text("Quick Equip", region=LOWER, timeout=4, wait=2.5):
             bot.handle_popup()
             bot.back(wait=3)

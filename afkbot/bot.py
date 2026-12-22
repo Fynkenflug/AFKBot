@@ -46,6 +46,8 @@ HARMLESS = (
     "Use a free Instant AFK attempt",
     "Keep challenging this stage",
 )
+# Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5"
+COUNTS = re.compile(r"\d+\s*(?:minutes?|hours?|days?)|attempts?\s*:?\s*\d+|\d+\s*/\s*\d+", re.I)
 # Bekannte Rückfragen, die abgelehnt werden.
 UNWANTED = ("exit the game", "want to exit", "Heading to Homestead", "Heading to World")
 
@@ -108,9 +110,10 @@ class Bot:
         """Tippt auf einen festen Punkt, aber nur auf dem erwarteten Bildschirm.
 
         Ohne einen der erwarteten Texte oder mit einem Preisschild in der Nähe passiert nichts.
+        Ist kein Text angegeben, zählt nur das Preisschild.
         """
         screen = self.look()
-        if screen.find(*expected, contains=True) is None:
+        if expected and screen.find(*expected, contains=True) is None:
             log.info("Unerwarteter Bildschirm, tippe nicht auf %s.", point)
             return False
         if self.price_near(screen, point):
@@ -160,8 +163,8 @@ class Bot:
     ) -> PopupResult:
         """Beantwortet ein Popup. Bestätigt wird nur, was bekannt oder hier erwartet ist.
 
-        Erwartete Popups dürfen keine Zahl, kein Symbol und keinen unlesbaren Text
-        enthalten, denn dahinter könnte ein Preis stecken.
+        Eine Zahl oder ein Symbol könnte ein Preis sein, dann lehnt der Bot auch
+        bekannte Fragen ab. Erwartete müssen außerdem vollständig lesbar sein.
         """
         popup = (screen or self.look()).popup()
         if popup is None:
@@ -175,12 +178,13 @@ class Bot:
             return PopupResult.DECLINED
         harmless = any(self._contains(popup.text, t) for t in HARMLESS)
         fits = bool(expected and expected.search(popup.text))
-        if harmless or (fits and not popup.unclear and not re.search(r"\d", popup.text)):
+        price = popup.icon or re.search(r"\d", COUNTS.sub("", popup.text))
+        if not price and (harmless or (fits and not popup.faint)):
             if harmless and popup.checkbox:
                 self.tap(popup.checkbox, wait=0.5)
             self.tap(popup.confirm)
             return PopupResult.CONFIRMED
-        log.warning("Unbekanntes Popup, lehne ab: %s", popup.text or "(kein Text erkannt)")
+        log.warning("Unbekanntes oder verdächtiges Popup, lehne ab: %s", popup.text or "(kein Text erkannt)")
         self.save_debug("unbekanntes_popup", screen)
         self._decline(popup)
         return PopupResult.DECLINED
@@ -279,10 +283,17 @@ class Bot:
         if label and self.look().find(label, region=BAR, contains=True) is None:
             raise NotAvailable(f"'{name}' fehlt in der Leiste, vermutlich noch nicht freigeschaltet")
         for _ in range(3):
-            self.tap(point, wait=3)
-            if self.wait_until(lambda s: not s.is_overview(), timeout=6):
+            self.tap(point, wait=1)
+            screen = self.look()
+            if screen.find("unlock", contains=True):  # kurzer Hinweis wie "Unlocks at ..."
+                raise NotAvailable(f"'{name}' ist noch nicht freigeschaltet")
+            if not screen.is_overview() or self.wait_until(lambda s: not s.is_overview(), timeout=8):
+                self.sleep(2)
                 return
             log.info("'%s' ist noch zu, tippe noch einmal.", name)
+        if label:  # sichtbar, reagiert aber auch nach drei Tipps nicht
+            self.save_debug("gesperrt")
+            raise NotAvailable(f"'{name}' reagiert nicht, vermutlich noch nicht freigeschaltet")
         raise BotError(f"'{name}' hat sich nicht geöffnet.")
 
     def open_battle_mode(self, *names: str, tab: str | None = None) -> None:

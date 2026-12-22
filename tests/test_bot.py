@@ -61,6 +61,25 @@ def test_confirms_harmless(game, tmp_path):
     assert game.bot(tmp_path).handle_popup() is PopupResult.CONFIRMED
 
 
+@pytest.mark.parametrize(
+    ("text", "icon"),
+    [
+        ("Keep challenging this stage?", True),
+        ("Keep challenging this stage? 50", False),
+        ("Skip this battle? 20", True),
+    ],
+)
+def test_known_question_with_price_is_declined(game, tmp_path, text, icon):
+    game.ask(text, icon=icon)
+    assert game.bot(tmp_path).handle_popup() is PopupResult.DECLINED
+    assert game.confirmed == []
+
+
+def test_counts_are_no_prices(game, tmp_path):
+    game.ask("You have made multiple attempts. Keep challenging this stage? Challenge Attempts: 12")
+    assert game.bot(tmp_path).handle_popup() is PopupResult.CONFIRMED
+
+
 @pytest.mark.parametrize("text", ["Something nobody has seen", ""])
 def test_declines_unknown_and_saves_picture(game, tmp_path, text):
     game.ask(text)
@@ -477,3 +496,47 @@ def test_quest_points_are_read_after_claiming(game, tmp_path):
     ]  # fmt: skip
     run(game, tmp_path, "quests")
     assert ("quests", 222, 180) in game.taps
+
+
+# ---- Zweite Prüfung ----
+
+
+def test_unknown_popup_before_fight_is_an_error(game, tmp_path):
+    stages(game, ["win"])
+    fight = game.screens["prep"]["actions"][(897, 1789)]
+    answers = [fight, lambda: game.ask("Some new question")]
+    game.screens["prep"]["actions"][(897, 1789)] = lambda: answers.pop(0)()
+    bot = game.bot(tmp_path)
+    with pytest.raises(BotError, match="unbekanntes Popup"):
+        TASKS["saison_stages"][1](bot)
+    assert bot.notes == ["1 Stages geschafft"]
+
+
+def test_unknown_popup_in_arena_is_an_error(game, tmp_path):
+    arena(game, 3)
+    game.screens["arena"]["actions"][(540, 1700)] = lambda: game.ask("Some new question")
+    with pytest.raises(BotError, match="unbekanntes Popup"):
+        run(game, tmp_path, "arena")
+
+
+def test_repeating_popup_ends_dream_realm(game, tmp_path):
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.add("dr", [("Battle", 550, 1790)], {(550, 1790): lambda: game.ask("Some new question")})
+    with pytest.raises(BotError, match="immer wieder"):
+        run(game, tmp_path, "dream_realm", dream_realm={"max_kaempfe": 9})
+
+
+@pytest.mark.parametrize("hint", [[], [("Unlocks at Stage 100", 540, 900)]])
+def test_locked_button_in_bar_is_skipped(game, tmp_path, hint):
+    game.add("quests", [("Daily Quests", 218, 67)])
+    game.screens["overview"]["actions"][(769, 1850)] = lambda: game.screens["overview"]["texts"].extend(hint)
+    with pytest.raises(NotAvailable):
+        run(game, tmp_path, "gilde")
+
+
+def test_stage_button_needs_the_right_screen(game, tmp_path):
+    log = stages(game, ["win"])
+    game.screens["afk"]["texts"].append(("$4.99", 540, 1600))
+    with pytest.raises(BotError, match="anders aus"):
+        run(game, tmp_path, "stages")
+    assert log == []

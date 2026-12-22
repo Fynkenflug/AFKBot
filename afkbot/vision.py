@@ -102,7 +102,8 @@ class Popup:
     confirm: tuple[int, int]
     cancel: tuple[int, int] | None
     checkbox: tuple[int, int] | None = None
-    unclear: bool = False  # unlesbarer Text oder ein Symbol, z. B. ein Diamant
+    faint: bool = False  # ein Teil des Textes war nicht sicher lesbar
+    icon: bool = False  # ein farbiges Symbol steht im Text, z. B. ein Diamant
 
 
 @dataclass
@@ -150,17 +151,17 @@ class Screen:
     def _message(self, bottom: int) -> str:
         return " ".join(ln.text for ln in self.lines if 0.3 * HEIGHT < ln.y < bottom)
 
-    def _unclear(self, bottom: int) -> bool:
+    def _doubts(self, bottom: int) -> dict[str, bool]:
+        """Hinweise auf einen versteckten Preis über dem Knopf."""
         top = 0.3 * HEIGHT
-        if any(top < ln.y < bottom for ln in self.faint):
-            return True
         rows = [ln.y for ln in self.lines if top < ln.y < bottom]
+        faint = not rows or any(top < ln.y < bottom for ln in self.faint)
         if not rows:
-            return True
+            return {"faint": True, "icon": False}
         # Der Text ist dunkel auf hell. Kräftige Farben dazwischen sind ein Symbol.
         band = self.image[max(0, min(rows) - 35) : max(rows) + 35, 150:930]
         saturation = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)[:, :, 1]
-        return int((saturation > 45).sum()) > 120
+        return {"faint": faint, "icon": int((saturation > 45).sum()) > 120}
 
     def _icon_popup(self) -> Popup | None:
         for x, y, w, h in green_blobs(self.image):
@@ -178,7 +179,7 @@ class Screen:
                 confirm=(x, y),
                 cancel=(x - 230, y) if self._is_light(x - 230, y) else None,
                 checkbox=(remind.left - 34, remind.y) if remind else None,
-                unclear=self._unclear(y - h // 2),
+                **self._doubts(y - h // 2),
             )
         return None
 
@@ -197,5 +198,5 @@ class Screen:
             text=self._message(confirm.y - 40),
             confirm=(confirm.x, confirm.y),
             cancel=(cancel.x, cancel.y) if cancel else None,
-            unclear=self._unclear(confirm.y - 40),
+            **self._doubts(confirm.y - 40),
         )

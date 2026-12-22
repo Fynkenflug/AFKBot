@@ -53,7 +53,8 @@ def _open_afk_screen(bot: Bot) -> None:
 
 
 def _enter(bot: Bot, button: tuple[int, int]) -> None:
-    bot.tap(button, wait=3)
+    if not bot.tap_point(button, "Resonating Hall", wait=3):
+        raise BotError("Der Stage-Bildschirm sieht anders aus als erwartet.")
     bot.handle_popup()
 
 
@@ -61,16 +62,18 @@ def push(bot: Bot, name: str) -> None:
     cfg = bot.config["kampf"]
     end = bot.clock() + cfg["max_minuten"] * 60
     wins = 0
-    while wins < cfg["max_siege"] and bot.clock() < end:
-        if not bot.wait_until(_ready, timeout=25):
-            if wins:
-                break  # nach dem letzten Sieg kommt keine weitere Stage
-            raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
-        if _beat_stage(bot, end) is not Outcome.WON:
-            break
-        wins += 1
-        log.info("%s: %d geschafft.", name, wins)
-    bot.note(f"{wins} Stages geschafft")
+    try:
+        while wins < cfg["max_siege"] and bot.clock() < end:
+            if not bot.wait_until(_ready, timeout=25):
+                if wins:
+                    break  # nach dem letzten Sieg kommt keine weitere Stage
+                raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
+            if _beat_stage(bot, end) is not Outcome.WON:
+                break
+            wins += 1
+            log.info("%s: %d geschafft.", name, wins)
+    finally:
+        bot.note(f"{wins} Stages geschafft")  # auch bei einem Fehler soll das im Bericht stehen
 
 
 def _beat_stage(bot: Bot, end: float) -> Outcome:
@@ -150,15 +153,17 @@ def _start(bot: Bot) -> bool:
     for _ in range(8):
         screen = bot.look()
         result = bot.handle_popup(screen)
-        if result in (PopupResult.COSTS, PopupResult.DECLINED):
+        if result is PopupResult.COSTS:
+            bot.note("Weitere Kämpfe würden etwas kosten")
             return False
+        if result is PopupResult.DECLINED:
+            raise BotError("Vor dem Kampf kam ein unbekanntes Popup, Bild siehe Ordner debug.")
         if result is PopupResult.CONFIRMED:
             continue
         if not _ready(screen):
             return True
         bot.tap(screen.find("Battle", region=BOTTOM_BAR) or BATTLE, wait=3)
-    log.warning("Der Kampf startet nicht. Sind Helden aufgestellt?")
-    return False
+    raise BotError("Der Kampf startet nicht. Sind Helden aufgestellt?")
 
 
 def _fight(bot: Bot) -> Outcome:

@@ -25,11 +25,16 @@ def run(bot: Bot) -> None:
     fights = 0
     end = bot.clock() + 600
     last_seen = bot.clock()
+    declined = 0
     while bot.clock() < end:
         screen = bot.look()
         result = bot.handle_popup(screen)
         if result is PopupResult.COSTS:
             break
+        if result is PopupResult.DECLINED:
+            declined += 1
+            if declined >= 3:
+                raise BotError("Dream Realm: Ein unbekanntes Popup kommt immer wieder.")
         if result is not PopupResult.NONE:
             continue
         battle = screen.find("Battle", "Challenge", region=BOTTOM)

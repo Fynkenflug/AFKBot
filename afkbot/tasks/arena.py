@@ -27,7 +27,7 @@ def run(bot: Bot) -> None:
     for _ in range(2):  # wöchentliche Hinweise schließen
         if not bot.wait_for("Weekly Rewards", "Arena Master", contains=True, timeout=4):
             break
-        bot.tap((380, 1890), wait=2.5)
+        bot.tap_point((380, 1890), "Weekly Rewards", "Arena Master", wait=2.5)
 
     fights = 0
     while fights < bot.config["arena"]["max_kaempfe"]:
@@ -37,8 +37,11 @@ def run(bot: Bot) -> None:
         if no_attempts_left(screen):
             break
         bot.tap(screen.find(*START, region=LOWER), wait=2.5)
-        if bot.handle_popup() in (PopupResult.COSTS, PopupResult.DECLINED):
+        answer = bot.handle_popup()
+        if answer is PopupResult.COSTS:
             break
+        if answer is PopupResult.DECLINED:
+            raise BotError("In der Arena kam ein unbekanntes Popup, Bild siehe Ordner debug.")
         opponent = bot.wait_until(weakest_opponent, timeout=10)
         if opponent is None:
             raise BotError("Kein Arena-Gegner erkannt.")

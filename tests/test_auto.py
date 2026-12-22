@@ -271,6 +271,9 @@ def test_report_text():
     assert "Kein Gegner erkannt." in text
     assert "Nicht mehr drangekommen: post" in text
     run = sample()
+    run.results["arena"].notes = ["2 Kämpfe"]
+    assert "Kein Gegner erkannt.; 2 Kämpfe" in discord.report(run, 1)
+    run = sample()
     run.results["arena"].error = "x" * 5000
     assert len(discord.report(run, 1)) <= discord.MAX_TEXT
 

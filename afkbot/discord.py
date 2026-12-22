@@ -56,7 +56,7 @@ def report(run: Run, minutes: float) -> str:
         lines.append(f"Grund: {run.aborted}")
     for result in run.results.values():
         title = TASKS[result.name][0] if result.name in TASKS else "Spielstart"
-        text = "; ".join(result.notes) if result.ok else result.error
+        text = "; ".join(filter(None, [result.error, *result.notes]))
         mark = "⏭️" if result.skipped else "✅" if result.ok else "❌"
         again = " (im zweiten Versuch)" if result.ok and result.attempts > 1 else ""
         lines.append(f"{mark} {title}{again}" + (f": {text}" if text else ""))

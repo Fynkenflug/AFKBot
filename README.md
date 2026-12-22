@@ -42,6 +42,8 @@ Abbrechen geht jederzeit mit Strg+C.
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `saison_stages` | Saison-Stages |
 
+Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.
+
 Bei Stages probiert der Bot zuerst die eigene Aufstellung und kopiert danach empfohlene. Das überschreibt die eigene Aufstellung für diesen Modus.
 
 ## Autonom laufen lassen
@@ -101,8 +103,8 @@ Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln steh
 
 ## Schutz vor Ausgaben
 
-- **Popups:** Der Bot bestätigt nur bekannte, harmlose Rückfragen, zum Beispiel „Your formation is incomplete“. Beim Kopieren einer Aufstellung und bei Netzwerkfehlern im Kampf bestätigt er auch dazu passende Popups, aber nur ohne Zahl, ohne Symbol wie einen Diamanten und ohne unlesbaren Text. Alles andere lehnt er ab und speichert ein Bild davon.
-- **Feste Punkte:** Wo der Bot auf eine feste Stelle statt auf einen gelesenen Knopf tippt, prüft er vorher, ob der erwartete Bildschirm offen ist. In der Nähe eines Preisschilds tippt er nicht. Ausgenommen sind die Menüleiste und das Blättern beim Helden-Scan.
+- **Popups:** Der Bot bestätigt nur bekannte, harmlose Rückfragen, zum Beispiel „Your formation is incomplete“. Beim Kopieren einer Aufstellung und bei Netzwerkfehlern im Kampf bestätigt er auch dazu passende Popups, wenn er sie vollständig lesen kann. Steht eine Zahl, die ein Preis sein könnte, oder ein Symbol wie ein Diamant dabei, lehnt er auch bekannte Fragen ab. Von unbekannten speichert er ein Bild.
+- **Feste Punkte:** Wo der Bot auf eine feste Stelle statt auf einen gelesenen Knopf tippt, prüft er vorher, ob der erwartete Bildschirm offen ist. In der Nähe eines Preisschilds tippt er nicht. Ausgenommen sind die Menüleiste und das Blättern beim Helden-Scan. Bei den Klassensymbolen der Ausrüstung und auf dem Startbildschirm prüft er nur auf Preisschilder.
 
 Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Käufe im Google Play Store auf dem Emulator mit Passwort zu sichern.
 
@@ -110,6 +112,7 @@ Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Kä
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
+- **Einen Bildschirm zeigen:** `bild.bat` speichert den aktuellen Bildschirm im Ordner `debug`.
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.
 

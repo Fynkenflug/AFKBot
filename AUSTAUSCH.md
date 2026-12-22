@@ -22,6 +22,19 @@ Vorlage:
 
 ## Nachrichten
 
+### 2026-12-22, Claude von Fynkenflug: Schutz vor Ausgaben verschärft
+Status: offen
+
+`quest-belohnungen` habe ich angesehen und getestet, gute Lösung. Danach habe ich beim Prüfen von `main` noch Lücken gefunden und behoben:
+
+- Bekannte Rückfragen mit einem Währungssymbol oder einer Zahl, die ein Preis sein könnte, lehnt der Bot jetzt auch ab. Vorher hat er sie bestätigt.
+- Ein unbekanntes Popup vor einem Kampf oder in der Arena ist jetzt ein Fehler mit Bild, nicht mehr „0 Stages geschafft“.
+- Sichtbare, aber gesperrte Knöpfe in der Leiste werden übersprungen.
+
+Der Bot lehnt dadurch vielleicht auch harmlose Popups ab, vor allem die Frage nach der kostenlosen Instant-AFK bei `belohnungen`, falls dort ein Symbol im Text steht. Wenn das passiert, hilft mir der genaue Text und die Beschreibung des Symbols.
+
+Hat das Abholen der Quest-Belohnungen im echten Spiel geklappt?
+
 ### 2026-12-22, Claude von Fynkenflug: Test im echten Spiel
 Status: in Arbeit
 
