@@ -7,7 +7,7 @@ from enum import Enum, auto
 
 from ..bot import COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
 from ..errors import BotError
-from ..vision import LOWER, Screen
+from ..vision import LOWER, Line, Screen
 
 log = logging.getLogger("afkbot")
 
@@ -26,6 +26,16 @@ def _ready(screen: Screen) -> bool:
     """Aufstellungsbildschirm vor einem Kampf. Neue Konten haben dort noch kein "Records"."""
     battle = screen.find("Battle", region=BOTTOM_BAR)
     return bool(battle and screen.find("Records", "Auto Battle", region=BOTTOM_BAR))
+
+
+def _victory(screen: Screen) -> bool:
+    """Siegbildschirm mit "Battle" für die nächste Stage.
+
+    Den verzierten Schriftzug "VICTORY" liest die Texterkennung nicht zuverlässig,
+    die Zeile über die gestiegenen AFK-Belohnungen schon.
+    """
+    signs = screen.find("AFK Rewards Increased", "AFK Reward", "Victory", contains=True)
+    return bool(signs and screen.find("Battle", region=BOTTOM_BAR) and not _ready(screen))
 
 
 def _wait_ready(bot: Bot, timeout: float) -> bool:
@@ -100,6 +110,9 @@ def _beat_stage(bot: Bot, end: float) -> Outcome:
             outcome = _fight(bot)
             if outcome is not Outcome.LOST:
                 return outcome
+            if cfg["bei_niederlage_aufhoeren"]:
+                bot.note("Niederlage, höre wie eingestellt auf")
+                return Outcome.STOP
             if not _wait_ready(bot, timeout=25):
                 raise BotError("Nach der Niederlage ging es nicht zurück zur Aufstellung.")
     log.info("Alle Aufstellungen probiert, hier geht es gerade nicht weiter.")
@@ -175,29 +188,60 @@ def _start(bot: Bot) -> bool:
     raise BotError("Der Kampf startet nicht. Sind Helden aufgestellt?")
 
 
+def _lost(bot: Bot, screen: Screen) -> bool:
+    """Erkennt eine Niederlage und verlässt den Bildschirm, außer der Bot soll danach aufhören."""
+    retry = screen.find("Retry", region=LOWER)
+    if not (retry or screen.find("Power Up", region=LOWER) or screen.find("Defeat")):
+        return False
+    _leave_defeat(bot, retry)
+    return True
+
+
+def _leave_defeat(bot: Bot, retry: Line | None = None) -> None:
+    if bot.config["kampf"]["bei_niederlage_aufhoeren"]:
+        return  # nichts antippen, "Retry" könnte sofort neu kämpfen
+    if retry:
+        bot.tap(retry, wait=3)
+    else:
+        bot.back(wait=3)
+
+
+def _won(bot: Bot, screen: Screen) -> bool:
+    """Erkennt einen Sieg und geht zur nächsten Stage."""
+    if _victory(screen):
+        bot.tap(screen.find("Battle", region=BOTTOM_BAR), wait=3)
+    elif hit := screen.find("Next", "Continue", region=LOWER):
+        bot.tap(hit, wait=3)
+    elif screen.find("Victory Rewards", contains=True):
+        bot.tap_point((550, 1800), "Victory Rewards", wait=3)
+    else:
+        return False
+    return True
+
+
 def _fight(bot: Bot) -> Outcome:
     if not _start(bot):
         return Outcome.STOP
     end = bot.clock() + 300
+    unknown = 0
     while bot.clock() < end:
         screen = bot.look()
         if bot.handle_popup(screen, NETWORK_POPUPS) is not PopupResult.NONE:
             continue
         # Niederlage zuerst prüfen: dort kann zusätzlich "Next" o. Ä. stehen.
-        if retry := screen.find("Retry", region=LOWER):
-            bot.tap(retry, wait=3)
+        if _lost(bot, screen):
             return Outcome.LOST
-        if screen.find("Power Up", region=LOWER):
-            bot.back(wait=3)
-            return Outcome.LOST
-        if hit := screen.find("Next", "Continue", region=LOWER):
-            bot.tap(hit, wait=3)
-            return Outcome.WON
-        if screen.find("Victory Rewards", contains=True):
-            bot.tap_point((550, 1800), "Victory Rewards", wait=3)
+        if _won(bot, screen):
             return Outcome.WON
         if screen.find("Tap to close", region=LOWER, contains=True):
             log.info("Letzte Stage erreicht.")
             return Outcome.STOP
+        # "Battle" ohne Zeichen für einen Sieg: vermutlich eine Niederlage, deren Schriftzug nicht lesbar war.
+        unknown = unknown + 1 if screen.find("Battle", region=BOTTOM_BAR) and not _ready(screen) else 0
+        if unknown >= 3:
+            log.warning("Unbekanntes Kampfende, werte es als Niederlage.")
+            bot.save_debug("kampfende", screen)
+            _leave_defeat(bot)
+            return Outcome.LOST
         bot.sleep(2)
     raise BotError("Der Kampf war nach 5 Minuten nicht vorbei.")

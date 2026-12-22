@@ -24,6 +24,8 @@ eigene_aufstellung_zuerst = true
 aufstellungen = 5
 # Kämpfe pro Aufstellung.
 versuche = 2
+# true: nach jedem Sieg weiterkämpfen, bei der ersten Niederlage sofort aufhören.
+bei_niederlage_aufhoeren = false
 # Obergrenzen pro Lauf.
 max_minuten = 60
 max_siege = 100

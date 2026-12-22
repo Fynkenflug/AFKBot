@@ -640,3 +640,71 @@ def test_stuck_account_page_is_an_error(game, tmp_path):
     with pytest.raises(BotError, match="Kontoseite"):
         game.bot(tmp_path).look()
     assert game.taps == []
+
+
+# ---- Kampfende eines neuen Kontos, Siegbildschirm aus dem echten Spiel ----
+
+# So liest die Texterkennung den Bildschirm: Vom Schriftzug "VICTORY" bleibt nur "ORY".
+REAL_VICTORY = [
+    ("M", 883, 113), ("ORY", 806, 370), ("AFK RewardIncreased", 554, 1241), ("AFK Progress", 191, 1322),
+    ("4", 524, 1318), ("5", 643, 1317), ("Battle", 748, 1801), ("1905", 752, 1858),
+]  # fmt: skip
+STOP_AT_DEFEAT = {"bei_niederlage_aufhoeren": True}
+
+
+def real_ends(game, results, defeat):
+    log = new_account_stages(game, results)
+    game.add("win", REAL_VICTORY, {(748, 1801): "prep"})
+    game.add("loss", defeat, {(750, 1800): lambda: log.append("nochmal")})
+    return log
+
+
+@pytest.mark.parametrize(
+    "defeat",
+    [
+        [("DEFEAT", 540, 300), ("Battle", 750, 1800)],
+        [("EAT", 700, 300), ("Battle", 750, 1800)],  # Schriftzug nicht lesbar
+        [("Retry", 750, 1800)],
+        [("Power Up", 300, 1500)],
+    ],
+)
+def test_fights_on_after_victory_and_stops_at_first_defeat(game, tmp_path, defeat):
+    log = real_ends(game, ["win", "win", "win", "loss", "win"], defeat)
+    bot = game.bot(tmp_path, kampf=STOP_AT_DEFEAT)
+    TASKS["stages"][1](bot)
+    assert log == ["afk", "win", "win", "win", "loss"]
+    assert [t for t in game.taps if t[0] == "loss"] == []
+    assert bot.notes == ["Niederlage, höre wie eingestellt auf", "3 Stages geschafft"]
+
+
+def test_default_still_retries_after_defeat(game, tmp_path):
+    log = stages(game, ["loss", "win", "end"])
+    game.add("win", REAL_VICTORY, {(748, 1801): "prep"})
+    run(game, tmp_path, "stages")
+    assert log == ["afk", "loss", "win", "end"]
+
+
+def test_short_misreading_of_the_bar_does_not_count_as_opened(game, tmp_path):
+    """Beim Tippen war "AFK" einmal nicht lesbar, die Hauptansicht blieb aber offen."""
+    texts = game.screens["overview"]["texts"]
+    taps, blind = [], [0]
+
+    def tap():
+        taps.append(1)
+        if len(taps) == 1:
+            blind[0] = 1
+        else:
+            game.state = "modes"
+
+    def read():
+        if blind[0]:
+            blind[0] -= 1
+            return [t for t in texts if "AFK" not in t[0]]
+        return texts
+
+    game.screens["overview"]["texts"] = read
+    game.screens["overview"]["actions"][(460, 1830)] = tap
+    game.add("modes", [("AFK Stage", 192, 679)], {(192, 679): "afk"})
+    game.add("afk", [("Resonating Hall", 540, 1850)])
+    game.bot(tmp_path).open_battle_mode("AFK Stage")
+    assert (game.state, len(taps)) == ("afk", 2)

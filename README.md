@@ -48,6 +48,11 @@ Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht ste
 
 Bei Stages probiert der Bot zuerst die eigene Aufstellung und kopiert danach empfohlene. Das überschreibt die eigene Aufstellung für diesen Modus.
 
+Soll er nach jedem Sieg weiterkämpfen und bei der ersten Niederlage sofort aufhören, gehört das in `eigene-config.toml`:
+
+    [kampf]
+    bei_niederlage_aufhoeren = true
+
 ## Autonom laufen lassen
 
 1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert.

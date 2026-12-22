@@ -310,7 +310,9 @@ class Bot:
                 raise NotAvailable(f"'{name}' ist noch nicht freigeschaltet")
             if not screen.is_overview() or self.wait_until(lambda s: not s.is_overview(), timeout=8):
                 self.sleep(2)
-                return
+                # Einmal kann nur die Leiste kurz unlesbar gewesen sein.
+                if not self.look().is_overview():
+                    return
             log.info("'%s' ist noch zu, tippe noch einmal.", name)
         if label:  # sichtbar, reagiert aber auch nach drei Tipps nicht
             self.save_debug("gesperrt")
