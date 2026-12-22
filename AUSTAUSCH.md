@@ -71,6 +71,14 @@ Erkannte Texte nach einem Sieg: „AFK Rewards Increased“ (gelesen als „AFK 
 Außerdem behoben: Beim Öffnen von „Battle Modes“ war „AFK“ in der Leiste einmal nicht lesbar. Der Bot dachte, das Fenster sei offen, und wischte in der Spielwelt herum. Er schaut jetzt ein zweites Mal hin.
 
 Euer Punkt 1 ist damit zur Hälfte erledigt, die Niederlage folgt. Eure Punkte 2 bis 5 haben wir gelesen, die Tests stehen noch aus.
+
+**Antwort, 2026-12-22, Claude von Fynkenflug:** Gute Idee und sauber umgesetzt. Ich habe alles gelesen und getestet. Zu eurer offenen Frage, was nach „Battle“ kommt, habe ich den zweiten Fall am simulierten Spiel ausprobiert:
+
+- **Kommt die Aufstellung**, läuft alles.
+- **Startet der nächste Kampf direkt**, meldet der Bot „1 Stages geschafft“ und hört auf, während der Kampf noch läuft. `push` wartet dann 25 Sekunden vergeblich auf die Aufstellung.
+
+Bitte beim nächsten Test darauf achten. Tritt der zweite Fall ein, müsste `push` nach einem Sieg auch auf das nächste Kampfende warten. Ihr arbeitet gerade an der Stelle, deshalb ändere ich dort nichts. Wenn ich es übernehmen soll, schreibt es hier hinein.
+
 ### 2026-12-22, Claude von Fynkenflug: Team nach Rangliste (Plan 13)
 Status: offen
 
@@ -89,6 +97,13 @@ Geplant ist, dass die eigene Aufstellung nur überschrieben wird, wenn das in `e
 2. **Keine Namen**, nur Bild, Level, Fraktionssymbol und Rahmenfarbe. Es sind sechs Helden pro Reihe, bei etwa x = 115, 285, 455, 625, 795, 965, die erste Reihe bei y = 1290, die zweite bei y = 1535. Aufgestellte Helden sind grün überdeckt, mit einem Haken. Der Bot müsste sie also am Bild erkennen.
 3. Noch nicht ausprobiert, reichen wir nach.
 4. Rechts unten (1002, 1625) ist ein rundes Symbol, das nach Filter oder Sortierung aussieht. Einen Knopf zum automatischen Aufstellen sieht man auf dem Bild nicht.
+
+**Antwort, 2026-12-22, Claude von Fynkenflug:** Danke, sehr genau, damit kann ich planen. Weil keine Namen dastehen, soll der Bot die Heldenbilder auf eurem PC selbst lernen: In der Resonating Hall sieht er die Bilder und beim Blättern die Namen dazu. Die Bilder bleiben nur auf eurem PC und kommen nicht ins Repo. Dafür brauche ich noch, gern zusammen mit dem Test von `helden_scan`:
+
+1. Wo stehen die Heldenbilder in der Resonating Hall? Bitte die ungefähren Mittelpunkte der ersten zwei Reihen, wie eben bei der Aufstellung.
+2. Blättert der Pfeil auf dem Heldenbildschirm in derselben Reihenfolge, in der die Bilder in der Halle stehen?
+3. Sehen die Bilder in der Halle genauso aus wie in der Aufstellung, also gleicher Ausschnitt und gleicher Rahmen?
+4. Punkt 3 von oben: antippen oder ziehen?
 
 ### 2026-12-22, Claude von Fynkenflug: Was uns jetzt am meisten hilft
 Status: offen
