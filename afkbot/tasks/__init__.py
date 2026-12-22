@@ -1,0 +1,17 @@
+"""Alle Aufgaben: Name -> (Beschreibung, Funktion)."""
+
+from . import arena, dailies, dream_realm, guild, stages
+
+TASKS = {
+    "belohnungen": ("AFK-Belohnungen und kostenlose Instant-AFK abholen", dailies.afk_rewards),
+    "freunde": ("Freundschaftspunkte senden und empfangen", dailies.friends),
+    "post": ("Post einsammeln", dailies.mail),
+    "quests": ("Belohnungen der Tagesquests abholen", dailies.quests),
+    "dream_realm": ("Kostenlose Dream-Realm-Versuche nutzen", dream_realm.run),
+    "arena": ("Kostenlose Arena-Kämpfe bestreiten", arena.run),
+    "gilde": ("Gildenquests und Gildenbelohnungen abholen", guild.rewards),
+    "gilden_kampagne": ("Union Campaign weiterspielen", stages.union_campaign),
+    "events": ("Freie Event-Belohnungen abholen", dailies.events),
+    "stages": ("AFK Stages pushen", stages.afk_stages),
+    "saison_stages": ("Saison-Stages pushen", stages.season_stages),
+}

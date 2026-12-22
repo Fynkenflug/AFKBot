@@ -1,0 +1,52 @@
+"""Liest config.toml und ergänzt fehlende Werte."""
+
+from __future__ import annotations
+
+import copy
+import tomllib
+from pathlib import Path
+
+DEFAULTS: dict[str, dict] = {
+    "geraet": {"adresse": "", "adb_pfad": "", "paket": "com.farlightgames.igame.gp"},
+    "ablauf": {
+        "aufgaben": [
+            "belohnungen", "freunde", "post", "dream_realm", "arena",
+            "gilde", "events", "saison_stages", "quests",
+        ],
+        "neustart_erlaubt": True,
+    },
+    "kampf": {
+        "eigene_aufstellung_zuerst": True,
+        "aufstellungen": 5,
+        "versuche": 2,
+        "max_minuten": 60,
+        "max_siege": 100,
+    },
+    "dream_realm": {"max_kaempfe": 3},
+    "arena": {"max_kaempfe": 5},
+}  # fmt: skip
+
+
+def load(path: Path) -> dict[str, dict]:
+    config = copy.deepcopy(DEFAULTS)
+    if not path.is_file():
+        return config
+    try:
+        # utf-8-sig: der Windows-Editor schreibt manchmal ein unsichtbares Startzeichen
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except tomllib.TOMLDecodeError as error:
+        raise ValueError(
+            f"{path.name} ist fehlerhaft: {error}\n"
+            "Tipp: Windows-Pfade in einfache Anführungszeichen setzen: 'C:\\Ordner\\HD-Adb.exe'"
+        ) from error
+    for section, values in data.items():
+        if section not in config or not isinstance(values, dict):
+            raise ValueError(f"Unbekannter Abschnitt in {path.name}: [{section}]")
+        for key, value in values.items():
+            if key not in config[section]:
+                raise ValueError(f"Unbekannte Einstellung in {path.name}: {section}.{key}")
+            expected = type(config[section][key])
+            if type(value) is not expected:
+                raise ValueError(f"{section}.{key} in {path.name} hat den falschen Typ")
+            config[section][key] = value
+    return config

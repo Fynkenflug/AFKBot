@@ -1,0 +1,167 @@
+"""Erkennt Texte und Popups auf einem Bildschirmfoto (1080 x 1920)."""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+
+import cv2
+import numpy as np
+
+WIDTH, HEIGHT = 1080, 1920
+MIN_SCORE = 0.6
+
+# Suchbereiche als Anteile: links, oben, rechts, unten
+FULL = (0.0, 0.0, 1.0, 1.0)
+LOWER = (0.0, 0.4, 1.0, 1.0)
+BOTTOM = (0.0, 0.8, 1.0, 1.0)
+
+Region = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class Line:
+    """Eine erkannte Textzeile. x und y sind ihr Mittelpunkt."""
+
+    text: str
+    x: int
+    y: int
+    left: int = 0
+
+    @property
+    def key(self) -> str:
+        return normalize(self.text)
+
+
+Reader = Callable[[np.ndarray], list[Line]]
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"[^a-z0-9/]", "", text.lower())
+
+
+def matches(text: str, wanted: str, contains: bool = False) -> bool:
+    """Vergleicht ganze Zeilen und verzeiht bei längeren Wörtern kleine Lesefehler."""
+    a, b = normalize(text), normalize(wanted)
+    if a == b or (contains and b in a):
+        return True
+    return len(b) >= 6 and SequenceMatcher(None, a, b).ratio() >= 0.87
+
+
+def make_ocr_reader() -> Reader:
+    from rapidocr import RapidOCR
+
+    logging.getLogger("RapidOCR").setLevel(logging.ERROR)
+    engine = RapidOCR(params={"Global.log_level": "error"})
+
+    def read(image: np.ndarray) -> list[Line]:
+        result = engine(image, use_cls=False)
+        if result.boxes is None or not result.txts:
+            return []
+        lines = []
+        for box, text, score in zip(result.boxes, result.txts, result.scores, strict=True):
+            if score >= MIN_SCORE:
+                cx, cy = np.mean(box, axis=0)
+                lines.append(Line(text.strip(), int(cx), int(cy), int(min(p[0] for p in box))))
+        return lines
+
+    return read
+
+
+def green_blobs(image: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Grüne Knöpfe als (Mitte x, Mitte y, Breite, Höhe)."""
+    hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, (45, 70, 110), (75, 255, 255))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    blobs = []
+    for i in range(1, count):
+        x, y, w, h, area = (int(v) for v in stats[i])
+        if w >= 60 and h >= 60 and area > 0.55 * w * h:
+            blobs.append((x + w // 2, y + h // 2, w, h))
+    return blobs
+
+
+@dataclass(frozen=True)
+class Popup:
+    """Hinweisfenster mit Bestätigen (grüner Haken oder 'Confirm') und evtl. Abbrechen."""
+
+    text: str
+    confirm: tuple[int, int]
+    cancel: tuple[int, int] | None
+    checkbox: tuple[int, int] | None = None
+
+
+@dataclass
+class Screen:
+    image: np.ndarray
+    lines: list[Line] = field(default_factory=list)
+
+    def find_all(self, *wanted: str, region: Region = FULL, contains: bool = False) -> list[Line]:
+        l, t, r, b = region
+        return [
+            line
+            for line in self.lines
+            if l * WIDTH <= line.x <= r * WIDTH
+            and t * HEIGHT <= line.y <= b * HEIGHT
+            and any(matches(line.text, w, contains) for w in wanted)
+        ]
+
+    def find(self, *wanted: str, region: Region = FULL, contains: bool = False) -> Line | None:
+        """Erster Treffer; die Reihenfolge der gesuchten Texte ist die Rangfolge."""
+        for w in wanted:
+            if hits := self.find_all(w, region=region, contains=contains):
+                return hits[0]
+        return None
+
+    def is_overview(self) -> bool:
+        """Hauptansicht mit der Menüleiste am unteren Rand."""
+        bar = (0.0, 0.93, 1.0, 1.0)
+        others = ("AFK Progress", "Mystical", "Resonating", "Guild")
+        found = sum(self.find(o, region=bar, contains=True) is not None for o in others)
+        return self.find("Battle Modes", region=bar) is not None and found >= 2
+
+    def popup(self) -> Popup | None:
+        return self._icon_popup() or self._text_popup()
+
+    def _message(self, bottom: int) -> str:
+        return " ".join(ln.text for ln in self.lines if 0.3 * HEIGHT < ln.y < bottom)
+
+    def _icon_popup(self) -> Popup | None:
+        for x, y, w, h in green_blobs(self.image):
+            round_button = 110 <= w <= 210 and 0.8 <= w / h <= 1.25
+            if not (round_button and x > 0.45 * WIDTH and 0.4 * HEIGHT < y < 0.9 * HEIGHT):
+                continue
+            # Über dem Haken liegt eine helle, fast farblose Fläche. Das
+            # unterscheidet Popups von anderen grünen Symbolen.
+            panel = self.image[max(0, y - 220) : y - 130, 200:880]
+            if panel.size == 0 or np.median(panel.min(axis=2)) < 200:
+                continue
+            remind = self.find("Don't remind", region=(0, 0.1, 0.6, 0.6), contains=True)
+            return Popup(
+                text=self._message(y - h // 2),
+                confirm=(x, y),
+                cancel=(x - 230, y) if self._is_light(x - 230, y) else None,
+                checkbox=(remind.left - 34, remind.y) if remind else None,
+            )
+        return None
+
+    def _is_light(self, x: int, y: int) -> bool:
+        if x < 60:
+            return False
+        ring = self.image[y - 60 : y + 60, x - 60 : x + 60]
+        return bool(np.median(ring.min(axis=2)) > 200)
+
+    def _text_popup(self) -> Popup | None:
+        confirm = self.find("Confirm", region=LOWER)
+        if confirm is None:
+            return None
+        cancel = self.find("Cancel", region=LOWER)
+        return Popup(
+            text=self._message(confirm.y - 40),
+            confirm=(confirm.x, confirm.y),
+            cancel=(cancel.x, cancel.y) if cancel else None,
+        )

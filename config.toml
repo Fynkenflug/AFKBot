@@ -1,0 +1,33 @@
+# Einstellungen für AFKBot
+
+[geraet]
+# Leer lassen: Adresse und adb werden bei BlueStacks automatisch gesucht.
+# Sonst z. B. "127.0.0.1:5555" (steht in BlueStacks unter Einstellungen > Erweitert).
+adresse = ""
+adb_pfad = ""
+paket = "com.farlightgames.igame.gp"
+
+[ablauf]
+# Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
+# Möglich: belohnungen, freunde, post, quests, dream_realm, arena,
+#          gilde, gilden_kampagne, events, stages, saison_stages
+aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "saison_stages", "quests"]
+# Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
+neustart_erlaubt = true
+
+[kampf]
+# Zuerst mit der eigenen Aufstellung kämpfen, danach empfohlene kopieren.
+eigene_aufstellung_zuerst = true
+# So viele empfohlene Aufstellungen ausprobieren (0 = keine).
+aufstellungen = 5
+# Kämpfe pro Aufstellung.
+versuche = 2
+# Obergrenzen pro Lauf.
+max_minuten = 60
+max_siege = 100
+
+[dream_realm]
+max_kaempfe = 3
+
+[arena]
+max_kaempfe = 5
