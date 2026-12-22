@@ -41,3 +41,21 @@ def test_bluestacks_ports(tmp_path, monkeypatch):
     (folder / "bluestacks.conf").write_text(text)
     monkeypatch.setenv("ProgramData", str(tmp_path))
     assert candidate_addresses() == ["127.0.0.1:5555", "127.0.0.1:5565"]
+
+
+def test_own_config_wins(tmp_path):
+    (tmp_path / "config.toml").write_text("[kampf]\nversuche = 3\naufstellungen = 4\n")
+    (tmp_path / "eigene-config.toml").write_text("[kampf]\nversuche = 7\n")
+    loaded = config.load(tmp_path / "config.toml")["kampf"]
+    assert (loaded["versuche"], loaded["aufstellungen"], loaded["max_siege"]) == (7, 4, 100)
+    (tmp_path / "eigene-config.toml").write_text("[kampf]\nversuche = true\n")
+    with pytest.raises(ValueError, match="eigene-config.toml"):
+        config.load(tmp_path / "config.toml")
+
+
+def test_example_config_is_valid_when_uncommented(tmp_path):
+    lines = (ROOT / "eigene-config.beispiel.toml").read_text(encoding="utf-8").splitlines()
+    start = lines.index("# [ablauf]")
+    text = "\n".join(line.removeprefix("# ") for line in lines[start:])
+    (tmp_path / "eigene-config.toml").write_text(text, encoding="utf-8")
+    assert config.load(tmp_path / "config.toml")["guide"]["phase"] == "mittel"

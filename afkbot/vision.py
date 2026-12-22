@@ -12,7 +12,8 @@ import cv2
 import numpy as np
 
 WIDTH, HEIGHT = 1080, 1920
-MIN_SCORE = 0.6
+MIN_SCORE = 0.6  # ab hier gilt eine Zeile als sicher gelesen
+FAINT_SCORE = 0.25  # darunter ist es Rauschen
 
 # Suchbereiche als Anteile: links, oben, rechts, unten
 FULL = (0.0, 0.0, 1.0, 1.0)
@@ -30,6 +31,7 @@ class Line:
     x: int
     y: int
     left: int = 0
+    score: float = 1.0
 
     @property
     def key(self) -> str:
@@ -63,9 +65,9 @@ def make_ocr_reader() -> Reader:
             return []
         lines = []
         for box, text, score in zip(result.boxes, result.txts, result.scores, strict=True):
-            if score >= MIN_SCORE:
+            if score >= FAINT_SCORE:
                 cx, cy = np.mean(box, axis=0)
-                lines.append(Line(text.strip(), int(cx), int(cy), int(min(p[0] for p in box))))
+                lines.append(Line(text.strip(), int(cx), int(cy), int(min(p[0] for p in box)), float(score)))
         return lines
 
     return read
@@ -93,6 +95,7 @@ class Popup:
     confirm: tuple[int, int]
     cancel: tuple[int, int] | None
     checkbox: tuple[int, int] | None = None
+    unclear: bool = False  # unlesbarer Text oder ein Symbol, z. B. ein Diamant
 
 
 @dataclass
@@ -100,13 +103,18 @@ class Screen:
     image: np.ndarray
     lines: list[Line] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        # Unsichere Zeilen zählen nirgends als Treffer, machen ein Popup aber verdächtig.
+        self.faint = [ln for ln in self.lines if ln.score < MIN_SCORE]
+        self.lines = [ln for ln in self.lines if ln.score >= MIN_SCORE]
+
     def find_all(self, *wanted: str, region: Region = FULL, contains: bool = False) -> list[Line]:
-        l, t, r, b = region
+        left, top, right, bottom = region
         return [
             line
             for line in self.lines
-            if l * WIDTH <= line.x <= r * WIDTH
-            and t * HEIGHT <= line.y <= b * HEIGHT
+            if left * WIDTH <= line.x <= right * WIDTH
+            and top * HEIGHT <= line.y <= bottom * HEIGHT
             and any(matches(line.text, w, contains) for w in wanted)
         ]
 
@@ -130,6 +138,18 @@ class Screen:
     def _message(self, bottom: int) -> str:
         return " ".join(ln.text for ln in self.lines if 0.3 * HEIGHT < ln.y < bottom)
 
+    def _unclear(self, bottom: int) -> bool:
+        top = 0.3 * HEIGHT
+        if any(top < ln.y < bottom for ln in self.faint):
+            return True
+        rows = [ln.y for ln in self.lines if top < ln.y < bottom]
+        if not rows:
+            return True
+        # Der Text ist dunkel auf hell. Kräftige Farben dazwischen sind ein Symbol.
+        band = self.image[max(0, min(rows) - 35) : max(rows) + 35, 150:930]
+        saturation = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)[:, :, 1]
+        return int((saturation > 45).sum()) > 120
+
     def _icon_popup(self) -> Popup | None:
         for x, y, w, h in green_blobs(self.image):
             round_button = 110 <= w <= 210 and 0.8 <= w / h <= 1.25
@@ -146,6 +166,7 @@ class Screen:
                 confirm=(x, y),
                 cancel=(x - 230, y) if self._is_light(x - 230, y) else None,
                 checkbox=(remind.left - 34, remind.y) if remind else None,
+                unclear=self._unclear(y - h // 2),
             )
         return None
 
@@ -164,4 +185,5 @@ class Screen:
             text=self._message(confirm.y - 40),
             confirm=(confirm.x, confirm.y),
             cancel=(cancel.x, cancel.y) if cancel else None,
+            unclear=self._unclear(confirm.y - 40),
         )

@@ -86,8 +86,7 @@ def parse_entry(text: str) -> Hero:
         found = [a for a in ASCENSIONS if a.lower().replace(" ", "") == key]
         if not found:
             raise ValueError(
-                f"guide.helden: {part!r} in {text!r} verstehe ich nicht. "
-                'Beispiel: "Gunnar, Mythic+, EX5"'
+                f'guide.helden: {part!r} in {text!r} verstehe ich nicht. Beispiel: "Gunnar, Mythic+, EX5"'
             )
         ascension = found[0]
     if not name:
@@ -137,7 +136,7 @@ def find_phase(entries: list[Entry], everyone: list[Hero], wanted: str = "auto")
             break
         paragon = tier
     if wanted != "auto":
-        key, reason = wanted, "in config.toml festgelegt"
+        key, reason = wanted, "in den Einstellungen festgelegt"
     elif not any(h.ascension for h in everyone):
         key, reason = "mittel", "angenommen, weil kein Aufstieg bekannt ist"
     else:
@@ -166,7 +165,9 @@ def advice(phase: Phase) -> list[str]:
             "  Jeder Held auf Supreme+ hebt außerdem die Levelgrenze um 5.",
             "  Temporal Essence erst auf viele +10 verteilen, dann die wichtigsten auf +15.",
         ]
-    unlocked = f"{phase.paragon} ist freigeschaltet" if phase.paragon else "Paragon ist noch nicht freigeschaltet"
+    unlocked = (
+        f"{phase.paragon} ist freigeschaltet" if phase.paragon else "Paragon ist noch nicht freigeschaltet"
+    )
     return [
         head,
         f"  {unlocked}. Paragon nur für Helden der Stufen S und A.",
@@ -324,5 +325,7 @@ def next_ascensions(entries: list[Entry], phase: Phase, limit: int = 5) -> list[
             order = (2, rank, 0)
         else:
             continue
-        steps.append((order, f"{hero.name} auf {goal}: {_copies(*ascension_cost(group, hero.ascension, goal))}"))
+        steps.append(
+            (order, f"{hero.name} auf {goal}: {_copies(*ascension_cost(group, hero.ascension, goal))}")
+        )
     return [f"  {i}. {text}" for i, (_, text) in enumerate(sorted(steps)[:limit], 1)]

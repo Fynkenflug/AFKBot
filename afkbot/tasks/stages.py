@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from enum import Enum, auto
 
-from ..bot import Bot, PopupResult
+from ..bot import COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Screen
 
@@ -24,9 +24,7 @@ class Outcome(Enum):
 
 def _ready(screen: Screen) -> bool:
     """Aufstellungsbildschirm vor einem Kampf."""
-    return bool(
-        screen.find("Records", region=BOTTOM_BAR) and screen.find("Battle", region=BOTTOM_BAR)
-    )
+    return bool(screen.find("Records", region=BOTTOM_BAR) and screen.find("Battle", region=BOTTOM_BAR))
 
 
 def afk_stages(bot: Bot) -> None:
@@ -51,7 +49,7 @@ def union_campaign(bot: Bot) -> None:
 def _open_afk_screen(bot: Bot) -> None:
     bot.open_battle_mode("AFK Stages", "AFK Stage")
     bot.need("Resonating Hall", region=(0.2, 0.88, 0.8, 1))
-    bot.tap((550, 1080), wait=2)  # evtl. Belohnungsfenster schließen
+    bot.tap_point((550, 1080), "Resonating Hall", wait=2)  # evtl. Belohnungsfenster schließen
 
 
 def _enter(bot: Bot, button: tuple[int, int]) -> None:
@@ -108,7 +106,8 @@ def _copy_formation(bot: Bot, number: int) -> bool | None:
         _leave_records(bot)
         return None
     for _ in range(number - 1):
-        bot.tap(NEXT_FORMATION)
+        if not bot.tap_point(NEXT_FORMATION, "Copy"):
+            break
     screen = bot.look()
     if screen.find("Manual Battle", contains=True):
         log.info("Aufstellung %d braucht Handsteuerung, überspringe.", number)
@@ -125,7 +124,7 @@ def _copy_formation(bot: Bot, number: int) -> bool | None:
         bot.tap(cancel)
         _leave_records(bot)
         return False
-    if bot.handle_popup(screen, trust_unknown=True) is PopupResult.COSTS:
+    if bot.handle_popup(screen, COPY_POPUPS) in (PopupResult.COSTS, PopupResult.DECLINED):
         _leave_records(bot)
         return False
     if not bot.wait_until(_ready, timeout=10):
@@ -168,7 +167,7 @@ def _fight(bot: Bot) -> Outcome:
     end = bot.clock() + 300
     while bot.clock() < end:
         screen = bot.look()
-        if bot.handle_popup(screen, trust_unknown=True) is not PopupResult.NONE:
+        if bot.handle_popup(screen, NETWORK_POPUPS) is not PopupResult.NONE:
             continue
         # Niederlage zuerst prüfen: dort kann zusätzlich "Next" o. Ä. stehen.
         if retry := screen.find("Retry", region=LOWER):
@@ -181,7 +180,7 @@ def _fight(bot: Bot) -> Outcome:
             bot.tap(hit, wait=3)
             return Outcome.WON
         if screen.find("Victory Rewards", contains=True):
-            bot.tap((550, 1800), wait=3)
+            bot.tap_point((550, 1800), "Victory Rewards", wait=3)
             return Outcome.WON
         if screen.find("Tap to close", region=LOWER, contains=True):
             log.info("Letzte Stage erreicht.")

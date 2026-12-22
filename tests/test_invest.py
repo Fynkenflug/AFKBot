@@ -61,7 +61,12 @@ def test_order_is_broad_first_and_possible_first():
         (Hero("Solide", "Mythic+", 0), "B", "A-Level Mauler"),
     ], MID)  # fmt: skip
     order = [s.split(". ")[1].split(":")[0] for s in steps[:4]]
-    assert order == ["Bereit auf EX+10", "Neu auf EX+10 (braucht Mythic+)", "Solide auf EX+10", "Haupt auf EX+15"]
+    assert order == [
+        "Bereit auf EX+10",
+        "Neu auf EX+10 (braucht Mythic+)",
+        "Solide auf EX+10",
+        "Haupt auf EX+15",
+    ]
 
 
 def test_finished_hero_has_no_costs():
@@ -71,7 +76,9 @@ def test_finished_hero_has_no_costs():
     assert next_steps([(Hero("Rolan", "Supreme+", 25), "S", "")], MID) == []
 
 
-@pytest.mark.parametrize(("count", "key"), [(0, "frueh"), (4, "frueh"), (5, "mittel"), (24, "mittel"), (25, "spaet")])
+@pytest.mark.parametrize(
+    ("count", "key"), [(0, "frueh"), (4, "frueh"), (5, "mittel"), (24, "mittel"), (25, "spaet")]
+)
 def test_phase_from_supreme_count(count, key):
     heroes = [Hero(str(i), "Supreme+") for i in range(count)] + [Hero("x", "Mythic+")]
     assert find_phase([], heroes).key == key
@@ -120,7 +127,10 @@ def test_mid_game_prefers_nearly_finished():
 
 
 def test_late_game_paragon_only_for_best():
-    entries = [(Hero("Top", "Supreme+", 25), "S", "S-Level Wilder Mage"), (Hero("B", "Supreme+", 10), "B", "A-Level Wilder Mage")]
+    entries = [
+        (Hero("Top", "Supreme+", 25), "S", "S-Level Wilder Mage"),
+        (Hero("B", "Supreme+", 10), "B", "A-Level Wilder Mage"),
+    ]
     phase = Phase("spaet", "Test", supreme=30, paragon="Paragon 1")
     assert next_ascensions(entries, phase) == ["  1. Top auf Paragon 1: 6 weitere Kopien"]
     assert "Ziel: Paragon 1" in describe(*entries[0], phase)[1]

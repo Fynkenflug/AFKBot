@@ -25,7 +25,7 @@ def find_adb(configured: str = "") -> str:
     if configured:
         if Path(configured).is_file():
             return configured
-        raise SetupError(f"adb_pfad in config.toml existiert nicht: {configured}")
+        raise SetupError(f"adb_pfad existiert nicht: {configured}")
     for folder in _bluestacks_dirs("ProgramFiles", ("BlueStacks_nxt", "BlueStacks_nxt_cn")):
         candidate = folder / "HD-Adb.exe"
         if candidate.is_file():
@@ -34,7 +34,7 @@ def find_adb(configured: str = "") -> str:
         return found
     raise SetupError(
         "adb nicht gefunden. Ist BlueStacks 5 installiert? "
-        "Sonst den Pfad zu HD-Adb.exe als adb_pfad in config.toml eintragen."
+        "Sonst den Pfad zu HD-Adb.exe als adb_pfad in eigene-config.toml eintragen."
     )
 
 
@@ -89,8 +89,7 @@ class Device:
                 problems.append(f"{address}: {error}")
         raise DeviceError(
             "Kein passender Emulator gefunden. Läuft BlueStacks, und ist unter "
-            "Einstellungen > Erweitert 'Android Debug Bridge' eingeschaltet?\n  "
-            + "\n  ".join(problems)
+            "Einstellungen > Erweitert 'Android Debug Bridge' eingeschaltet?\n  " + "\n  ".join(problems)
         )
 
     def _run(self, command: list[str], check: bool = True) -> bytes:

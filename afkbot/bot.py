@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 
 from .errors import BotError, SetupError
-from .vision import FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches, normalize
+from .vision import FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches
 
 log = logging.getLogger("afkbot")
 
@@ -23,13 +23,19 @@ BATTLE_MODES = (460, 1830)
 GUILD = (769, 1850)
 MENU = (990, 1840)
 CENTER = (540, 960)
-CLOSE_REWARD = (540, 1620)
 
 # Popups mit diesen Wörtern werden nie bestätigt.
 SPENDING = re.compile(
-    r"diamond|dragon crystal|\bgold\b|\bspend|purchas|\bbuy\b|recharge|top.?up|\bcosts?\b|\buse\s+(?:x?\d|to\b)|[€$£]",
+    r"diamond|crystal|\bgold\b|\bgems?\b|acorn|\bspend|purchas|\bbuy\b|exchange|recharge|top.?up|\bcosts?\b"
+    r"|\buse\s+(?:x?\d|to\b)|\bfor\s+x?\d+\s*\?|[€$£¥₩]",
     re.I,
 )
+# Preisschilder und Kaufknöpfe: In ihrer Nähe tippt der Bot nie auf feste Punkte.
+PRICE = re.compile(r"[€$£¥₩]\s*\d|\d\s*[€$£¥₩]|\b(?:USD|EUR|CHF)\b|purchas|\bbuy\b|recharge|top.?up", re.I)
+PRICE_DISTANCE = 220
+# Rückfragen, die nur an einer bestimmten Stelle bestätigt werden dürfen.
+COPY_POPUPS = re.compile(r"formation|line-?up|artifact|overwrite|replace", re.I)
+NETWORK_POPUPS = re.compile(r"network|connection|reconnect|battle data", re.I)
 # Harmlose Rückfragen, die bestätigt werden dürfen.
 HARMLESS = (
     "activated any Season Faction Talent",
@@ -91,6 +97,32 @@ class Bot:
         self.device.tap(x, y)
         self.sleep(wait)
 
+    @staticmethod
+    def price_near(screen: Screen, point: tuple[int, int]) -> bool:
+        return any(
+            PRICE.search(ln.text) and abs(ln.y - point[1]) < PRICE_DISTANCE
+            for ln in (*screen.lines, *screen.faint)
+        )
+
+    def tap_point(self, point: tuple[int, int], *expected: str, wait: float = 1.5) -> bool:
+        """Tippt auf einen festen Punkt, aber nur auf dem erwarteten Bildschirm.
+
+        Ohne einen der erwarteten Texte oder mit einem Preisschild in der Nähe passiert nichts.
+        """
+        screen = self.look()
+        if screen.find(*expected, contains=True) is None:
+            log.info("Unerwarteter Bildschirm, tippe nicht auf %s.", point)
+            return False
+        if self.price_near(screen, point):
+            log.warning("Preisschild in der Nähe, tippe nicht auf %s.", point)
+            return False
+        self.tap(point, wait)
+        return True
+
+    def close_reward(self, timeout: float = 4) -> bool:
+        """Schließt ein Belohnungsfenster, falls eins offen ist."""
+        return self.tap_text("Tap to close", contains=True, timeout=timeout)
+
     def back(self, wait: float = 1.5) -> None:
         self.device.back()
         self.sleep(wait)
@@ -123,8 +155,14 @@ class Bot:
 
     # ---- Popups ----
 
-    def handle_popup(self, screen: Screen | None = None, trust_unknown: bool = False) -> PopupResult:
-        """Beantwortet ein Popup. Alles, was etwas kosten könnte, wird abgelehnt."""
+    def handle_popup(
+        self, screen: Screen | None = None, expected: re.Pattern[str] | None = None
+    ) -> PopupResult:
+        """Beantwortet ein Popup. Bestätigt wird nur, was bekannt oder hier erwartet ist.
+
+        Erwartete Popups dürfen keine Zahl, kein Symbol und keinen unlesbaren Text
+        enthalten, denn dahinter könnte ein Preis stecken.
+        """
         popup = (screen or self.look()).popup()
         if popup is None:
             return PopupResult.NONE
@@ -136,8 +174,8 @@ class Bot:
             self._decline(popup)
             return PopupResult.DECLINED
         harmless = any(self._contains(popup.text, t) for t in HARMLESS)
-        # Ohne lesbaren Text nie zustimmen, auch nicht bei trust_unknown.
-        if harmless or (trust_unknown and normalize(popup.text)):
+        fits = bool(expected and expected.search(popup.text))
+        if harmless or (fits and not popup.unclear and not re.search(r"\d", popup.text)):
             if harmless and popup.checkbox:
                 self.tap(popup.checkbox, wait=0.5)
             self.tap(popup.confirm)
@@ -154,8 +192,7 @@ class Bot:
         # Wortweise vergleichen, damit ein einzelner Lesefehler nicht stört.
         have, need = text.split(), wanted.split()
         return any(
-            matches(" ".join(have[i : i + len(need)]), wanted)
-            for i in range(len(have) - len(need) + 1)
+            matches(" ".join(have[i : i + len(need)]), wanted) for i in range(len(have) - len(need) + 1)
         )
 
     def _decline(self, popup: Popup) -> None:
@@ -190,7 +227,10 @@ class Bot:
                 if screen.is_overview():
                     return
                 if self.handle_popup(screen) is PopupResult.NONE and not self._close(screen):
-                    self.tap(CENTER)  # Startbildschirm: zum Spielen antippen
+                    if self.price_near(screen, CENTER):
+                        self.back()  # Werbeangebot
+                    else:
+                        self.tap(CENTER)  # Startbildschirm: zum Spielen antippen
             self.sleep(4)
         self.look()  # meldet eine falsche Auflösung verständlich
         raise BotError("Das Spiel ist nach 5 Minuten noch nicht bereit.")

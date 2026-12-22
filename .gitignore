@@ -9,3 +9,6 @@ helden.json
 heldennamen.json
 *.tmp
 discord.txt
+eigene-config.toml
+.coverage
+.ruff_cache/

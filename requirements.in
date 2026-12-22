@@ -1,0 +1,7 @@
+# Direkt benutzte Bibliotheken. Die genauen Versionen stehen in requirements.txt.
+# Aktualisieren: pip install uv, dann
+#   uv pip compile requirements.in --universal --python-version 3.11 --upgrade -o requirements.txt
+numpy>=1.26
+opencv-python-headless>=4.9
+onnxruntime>=1.17
+rapidocr>=3.10,<4

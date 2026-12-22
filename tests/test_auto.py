@@ -1,10 +1,13 @@
 import json
+import os
+import subprocess
 import urllib.error
 from email.message import Message
 
 import pytest
 
-from afkbot import bluestacks, cli, discord, runner, schedule
+import afkbot.auto as auto_module
+from afkbot import bluestacks, discord, runner, schedule
 from afkbot.config import DEFAULTS
 from afkbot.errors import BotError, DeviceError, SetupError
 from afkbot.runner import Result, Run, run_with_reconnect, single_instance
@@ -24,13 +27,13 @@ def tasks(monkeypatch):
     return install
 
 
-def failing(times, error=BotError("kaputt")):
+def failing(times, error=None):
     left = [times]
 
     def task(bot):
         if left[0]:
             left[0] -= 1
-            raise error
+            raise error or BotError("kaputt")
         bot.note("geklappt")
 
     return task
@@ -78,7 +81,11 @@ def test_time_limit(game, tmp_path, tasks):
 
 def test_reconnect_continues_with_open_task(game, tmp_path, tasks):
     done = []
-    tasks(post=lambda bot: done.append("post"), arena=failing(1, DeviceError("weg")), freunde=lambda bot: done.append("freunde"))
+    tasks(
+        post=lambda bot: done.append("post"),
+        arena=failing(1, DeviceError("weg")),
+        freunde=lambda bot: done.append("freunde"),
+    )
     run = Run(["post", "arena", "freunde"])
     run_with_reconnect(run, lambda: game.bot(tmp_path), sleep=lambda _: None)
     assert done == ["post", "freunde"]
@@ -113,9 +120,8 @@ def test_wrong_setting_is_not_retried():
 
 
 def test_only_one_run_at_a_time():
-    with single_instance(47699):
-        with pytest.raises(SetupError, match="läuft bereits"), single_instance(47699):
-            pass
+    with single_instance(47699), pytest.raises(SetupError, match="läuft bereits"), single_instance(47699):
+        pass
     with single_instance(47699):
         pass
 
@@ -133,6 +139,10 @@ def test_instance_name():
 
 
 class Process:
+    """HD-Player.exe: code ist der Rückgabewert, None heißt läuft noch."""
+
+    pid = 4711
+
     def __init__(self, code=None):
         self.code, self.terminated = code, False
 
@@ -143,25 +153,65 @@ class Process:
         self.terminated = True
 
 
-@pytest.mark.parametrize(("exit_code", "closed"), [(None, True), (0, False)])
-def test_starts_and_closes_only_own_bluestacks(monkeypatch, tmp_path, exit_code, closed):
-    process, commands, answers = Process(exit_code), [], [DeviceError("aus"), DeviceError("bootet"), "gerät"]
+@pytest.fixture
+def player(monkeypatch, tmp_path):
+    """BlueStacks mit nachgestelltem Windows. Liefert (BlueStacks, Prozess, Befehle)."""
 
-    def connect(_cfg):
-        answer = answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
+    def build(exit_code=None, closes=True):
+        process, commands = Process(exit_code), []
+        answers = [DeviceError("aus"), DeviceError("bootet"), "gerät"]
 
-    monkeypatch.setattr(bluestacks.Device, "connect", connect)
-    monkeypatch.setattr(bluestacks, "find_player", lambda: tmp_path / "HD-Player.exe")
-    monkeypatch.setattr(bluestacks, "bluestacks_conf", lambda: CONF)
-    monkeypatch.setattr(bluestacks.subprocess, "Popen", lambda c: commands.append(c) or process)
-    player = bluestacks.BlueStacks(DEFAULTS["geraet"], sleep=lambda _: None)
-    assert player.connect() == "gerät"
-    assert commands == [[str(tmp_path / "HD-Player.exe"), "--instance", "Pie64"]]
-    player.close()
-    assert process.terminated is closed
+        def connect(_cfg):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        def taskkill(command, **_options):
+            commands.append(command)
+            if closes:
+                process.code = 0
+
+        now = [0.0]
+        monkeypatch.setattr(bluestacks.Device, "connect", connect)
+        monkeypatch.setattr(bluestacks, "find_player", lambda: tmp_path / "HD-Player.exe")
+        monkeypatch.setattr(bluestacks, "bluestacks_conf", lambda: CONF)
+        monkeypatch.setattr(bluestacks.subprocess, "Popen", lambda c: commands.append(c) or process)
+        monkeypatch.setattr(bluestacks.subprocess, "run", taskkill)
+        emulator = bluestacks.BlueStacks(
+            DEFAULTS["geraet"], sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0]
+        )
+        return emulator, process, commands
+
+    return build
+
+
+def test_starts_and_closes_bluestacks_gently(player, tmp_path):
+    emulator, process, commands = player()
+    assert emulator.connect() == "gerät"
+    emulator.close()
+    assert commands == [
+        [str(tmp_path / "HD-Player.exe"), "--instance", "Pie64"],
+        ["taskkill", "/PID", "4711"],
+    ]
+    assert not process.terminated
+    emulator.close()  # ein zweiter Aufruf schadet nicht
+    assert len(commands) == 2
+
+
+def test_foreign_bluestacks_stays_open(player):
+    emulator, process, commands = player(exit_code=0)
+    emulator.connect()
+    emulator.close()
+    assert len(commands) == 1
+    assert not process.terminated
+
+
+def test_hanging_bluestacks_is_ended(player):
+    emulator, process, _ = player(closes=False)
+    emulator.connect()
+    emulator.close()
+    assert process.terminated
 
 
 # ---- Zeitplan ----
@@ -179,6 +229,15 @@ def test_paths_with_quotes_are_escaped(tmp_path):
     script = schedule.create_script("06:00", r"C:\Ben's Bot\python.exe", tmp_path, 5)
     assert r"'C:\Ben''s Bot\python.exe'" in script
     assert "-Hours 5" in script
+
+
+@pytest.mark.skipif(os.name != "nt", reason="braucht PowerShell unter Windows")
+def test_windows_understands_the_script(tmp_path):
+    """Prüft nur die Schreibweise, legt nichts an."""
+    script = schedule.create_script("06:00", r"C:\Ben's Bot\python.exe", tmp_path, 5)
+    check = f"[void][scriptblock]::Create({schedule._quote(script)})"
+    result = subprocess.run(["powershell", "-NoProfile", "-Command", check], capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
 
 
 # ---- Bericht ----
@@ -204,7 +263,12 @@ def test_report_text():
 
 
 def test_webhook_address_is_checked(tmp_path):
-    for bad in ("", "http://discord.com/api/webhooks/1/a", "https://evil.example/api/webhooks/1/a", URL + "/x?y"):
+    for bad in (
+        "",
+        "http://discord.com/api/webhooks/1/a",
+        "https://evil.example/api/webhooks/1/a",
+        URL + "/x?y",
+    ):
         with pytest.raises(discord.DiscordError):
             discord.save_url(tmp_path, bad)
     assert discord.load_url(tmp_path) is None
@@ -253,17 +317,16 @@ def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
         def close(self):
             closed.append(1)
 
-    monkeypatch.setattr(cli, "ROOT", tmp_path)
-    monkeypatch.setattr(cli, "BlueStacks", Player)
-    monkeypatch.setattr(cli, "make_ocr_reader", lambda: game.read)
-    monkeypatch.setattr(cli, "Bot", lambda device, *_: game.bot(tmp_path))
-    monkeypatch.setattr(cli, "update_guide", lambda _config: True)
+    monkeypatch.setattr(auto_module, "BlueStacks", Player)
+    monkeypatch.setattr(auto_module, "make_ocr_reader", lambda: game.read)
+    monkeypatch.setattr(auto_module, "Bot", lambda device, *_: game.bot(tmp_path))
+    monkeypatch.setattr(auto_module, "update_guide", lambda *_: True)
     monkeypatch.setattr(discord, "send", lambda url, text, files: sent.append((url, text, files)))
     monkeypatch.setattr(runner.time, "sleep", lambda _: None)
     discord.save_url(tmp_path, URL)
     config = {**DEFAULTS, "ablauf": {"aufgaben": ["post", "arena"], "neustart_erlaubt": True}}
-    assert cli.auto(config) == 2
-    (url, text, files), = sent
+    assert auto_module.auto(config, tmp_path) == 2
+    ((url, text, files),) = sent
     assert url == URL
     assert "1 geschafft, 1 fehlgeschlagen" in text
     assert len(files) == 1
@@ -271,12 +334,12 @@ def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
 
 
 def test_old_debug_files_are_removed(tmp_path):
-    import os
-
-    old, new, other = (tmp_path / n for n in ("20260101-000000-1_x.png", "20261222-000000-1_x.png", "notiz.png"))
+    old, new, other = (
+        tmp_path / n for n in ("20260101-000000-1_x.png", "20261222-000000-1_x.png", "notiz.png")
+    )
     for path in (old, new, other):
         path.write_text("x")
     os.utime(old, (1, 1))
     os.utime(other, (1, 1))
-    cli.clean_debug(tmp_path)
+    auto_module.clean_debug(tmp_path)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["20261222-000000-1_x.png", "notiz.png"]

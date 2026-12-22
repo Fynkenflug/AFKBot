@@ -1,6 +1,9 @@
+import contextlib
+import re
+
 import pytest
 
-from afkbot.bot import PopupResult
+from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
 from afkbot.errors import BotError, DeviceError
 from afkbot.tasks import TASKS
@@ -12,19 +15,45 @@ def run(game, tmp_path, name, **config):
 
 # ---- Popups ----
 
+ANYTHING = re.compile("")
+CONTEXTS = [None, COPY_POPUPS, NETWORK_POPUPS, ANYTHING]
 
-@pytest.mark.parametrize("text", [
-    "Spend 100 to challenge this stage again?",
-    "Confirm to use Diamonds?",
-    "Use to purchase a challenge attempt?",
-    "Use 300 to continue?",
-    "Your formation is incomplete. Costs 50 Gold",
-])  # fmt: skip
-def test_never_confirms_costs(game, tmp_path, text):
+
+@pytest.mark.parametrize("expected", CONTEXTS)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Spend 100 to challenge this stage again?",
+        "Confirm to use Diamonds?",
+        "Use to purchase a challenge attempt?",
+        "Use 300 to continue?",
+        "Continue for 300?",
+        "Refresh now? 100",
+        "Exchange 50 Crystals for another try?",
+        "Replace formation for 20 Acorns?",
+        "Your formation is incomplete. Costs 50 Gold",
+    ],
+)
+def test_never_confirms_costs(game, tmp_path, text, expected):
     game.ask(text)
-    assert game.bot(tmp_path).handle_popup(trust_unknown=True) is PopupResult.COSTS
+    assert game.bot(tmp_path).handle_popup(expected=expected) is not PopupResult.CONFIRMED
     assert game.confirmed == []
     assert game.popup is None
+
+
+@pytest.mark.parametrize("doubt", [{"icon": True}, {"faint": "D?am"}])
+def test_hidden_price_is_not_confirmed(game, tmp_path, doubt):
+    game.ask("Overwrite the current formation?", **doubt)
+    assert game.bot(tmp_path).handle_popup(expected=COPY_POPUPS) is PopupResult.DECLINED
+    assert game.confirmed == []
+
+
+def test_expected_popup_only_in_its_place(game, tmp_path):
+    bot = game.bot(tmp_path)
+    game.ask("Overwrite the current formation?")
+    assert bot.handle_popup(expected=NETWORK_POPUPS) is PopupResult.DECLINED
+    game.ask("Overwrite the current formation?")
+    assert bot.handle_popup(expected=COPY_POPUPS) is PopupResult.CONFIRMED
 
 
 def test_confirms_harmless(game, tmp_path):
@@ -35,14 +64,41 @@ def test_confirms_harmless(game, tmp_path):
 @pytest.mark.parametrize("text", ["Something nobody has seen", ""])
 def test_declines_unknown_and_saves_picture(game, tmp_path, text):
     game.ask(text)
-    assert game.bot(tmp_path).handle_popup() is PopupResult.DECLINED
+    assert game.bot(tmp_path).handle_popup(expected=NETWORK_POPUPS) is PopupResult.DECLINED
     assert game.confirmed == []
     assert list((tmp_path / "debug").glob("*unbekanntes_popup.png"))
 
 
-def test_unreadable_popup_is_never_trusted(game, tmp_path):
-    game.ask("")
-    assert game.bot(tmp_path).handle_popup(trust_unknown=True) is PopupResult.DECLINED
+# ---- Feste Punkte ----
+
+
+def test_fixed_point_needs_the_right_screen(game, tmp_path):
+    bot = game.bot(tmp_path)
+    game.state = "mail"
+    assert not bot.tap_point((370, 180), "Quest")
+    assert bot.tap_point((370, 180), "Mail")
+    game.add("mail", [("Mail", 540, 100), ("€4.99", 400, 300)])
+    assert not bot.tap_point((370, 180), "Mail")
+    assert len(game.taps) == 1
+
+
+@pytest.mark.parametrize("task", ["quests", "belohnungen", "dream_realm", "gilde"])
+def test_no_blind_taps_on_wrong_screen(game, tmp_path, task):
+    wrong = [("Special Pack", 520, 1420)]
+    for name in ("quests", "progress", "fremd", "guild"):
+        game.add(name, wrong)
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "fremd"})
+    with contextlib.suppress(BotError):
+        run(game, tmp_path, task)
+    assert [t for t in game.taps if t[0] in ("quests", "progress", "fremd", "guild")] == []
+
+
+def test_offer_at_game_start_is_not_tapped(game, tmp_path):
+    game.add("offer", [("Starter Pack", 540, 700), ("$9.99", 540, 1050)])
+    game.state, game.running = "offer", False
+    game.bot(tmp_path).ensure_game()
+    assert game.state == "overview"
+    assert game.taps == []
 
 
 # ---- Navigation ----
@@ -89,7 +145,9 @@ def test_mail(game, tmp_path):
 
 
 def test_events_only_taps_free_buttons(game, tmp_path):
-    game.add("events", [("Claim", 800, 600), ("Claim", 800, 900), ("€4.99", 800, 1200), ("Purchase", 800, 1400)])
+    game.add(
+        "events", [("Claim", 800, 600), ("Claim", 800, 900), ("€4.99", 800, 1200), ("Purchase", 800, 1400)]
+    )
     run(game, tmp_path, "events")
     assert sorted(y for s, _, y in game.taps if s == "events") == [600, 900]
 
@@ -175,11 +233,20 @@ def stages(game, results):
         log.append(result)
         game.state = result
 
-    game.add("prep", [("Records", 297, 1828), ("Auto Battle", 559, 1787), ("Battle", 897, 1789)],
-             {(897, 1789): fight, (297, 1828): "records"})
-    game.add("records", [("Copy", 637, 1598), ("Tap to close", 539, 1813)],
-             {(637, 1598): lambda: (log.append("copy"), setattr(game, "state", "prep")),
-              (539, 1813): "prep", (989, 1030): lambda: log.append("next")})
+    game.add(
+        "prep",
+        [("Records", 297, 1828), ("Auto Battle", 559, 1787), ("Battle", 897, 1789)],
+        {(897, 1789): fight, (297, 1828): "records"},
+    )
+    game.add(
+        "records",
+        [("Copy", 637, 1598), ("Tap to close", 539, 1813)],
+        {
+            (637, 1598): lambda: (log.append("copy"), setattr(game, "state", "prep")),
+            (539, 1813): "prep",
+            (989, 1030): lambda: log.append("next"),
+        },
+    )
     game.add("win", [("Next", 750, 1800)], {(750, 1800): "prep"})
     game.add("loss", [("Retry", 750, 1800)], {(750, 1800): "prep"})
     game.add("end", [("Tap to close", 540, 1800)])
@@ -235,7 +302,7 @@ def test_union_campaign(game, tmp_path):
 
 
 def test_guild_rewards(game, tmp_path):
-    game.add("quests", [("Quick Claim", 540, 1500)], {(830, 1670): "guildquests"})
+    game.add("quests", [("Daily Quests", 540, 100), ("Quick Claim", 540, 1500)], {(830, 1670): "guildquests"})
     game.add("guildquests", [("Quick Claim", 540, 1500)])
     game.add("guild", [("Claim", 800, 700)])
     run(game, tmp_path, "gilde")

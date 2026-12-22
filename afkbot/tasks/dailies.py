@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from ..bot import AFK_PROGRESS, CLOSE_REWARD, Bot, PopupResult
+from ..bot import AFK_PROGRESS, Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER
 
@@ -12,6 +12,9 @@ log = logging.getLogger("afkbot")
 
 # Nur genau diese Beschriftungen gelten als kostenlos.
 CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
+
+# Einer dieser Texte steht auf dem Bildschirm "AFK Progress".
+AFK_SCREEN = ("AFK", "Reward", "Claim", "Collect")
 
 
 def claim_visible(bot: Bot, limit: int = 8) -> int:
@@ -29,9 +32,9 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
         bot.tap(hit, wait=2)
         claimed += 1
         after = bot.look()
-        if bot.handle_popup(after) is PopupResult.NONE:
-            if close := after.find("Tap to close", contains=True):
-                bot.tap(close)
+        close = after.find("Tap to close", contains=True)
+        if bot.handle_popup(after) is PopupResult.NONE and close:
+            bot.tap(close)
     return claimed
 
 
@@ -40,8 +43,11 @@ def afk_rewards(bot: Bot) -> None:
     bot.tap(AFK_PROGRESS, wait=4)
     if not bot.wait_until(lambda s: not s.is_overview(), timeout=10):
         raise BotError("'AFK Progress' hat sich nicht geöffnet.")
-    for _ in range(4):
-        bot.tap((520, 1420), wait=2)
+    if not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
+        raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
+    for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen
+        if not bot.close_reward(timeout=2) and not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
+            break
     for _ in range(3):
         if not bot.tap_text("Instant AFK", "Free", region=LOWER, contains=True, timeout=3):
             break
@@ -49,13 +55,13 @@ def afk_rewards(bot: Bot) -> None:
         if bot.handle_popup() is not PopupResult.CONFIRMED:
             break
         log.info("Kostenlose Instant-AFK abgeholt.")
-        bot.tap(CLOSE_REWARD)
+        bot.close_reward()
 
 
 def friends(bot: Bot) -> None:
     bot.open_menu("Friends")
     if bot.tap_text("Send & Receive", timeout=6):
-        bot.tap(CLOSE_REWARD)
+        bot.close_reward()
     else:
         log.info("Freundschaftspunkte waren schon abgeholt.")
 
@@ -63,7 +69,7 @@ def friends(bot: Bot) -> None:
 def mail(bot: Bot) -> None:
     bot.open_menu("Mail")
     if bot.tap_text("Read All", timeout=6):
-        bot.tap(CLOSE_REWARD)
+        bot.close_reward()
     else:
         log.info("Keine neue Post.")
 
@@ -71,8 +77,9 @@ def mail(bot: Bot) -> None:
 def quests(bot: Bot) -> None:
     bot.open_menu("Quests")
     claim_visible(bot)
-    bot.tap((370, 180), wait=2)  # Truhen in der oberen Leiste
-    bot.tap((530, 1740))
+    # Truhen in der oberen Leiste
+    if bot.tap_point((370, 180), "Quest", "Daily", "Weekly", wait=2):
+        bot.close_reward()
 
 
 def events(bot: Bot) -> None:

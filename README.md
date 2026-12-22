@@ -2,7 +2,7 @@
 
 Ein Bot für AFK Journey auf BlueStacks 5 (Windows). Er macht Bildschirmfotos über ADB, liest die Knöpfe per Texterkennung und tippt sie an. Er verändert weder das Spiel noch dessen Daten.
 
-> **Risiko:** Spielehersteller verbieten Bots in der Regel und können Konten sperren. Die Nutzung ist deine Entscheidung, am besten nicht mit einem Konto, das du nicht verlieren willst.
+> **Risiko:** Spielehersteller verbieten Bots in der Regel und können Konten sperren. Die Nutzung ist eure Entscheidung, am besten nicht mit einem Konto, das ihr nicht verlieren wollt.
 
 ## Einrichten
 
@@ -17,11 +17,13 @@ Auf dem PC, auf dem BlueStacks läuft:
 
 ## Benutzen
 
-`starten.bat` führt alle Aufgaben aus `config.toml` aus. Einzelne Aufgaben startest du in der Eingabeaufforderung, zum Beispiel:
+`starten.bat` führt alle eingestellten Aufgaben aus. Einzelne Aufgaben startet ihr in der Eingabeaufforderung, zum Beispiel:
 
     starten.bat post freunde
 
 Abbrechen geht jederzeit mit Strg+C.
+
+**Einstellungen** gehören in `eigene-config.toml`. Dort steht nur, was von den Vorgaben abweichen soll. Was es gibt, ist in `config.toml` erklärt. Die eigene Datei bleibt bei Updates erhalten.
 
 | Aufgabe | Was sie macht |
 |---|---|
@@ -61,7 +63,7 @@ Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bil
 
 ## Helden leveln
 
-Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, entfernt `leveln` in `config.toml` aus der Aufgabenliste.
+Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, lässt `leveln` in `eigene-config.toml` aus der Liste `aufgaben` weg.
 
 Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
 
@@ -73,8 +75,9 @@ Nach jedem Lauf, aber höchstens einmal am Tag, lädt der Bot die Rangliste von 
 
 `helden-scannen.bat` liest eure Helden aus dem Spiel: Name, Aufstieg und EX-Stufe. Der Bot blättert dafür in der Resonating Hall durch alle Helden, das dauert einige Minuten. Er tippt dabei nur auf „weiter“ und gibt nichts aus. Im Standardlauf wiederholt er das alle sieben Tage. Das Ergebnis steht in `helden.json`.
 
-Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Falsches korrigiert ihr in `config.toml` unter `[guide]`, diese Angaben haben Vorrang:
+Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Falsches korrigiert ihr in `eigene-config.toml`, diese Angaben haben Vorrang:
 
+    [guide]
     helden = [
       "Rolan, Supreme+, EX10",
       "Gunnar, Mythic+, EX5",
@@ -82,7 +85,7 @@ Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Fa
 
 Dann steht in `guide.txt` auch ein Investitionsplan: das Ziel je Held, die restlichen Kopien, Eicheln und Essenzen und die Reihenfolge der nächsten Schritte.
 
-Der Plan richtet sich nach der Spielphase. Der Bot erkennt sie an der Zahl eurer Helden auf Supreme+, mit `phase` in `config.toml` legt ihr sie selbst fest.
+Der Plan richtet sich nach der Spielphase. Der Bot erkennt sie an der Zahl eurer Helden auf Supreme+, mit `phase` in `eigene-config.toml` legt ihr sie selbst fest.
 
 | Phase | Erkannt an | Strategie |
 |---|---|---|
@@ -98,13 +101,16 @@ Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln steh
 
 ## Schutz vor Ausgaben
 
-Popups, in denen Wörter wie Diamonds, Gold, Spend oder Purchase stehen, lehnt der Bot immer ab. Unbekannte Popups lehnt er ab und speichert ein Bild davon. Zwei Ausnahmen: Beim Kopieren einer Aufstellung und während eines Kampfes bestätigt er auch unbekannte Popups, solange kein solches Wort darin steht.
+- **Popups:** Der Bot bestätigt nur bekannte, harmlose Rückfragen, zum Beispiel „Your formation is incomplete“. Beim Kopieren einer Aufstellung und bei Netzwerkfehlern im Kampf bestätigt er auch dazu passende Popups, aber nur ohne Zahl, ohne Symbol wie einen Diamanten und ohne unlesbaren Text. Alles andere lehnt er ab und speichert ein Bild davon.
+- **Feste Punkte:** Wo der Bot auf eine feste Stelle statt auf einen gelesenen Knopf tippt, prüft er vorher, ob der erwartete Bildschirm offen ist. In der Nähe eines Preisschilds tippt er nicht. Ausgenommen sind die Menüleiste und das Blättern beim Helden-Scan.
+
+Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Käufe im Google Play Store auf dem Emulator mit Passwort zu sichern.
 
 ## Wenn etwas nicht klappt
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
-- **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `config.toml` unter `adresse` eintragen.
+- **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.
 
 ## Aufbau
@@ -112,15 +118,23 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/device.py`: Verbindung zu BlueStacks
 - `afkbot/vision.py`: Texte und Popups erkennen
 - `afkbot/bot.py`: Tippen, Navigation, Popups
-- `afkbot/guide.py`: Abgleich mit der Rangliste
+- `afkbot/guide/`: Abgleich mit der Rangliste (`web.py` lädt, `store.py` speichert, `report.py` schreibt den Text)
 - `afkbot/invest.py`: Kosten und Faustregeln für den Investitionsplan
+- `afkbot/auto.py`: unbeaufsichtigter Lauf
 - `afkbot/runner.py`: Ablauf, Wiederholungen, Neuverbindung
 - `afkbot/bluestacks.py`, `schedule.py`, `discord.py`: Start, Zeitplan, Bericht
 - `afkbot/tasks/`: die Aufgaben
 
 Eine neue Aufgabe ist eine Funktion `def name(bot)`, die in `afkbot/tasks/__init__.py` eingetragen wird.
 
-Tests: `pip install pytest`, dann `python -m pytest`. Sie laufen gegen ein simuliertes Spiel.
+Tests und Prüfung, sie laufen gegen ein simuliertes Spiel und auf GitHub bei jedem Hochladen von selbst:
+
+    pip install -r requirements-dev.txt
+    python -m pytest
+    ruff check .
+    ruff format .
+
+`verbindungstest.py` ist ein eigenständiges Skript zum Prüfen der ADB-Verbindung.
 
 ## Dank
 

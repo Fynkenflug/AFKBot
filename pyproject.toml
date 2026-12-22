@@ -1,8 +1,22 @@
 [project]
 name = "afkbot"
-version = "0.1.0"
+version = "0.2.0"
+description = "Bot für AFK Journey auf BlueStacks"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
 pythonpath = [".", "tests"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+# Nicht unser Code-Stil, die Datei stammt von MarmeladenSoos.
+extend-exclude = ["verbindungstest.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "UP", "SIM", "I", "C90"]
+ignore = [
+    "E501",  # Zeilenlänge regelt der Formatierer, lange Texte dürfen bleiben
+    "SIM112",  # Windows schreibt seine Variablen so: ProgramFiles, ProgramData
+]

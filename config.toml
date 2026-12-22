@@ -1,4 +1,5 @@
-# Einstellungen für AFKBot
+# Vorgaben für AFKBot. Bitte nicht hier ändern, sonst gibt es Ärger bei "git pull".
+# Eigene Werte gehören in eigene-config.toml, sie haben Vorrang.
 
 [geraet]
 # Leer lassen: Adresse und adb werden bei BlueStacks automatisch gesucht.

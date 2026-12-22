@@ -1,0 +1,15 @@
+# Eure Einstellungen. Hier steht nur, was von config.toml abweichen soll.
+# Was es alles gibt, steht mit Erklärung in config.toml. Diese Datei bleibt
+# bei Updates unverändert und landet nicht auf GitHub.
+#
+# Zum Benutzen das # am Zeilenanfang entfernen.
+
+# [ablauf]
+# aufgaben = ["belohnungen", "freunde", "post", "quests"]
+
+# [guide]
+# phase = "mittel"
+# helden = [
+#   "Rolan, Supreme+, EX10",
+#   "Gunnar, Mythic+, EX5",
+# ]

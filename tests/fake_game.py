@@ -32,19 +32,29 @@ class FakeGame:
         self.now = 0.0
         self.running = True
         self.starts = 0
-        self.add("overview", OVERVIEW, {
-            (460, 1830): "modes", (990, 1840): "menu", (90, 1830): "progress", (769, 1850): "guild",
-        })
-        self.add("menu", [(t, 300, 500 + 150 * i) for i, t in enumerate(("Friends", "Mail", "Quests", "Events"))],
-                 {(300, 500): "friends", (300, 650): "mail", (300, 800): "quests", (300, 950): "events"})
+        self.add(
+            "overview",
+            OVERVIEW,
+            {
+                (460, 1830): "modes",
+                (990, 1840): "menu",
+                (90, 1830): "progress",
+                (769, 1850): "guild",
+            },
+        )
+        self.add(
+            "menu",
+            [(t, 300, 500 + 150 * i) for i, t in enumerate(("Friends", "Mail", "Quests", "Events"))],
+            {(300, 500): "friends", (300, 650): "mail", (300, 800): "quests", (300, 950): "events"},
+        )
         for name in ("modes", "friends", "mail", "quests", "events", "guild", "progress"):
             self.add(name, [(name.title() + " Titel", 540, 100)])
 
     def add(self, name, texts, actions=None, blobs=()):
         self.screens[name] = {"texts": list(texts), "actions": actions or {}, "blobs": blobs}
 
-    def ask(self, text, then=None):
-        self.popup = {"text": text, "then": then}
+    def ask(self, text, then=None, icon=False, faint=""):
+        self.popup = {"text": text, "then": then, "icon": icon, "faint": faint}
 
     # ---- Schnittstelle von Device ----
 
@@ -52,6 +62,8 @@ class FakeGame:
         image = np.zeros((1920, 1080, 3), np.uint8)
         if self.popup:
             image[640:1330] = CREAM
+            if self.popup["icon"]:
+                cv2.circle(image, (700, 950), 14, (255, 170, 190), -1)
             cv2.circle(image, (634, 1305), 82, CREAM, -1)
             cv2.circle(image, (864, 1305), 82, GREEN, -1)
         else:
@@ -61,7 +73,8 @@ class FakeGame:
 
     def read(self, _image):
         if self.popup:
-            return [Line(self.popup["text"], 550, 950, 200)] if self.popup["text"] else []
+            lines = [Line(self.popup["text"], 550, 950, 200)] if self.popup["text"] else []
+            return lines + ([Line(self.popup["faint"], 550, 1000, 200, 0.4)] if self.popup["faint"] else [])
         texts = self.screens[self.state]["texts"]
         return [Line(t, x, y, x - 50) for t, x, y in (texts() if callable(texts) else texts)]
 

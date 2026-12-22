@@ -16,9 +16,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .. import guide
 from ..bot import Bot
 from ..errors import BotError
+from ..guide import store
+from ..guide.web import GuideError
 from ..invest import ASCENSIONS
 from ..vision import Line
 from .heroes import open_hall
@@ -141,8 +142,8 @@ def _collect(bot: Bot, names: list[str]) -> dict[str, dict]:
 
 def scan(bot: Bot) -> None:
     try:
-        names = guide.hero_names(bot.data_dir)
-    except guide.GuideError as error:
+        names = store.hero_names(bot.data_dir)
+    except GuideError as error:
         raise BotError(f"Ohne Heldenliste kein Scan: {error}") from error
     open_hall(bot)
     bot.tap(FIRST_HERO, wait=4)
@@ -151,15 +152,21 @@ def scan(bot: Bot) -> None:
         raise BotError("Kein Held erkannt. Der Heldenbildschirm sieht anders aus als erwartet.")
     previous = load(bot.data_dir)
     if len(heroes) < 0.7 * len(previous.get("helden", [])):
-        raise BotError(f"Nur {len(heroes)} Helden erkannt, deutlich weniger als zuletzt. Behalte die alte Liste.")
-    data = {"gescannt": time.time(), "stand": f"{datetime.now():%d.%m.%Y %H:%M}", "helden": list(heroes.values())}
-    guide.write_json(bot.data_dir / guide.ROSTER_FILE, data)
+        raise BotError(
+            f"Nur {len(heroes)} Helden erkannt, deutlich weniger als zuletzt. Behalte die alte Liste."
+        )
+    data = {
+        "gescannt": time.time(),
+        "stand": f"{datetime.now():%d.%m.%Y %H:%M}",
+        "helden": list(heroes.values()),
+    }
+    store.write_json(bot.data_dir / store.ROSTER_FILE, data)
     unsure = sum(h["aufstieg"] is None or h["ex"] is None for h in heroes.values())
     bot.note(f"{len(heroes)} Helden gefunden, bei {unsure} fehlt Aufstieg oder EX-Stufe")
 
 
 def load(folder: Path) -> dict:
-    return guide.load_roster(folder)
+    return store.load_roster(folder)
 
 
 def is_fresh(folder: Path, days: int) -> bool:

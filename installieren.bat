@@ -8,6 +8,7 @@ if errorlevel 1 (
 )
 py -3 -m venv .venv || goto fehler
 .venv\Scripts\python -m pip install -r requirements.txt || goto fehler
+if not exist eigene-config.toml copy eigene-config.beispiel.toml eigene-config.toml >nul
 echo.
 echo Fertig. Als Naechstes testen.bat starten.
 pause

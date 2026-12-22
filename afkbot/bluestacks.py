@@ -16,6 +16,7 @@ from .errors import DeviceError, SetupError
 log = logging.getLogger("afkbot")
 
 BOOT_SECONDS = 240
+CLOSE_SECONDS = 40
 
 
 def find_player() -> Path | None:
@@ -36,7 +37,9 @@ def instance_for(address: str, conf: str) -> str | None:
 
 
 class BlueStacks:
-    def __init__(self, config: dict, sleep: Callable[[float], None] = time.sleep, clock=time.monotonic) -> None:
+    def __init__(
+        self, config: dict, sleep: Callable[[float], None] = time.sleep, clock=time.monotonic
+    ) -> None:
         self.config = config
         self.sleep = sleep
         self.clock = clock
@@ -79,9 +82,22 @@ class BlueStacks:
             self.process = process
 
     def close(self) -> None:
-        """Beendet nur das BlueStacks, das der Bot selbst gestartet hat."""
-        if self.process is None or self.process.poll() is not None:
+        """Schließt nur das BlueStacks, das der Bot selbst gestartet hat, erst sanft, dann notfalls hart."""
+        process, self.process = self.process, None
+        if process is None or process.poll() is not None:
             return
-        log.info("Beende BlueStacks.")
-        self.process.terminate()
-        self.process = None
+        log.info("Schließe BlueStacks.")
+        # Ohne /F bekommt das Fenster nur die normale Aufforderung zum Schließen.
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid)], capture_output=True, timeout=30, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            log.warning("Normales Schließen ging nicht: %s", error)
+        end = self.clock() + CLOSE_SECONDS
+        while self.clock() < end:
+            if process.poll() is not None:
+                return
+            self.sleep(2)
+        log.warning("BlueStacks reagiert nicht, beende es hart.")
+        process.terminate()

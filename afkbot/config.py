@@ -30,14 +30,23 @@ DEFAULTS: dict[str, dict] = {
 }  # fmt: skip
 
 
+OWN_FILE = "eigene-config.toml"
+
+
 def load(path: Path) -> dict[str, dict]:
+    """Vorgaben, darüber config.toml und darüber eigene-config.toml aus demselben Ordner."""
     config = copy.deepcopy(DEFAULTS)
-    if not path.is_file():
-        return config
+    for file in (path, path.with_name(OWN_FILE)):
+        if file.is_file():
+            _merge(config, file)
+    return config
+
+
+def _merge(config: dict[str, dict], path: Path) -> None:
     try:
         # utf-8-sig: der Windows-Editor schreibt manchmal ein unsichtbares Startzeichen
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except tomllib.TOMLDecodeError as error:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise ValueError(
             f"{path.name} ist fehlerhaft: {error}\n"
             "Tipp: Windows-Pfade in einfache Anführungszeichen setzen: 'C:\\Ordner\\HD-Adb.exe'"
@@ -45,13 +54,16 @@ def load(path: Path) -> dict[str, dict]:
     for section, values in data.items():
         if section not in config or not isinstance(values, dict):
             raise ValueError(f"Unbekannter Abschnitt in {path.name}: [{section}]")
-        for key, value in values.items():
-            if key not in config[section]:
-                raise ValueError(f"Unbekannte Einstellung in {path.name}: {section}.{key}")
-            expected = type(config[section][key])
-            if type(value) is not expected:
-                raise ValueError(f"{section}.{key} in {path.name} hat den falschen Typ")
-            if expected is list and not all(isinstance(item, str) for item in value):
-                raise ValueError(f"{section}.{key} in {path.name} darf nur Texte enthalten")
-            config[section][key] = value
-    return config
+        for name, value in values.items():
+            _set(config[section], section, name, value, path.name)
+
+
+def _set(target: dict, section: str, name: str, value: object, file: str) -> None:
+    if name not in target:
+        raise ValueError(f"Unbekannte Einstellung in {file}: {section}.{name}")
+    expected = type(target[name])
+    if type(value) is not expected:
+        raise ValueError(f"{section}.{name} in {file} hat den falschen Typ")
+    if isinstance(value, list) and not all(isinstance(item, str) for item in value):
+        raise ValueError(f"{section}.{name} in {file} darf nur Texte enthalten")
+    target[name] = value
