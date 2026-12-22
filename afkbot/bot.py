@@ -200,7 +200,9 @@ class Bot:
         fits = bool(expected and expected.search(popup.text))
         price = popup.icon or re.search(r"\d", COUNTS.sub("", popup.text))
         if not price and (harmless or (fits and not popup.faint)):
-            if harmless and popup.checkbox:
+            # Die Frage der Sanduhr muss jedes Mal kommen: Nur an ihr erkennt der Bot,
+            # ob der Versuch noch kostenlos ist.
+            if harmless and popup.checkbox and not self._contains(popup.text, "Instant AFK"):
                 self.tap(popup.checkbox, wait=0.5)
             self.tap(popup.confirm)
             return PopupResult.CONFIRMED

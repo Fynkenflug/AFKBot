@@ -1,10 +1,14 @@
+import cv2
+import numpy as np
 import pytest
 
 from afkbot import cli, schedule
+from afkbot.bot import PopupResult
 from afkbot.errors import SetupError
 from afkbot.runner import single_instance
 from afkbot.tasks import TASKS
 from afkbot.tasks.hourglass import EVENING_FILE
+from afkbot.vision import Line, Screen
 
 FREE = "Use a free Instant AFK attempt to get 120 minutes worth of AFK Rewards. Remaining attempts: {}"
 
@@ -143,3 +147,51 @@ def test_real_screen_of_new_account(rewards, tmp_path, task):
     assert rewards.used == (2 if task == "sanduhr" else 3)
     assert bool(chest) == (task == "belohnungen")
     assert not [t for t in rewards.taps if t[1:] == (812, 538)]
+
+
+# ---- Die echte Frage: bunte Figur neben "Don't remind" und orange Schrift bei den Versuchen ----
+
+QUESTION = [
+    Line("Don't remind for 30 days", 272, 586, 113), Line("Use a free Instant AFK attempt to get", 553, 917, 143),
+    Line("120 minutes worth of AFK Rewards.", 550, 981, 153), Line("Remaining attempts: 2", 552, 1041, 358),
+]  # fmt: skip
+ORANGE, DIAMOND = (30, 120, 240), (255, 170, 190)
+
+
+def real_question(symbol=None, lines=QUESTION):
+    image = np.full((1920, 1080, 3), (240, 244, 246), np.uint8)
+    image[450:760, 440:690] = (40, 90, 200)  # Figur
+    image[1025:1057, 358:746] = ORANGE  # Schrift
+    cv2.circle(image, (635, 1275), 82, (240, 244, 246), -1)
+    cv2.circle(image, (865, 1275), 82, (90, 150, 80), -1)
+    if symbol:
+        cv2.circle(image, symbol, 14, DIAMOND, -1)
+    return Screen(image, lines)
+
+
+def answer(game, tmp_path, screen):
+    bot = game.bot(tmp_path)
+    taps = []
+    bot.tap = lambda target, wait=0: taps.append(target)
+    return bot.handle_popup(screen), taps
+
+
+def test_real_question_is_confirmed_without_ticking_the_box(game, tmp_path):
+    result, taps = answer(game, tmp_path, real_question())
+    assert result is PopupResult.CONFIRMED
+    assert len(taps) == 1
+    assert abs(taps[0][0] - 865) < 5
+
+
+@pytest.mark.parametrize("symbol", [(800, 1041), (320, 1041), (880, 950), (550, 1078)])
+def test_symbol_next_to_the_text_is_still_a_price(game, tmp_path, symbol):
+    screen = real_question(symbol)
+    result, _ = answer(game, tmp_path, screen)
+    assert result is PopupResult.DECLINED
+
+
+def test_orange_text_with_a_price_is_declined(game, tmp_path):
+    lines = [*QUESTION[:3], Line("Costs 50", 552, 1041, 358)]
+    assert answer(game, tmp_path, real_question(lines=lines))[0] is PopupResult.COSTS
+    lines[3] = Line("50", 552, 1041, 358)
+    assert answer(game, tmp_path, real_question(lines=lines))[0] is PopupResult.DECLINED

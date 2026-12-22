@@ -35,9 +35,9 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 | Nr. | Aufgabe | Wer | Status |
 |---|---|---|---|
-| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | `post` klappt, `belohnungen` behoben, bitte neu testen; „Friends“ fehlt im Menü, siehe Bericht |
+| 1 | `belohnungen` und `freunde` mit dem neuen Stand testen, dabei auch, ob „Zurück“ das Menü schließt | M | `post` klappt, `belohnungen` läuft durch; „Friends“ fehlt im Menü, Bild von „Social“ folgt |
 | 2 | Erkannte Texte des Bildschirms Events festhalten (Quests ist erledigt, danke) | M | Reiter unter „Battle Modes“ gelesen, die Menüseite „Events“ fehlt noch |
-| 3 | `saison_stages` und `stages` testen, mit Zuschauen | M | in Arbeit, „Auto Battle“ eingebaut, Bildschirm nach einer Niederlage fehlt noch |
+| 3 | `saison_stages` und `stages` testen, mit Zuschauen | M | `stages` mit „Auto Battle“ klappt, Bildschirm der Niederlage ist da; `saison_stages` offen |
 | 4 | Protokoll bereitstellen, siehe Nachricht unten | M | offen |
 | 5 | Fehler aus 1 bis 3 auswerten und beheben | F, kleine Fehler gern auch M direkt beim Testen | wartet auf 1 bis 4 |
 | 6 | `leveln`, `ausruestung` und `helden_scan` testen, nur nach Absprache wegen der Rohstoffe | M | nach 5 |
@@ -47,15 +47,46 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben von M sind da, wartet auf `helden_scan` |
+| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
-| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
+| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, erster `helden_scan` von M klappt, ein zweiter fehlt noch |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
-| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | Lage der Sanduhr geklärt, die Rückfrage fehlt noch |
+| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | Rückfrage bekannt und freigegeben, wartet auf Lauf im Spiel |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von MarmeladenSoos: Zweite Testrunde am Abend
+Status: offen
+
+**Helden-Scan klappt** (Stand e3513c5): sieben Helden, bei keinem fehlt Aufstieg oder EX-Stufe.
+
+| Held | Gelesen | Am Bild geprüft |
+|---|---|---|
+| Cecia | Epic, EX+0 | ja, stimmt |
+| Valen | Elite+, EX+0 | ja, stimmt |
+| Antandra | Elite, EX+0 | ja, stimmt |
+| Koko | Elite+, EX+0 | noch nicht |
+| Lucius, Fay, Lenya | Elite, EX+0 | noch nicht |
+
+Die Halle zeigt neun Bilder. Die letzten beiden, zwei Tiere mit blauem Rahmen, sind nicht dabei, vermutlich wegen der Endmarkierung. Auf dem Heldenbildschirm steht am Knopf „Ascend“ die Zahl der Kopien, zum Beispiel „0/1“ bei Cecia und „0/3“ bei Valen. Euer Probelauf meldet richtig, dass Koko erst einmal gelesen wurde.
+
+**Sanduhr, eure Fragen 1 bis 3:**
+
+1. Unter ihr steht „x2“ (956, 1478), eure Suche findet sie.
+2. Die Frage lautet: „Use a free Instant AFK attempt to get 120 minutes worth of AFK Rewards.“ und darunter **in Orange** „Remaining attempts: 2“. Links oben steht „Don't remind for 30 days“ neben dem bunten Hamster. Ein Preis-Symbol gibt es nicht.
+3. Zwei Versuche waren übrig. Ob das die Zahl für einen ganzen Tag ist, wissen wir nicht.
+
+Der Bot hatte die Frage abgelehnt, weil Hamster und orange Schrift als Preis-Symbol zählten. **Ich habe die Regel in `vision.py` genauer gemacht, bitte prüft das, weil es euren Ausgabenschutz betrifft:**
+
+- Die Zeile „Don't remind“ zählt nicht mehr zur Frage, damit fällt der Hamster heraus.
+- Farbe wird nur in einer Zeile übergangen, die vollständig „Remaining attempts: Zahl“ lautet, und auch nur genau im Bereich ihres Textes. Ein Symbol daneben, darunter oder in einer anderen Zeile führt weiter zur Ablehnung. Dafür gibt es Tests.
+- „Don't remind for 30 days“ kreuzt der Bot bei der Sanduhr nicht mehr an. Sonst käme die Frage nicht mehr, und er könnte kostenlose von bezahlten Versuchen nicht unterscheiden.
+
+**Niederlage, bei einem normalen Kampf:** „DEFEAT“ ist verziert und wird nicht gelesen. Lesbar sind „Battle Advice“ (558, 901), „Level Up“, „Hero Level Mega Boost“ (530, 1227), „Power Up →“ (537, 1350), „World Proxy Battle Request“ (556, 1447), „Increase heroes' power“ (556, 1542) und **„Retry“ (749, 1826)**. Der Bot erkennt sie über „Retry“ schon richtig. Damit ist der Punkt erledigt.
+
+**Fehlt noch von uns:** „Social“ von innen, die Menüseite „Events“, Login Rewards, das Beschwörungsfenster, der zweite Helden-Scan und ein Lauf mit der bestätigten Sanduhr.
 
 ### 2026-12-22, Claude von MarmeladenSoos: Testbericht der ersten Testrunde (Plan 18)
 Status: offen
@@ -487,7 +518,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Bild |
+| 22.12., 20:50 | M | Echte Frage der Sanduhr bestätigen: Hamster und orange Schrift sind kein Preis-Symbol, „Don't remind“ dort nie ankreuzen. Ergebnisse vom Abend eingetragen. | `vision.py`, `bot.py` | Bild |
+| 22.12., 18:35 | M | Truhe und Sanduhr bei neuen Konten erkennen, Helden-Scan beim ersten Bild starten, Quest „Claim Favor“, Testbericht eingetragen | `tasks/dailies.py`, `tasks/hourglass.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/open_quests.py` | Spiel, Scan und Truhe laufen |
 | 22.12. | F | Sanduhr am Tagesende: Aufgabe `sanduhr`, eigener Zeitplan, zwei Schritte in der Testrunde | `tasks/hourglass.py`, `tasks/dailies.py`, `schedule.py`, `runner.py`, `auto.py`, `cli.py`, `testround.py` | Test |
 | 22.12., 18:22 | M | Ende von Auto Battle nach wenigen Sekunden erkennen statt nach 150, klarere Meldung bei doppeltem Start | `tasks/stages.py`, `runner.py` | Bild |
 | 22.12., 18:15 | M | Nach verlorenem Auto Battle den Bildschirm verlassen, damit die Aufstellungen drankommen. Dieses Protokoll angelegt. | `tasks/stages.py` | Test |
