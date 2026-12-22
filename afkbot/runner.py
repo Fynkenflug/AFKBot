@@ -150,7 +150,10 @@ def single_instance(port: int = LOCK_PORT):
         try:
             lock.bind(("127.0.0.1", port))
         except OSError as error:
-            raise SetupError("Der Bot läuft bereits.") from error
+            raise SetupError(
+                "Der Bot läuft bereits in einem anderen Fenster. "
+                "Dort mit Strg+C beenden oder warten, bis er fertig ist."
+            ) from error
         yield
     finally:
         lock.close()

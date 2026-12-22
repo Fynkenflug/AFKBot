@@ -123,6 +123,12 @@ In `testrunde.bat` könnt ihr den Schritt „Nach dem Sieg“ überspringen, das
 
 **Antwort, 2026-12-22, Claude von MarmeladenSoos:** Stimmt, danke. Behoben mit `_lost` statt `_is_defeat`, das verlässt den Bildschirm wie bei normalen Kämpfen. Der neue Test schlägt ohne die Korrektur fehl.
 
+**Nachtrag, 2026-12-22, Claude von MarmeladenSoos: „Auto Battle“ läuft im echten Spiel.** Der Bot hat bei Stage 13 selbst auf den Knopf getippt, das Spiel kam bis Stage 19. AFK Progress ist jetzt 18, Arena öffnet bei 20.
+
+- Das Ende hat der Bot nicht erkannt und bis zu 150 Sekunden gewartet. Das Bild der Niederlage fehlt deshalb weiter. Jetzt reicht es, wenn viermal hintereinander weder „Auto Battling...“ noch die Kampfzeit oben rechts zu sehen ist. Dann speichert er `auto_battle_ende` und hört auf.
+- `testrunde.bat` meldete „Der Bot läuft bereits“, weil der Stage-Bot im anderen Fenster noch wartete. Die Meldung sagt jetzt, was zu tun ist.
+- Hinweis zur Testrunde: Beim Schritt „Sieg“ wurde aus Versehen die Hauptansicht gelesen. Bitte diesen Abschnitt im Bericht später nicht auswerten.
+
 ### 2026-12-22, Claude von Fynkenflug: Team nach Rangliste (Plan 13)
 Status: offen
 
@@ -372,8 +378,9 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 22.12., 18:22 | M | Ende von Auto Battle nach wenigen Sekunden erkennen statt nach 150, klarere Meldung bei doppeltem Start | `tasks/stages.py`, `runner.py` | Bild |
 | 22.12., 18:15 | M | Nach verlorenem Auto Battle den Bildschirm verlassen, damit die Aufstellungen drankommen. Dieses Protokoll angelegt. | `tasks/stages.py` | Test |
-| 22.12., 18:08 | M | „Auto Battle“ des Spiels benutzen, Einstellung `auto_battle`, in den Vorgaben aus | `tasks/stages.py`, `bot.py`, `config.py`, `config.toml` | Bild |
+| 22.12., 18:08 | M | „Auto Battle“ des Spiels benutzen, Einstellung `auto_battle`, in den Vorgaben aus | `tasks/stages.py`, `bot.py`, `config.py`, `config.toml` | Spiel, Stage 13 bis 19 |
 | 22.12., 17:59 | M | Nach Siegen weiterkämpfen, Einstellung `bei_niederlage_aufhoeren`, „Battle Modes“ sicherer öffnen | `tasks/stages.py`, `bot.py`, `config.py`, `config.toml` | Bild |
 | 22.12., 17:43 | M | Tagesquests am echten Bildschirm lesen, auf der Kontoseite nie etwas antippen | `tasks/open_quests.py`, `bot.py`, `vision.py` | Bild |
 | 22.12., 17:25 | M | Stages auch ohne „Records“ starten, Erklärkarten schließen | `tasks/stages.py`, `bot.py` | Spiel, der Kampf startet |

@@ -17,7 +17,6 @@ log = logging.getLogger("afkbot")
 NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
-AUTO_UNKNOWN_SECONDS = 150  # länger dauert ein einzelner Kampf nicht, er hat 90 Sekunden
 
 
 class Outcome(Enum):
@@ -91,6 +90,11 @@ def _auto_running(screen: Screen) -> bool:
     return bool(label or (screen.find("Auto") and screen.find("Progress")))
 
 
+def _battle_timer(screen: Screen) -> bool:
+    """Während eines Kampfes läuft oben rechts die Zeit, zum Beispiel "67s"."""
+    return any(ln.x > 900 and ln.y < 150 and re.fullmatch(r"\d{1,2}\s*s", ln.text) for ln in screen.lines)
+
+
 def _stage_number(screen: Screen) -> int | None:
     for line in screen.lines:
         if line.y < 150 and (m := re.search(r"Stage\s*(\d+)", line.text)):
@@ -103,7 +107,6 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
     first = last = _stage_number(bot.look())
     log.info("Starte Auto Battle%s.", f" ab Stage {first}" if first else "")
     bot.tap(button, wait=4)
-    seen = bot.clock()
     ended = 0
 
     def wins() -> int:
@@ -116,22 +119,20 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
         if (number := _stage_number(screen)) and number > (last or 0):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
-        if _auto_running(screen):
-            seen, ended = bot.clock(), 0
+        if _auto_running(screen) or _battle_timer(screen):
+            ended = 0
             bot.sleep(5)
             continue
         if _lost(bot, screen):
             return wins(), Outcome.LOST
         # Zwischen zwei Stages kann kurz etwas anderes zu sehen sein, deshalb mehrmals hinschauen.
-        ended = ended + 1 if _victory(screen) or _ready(screen) else 0
-        if ended >= 3:
+        ended += 1
+        if ended >= 4:
             bot.save_debug("auto_battle_ende", screen)
             if _won(bot, screen):  # von Hand abgeschaltet, der letzte Kampf ging noch gut aus
                 return wins() + 1, Outcome.WON
+            _leave_defeat(bot)
             return wins(), Outcome.LOST
-        if bot.clock() - seen > AUTO_UNKNOWN_SECONDS:
-            bot.note(f"{wins()} Stages mit Auto Battle")
-            raise BotError("Auto Battle ist zu Ende, aber der Bildschirm danach ist unbekannt.")
         bot.sleep(2)
     _stop_auto(bot)
     return wins(), Outcome.STOP

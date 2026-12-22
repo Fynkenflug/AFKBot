@@ -2,6 +2,7 @@ import contextlib
 import re
 
 import pytest
+from fake_game import OVERVIEW
 
 from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
@@ -769,6 +770,27 @@ def test_auto_battle_runs_until_defeat(game, tmp_path):
     assert fight.log == ["afk", "auto"]
     assert "3 Stages geschafft" in bot.notes
     assert [t for t in game.taps if t[0] in ("auto", "ende")] == []
+
+
+@pytest.mark.parametrize("end", [[("Unbekannt", 540, 900)], OVERVIEW])
+def test_auto_battle_stops_soon_on_unknown_screen(game, tmp_path, end):
+    """Auch wenn jemand das Spiel danach selbst weiterbedient, wartet der Bot nicht ewig."""
+    fight = AutoBattle(game, last=12, defeat=end)
+    before = game.now
+    bot = run_auto(game, tmp_path)
+    assert fight.log == ["afk", "auto"]
+    assert "1 Stages geschafft" in bot.notes
+    assert game.now - before < 180
+    assert [t for t in game.taps if t[0] == "ende"] == []
+
+
+def test_running_battle_without_auto_label_is_watched(game, tmp_path):
+    """Nach dem Abschalten von Hand läuft der Kampf noch weiter, oben rechts zählt die Zeit."""
+    fight = AutoBattle(game, last=11)
+    plain = fight.texts
+    game.screens["auto"]["texts"] = lambda: [t for t in plain() if not t[0].startswith(("Auto", "Prog"))]
+    run_auto(game, tmp_path)
+    assert game.state != "auto"
 
 
 def test_auto_battle_end_on_formation_screen(game, tmp_path):
