@@ -28,6 +28,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | Aufgabe | Was sie macht |
 |---|---|
 | `belohnungen` | AFK-Belohnungen und kostenlose Instant-AFK |
+| `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `freunde` | Freundschaftspunkte senden und empfangen |
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests |
@@ -62,6 +63,12 @@ Mit `auto_battle = true` im selben Abschnitt tippt der Bot auf „Auto Battle“
 3. **Täglich starten:** `zeitplan.bat` starten und eine Uhrzeit eingeben. Mit `aus` schaltet ihr den Zeitplan wieder ab.
 
 Der PC muss dafür an und der Nutzer angemeldet sein. Aus dem Energiesparmodus weckt Windows ihn, wenn die Energieoptionen das erlauben. Verpasste Läufe holt Windows nach.
+
+### Sanduhr am Tagesende
+
+Die Sanduhr neben der Truhe lohnt sich am meisten kurz vor dem Tageswechsel, weil die Belohnung mit dem Fortschritt steigt. Der Tageswechsel ist um 0 Uhr UTC, bei uns also um 1 Uhr nachts, im Sommer um 2 Uhr.
+
+`sanduhr-einrichten.bat` richtet dafür einen eigenen Lauf ein, vorgeschlagen ist 23:50 Uhr. Er benutzt die Sanduhr zweimal, holt die Quest-Belohnung ab und schickt den Bericht. Ändern lässt sich die Zahl mit `anzahl` unter `[sanduhr]`. Bestätigt wird nur, wenn das Spiel ausdrücklich nach einem kostenlosen Versuch fragt. Solange der Abendlauf eingerichtet ist, lässt `belohnungen` die Sanduhr in Ruhe. War der PC zur eingestellten Zeit aus, fällt der Lauf an dem Tag aus.
 
 So hilft sich der Bot selbst:
 

@@ -141,19 +141,33 @@ def _picture(run: Run, bot: Bot) -> None:
 
 
 @contextmanager
-def single_instance(port: int = LOCK_PORT):
-    """Verhindert zwei Läufe gleichzeitig. Windows gibt die Sperre auch nach einem Absturz frei."""
-    lock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            lock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        try:
-            lock.bind(("127.0.0.1", port))
-        except OSError as error:
+def single_instance(port: int = LOCK_PORT, wait: float = 0, sleep: Callable[[float], None] = time.sleep):
+    """Verhindert zwei Läufe gleichzeitig. Wartet höchstens wait Sekunden auf einen laufenden.
+
+    Windows gibt die Sperre auch nach einem Absturz frei.
+    """
+    while (lock := _try_lock(port)) is None:
+        if wait <= 0:
             raise SetupError(
                 "Der Bot läuft bereits in einem anderen Fenster. "
                 "Dort mit Strg+C beenden oder warten, bis er fertig ist."
-            ) from error
+            )
+        log.info("Der Bot läuft bereits, warte auf das Ende.")
+        sleep(30)
+        wait -= 30
+    try:
         yield
     finally:
         lock.close()
+
+
+def _try_lock(port: int) -> socket.socket | None:
+    lock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        lock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        lock.bind(("127.0.0.1", port))
+    except OSError:
+        lock.close()
+        return None
+    return lock

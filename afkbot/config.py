@@ -26,6 +26,7 @@ DEFAULTS: dict[str, dict] = {
     },
     "dream_realm": {"max_kaempfe": 3},
     "arena": {"max_kaempfe": 5},
+    "sanduhr": {"anzahl": 2},
     "tagesquests": {"erlaubt": ["belohnungen", "freunde", "post", "dream_realm", "arena"]},
     "helden": {"max_levelschritte": 50},
     "auto": {"max_stunden": 3, "bluestacks_beenden": True, "bilder_senden": True},

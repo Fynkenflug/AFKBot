@@ -43,10 +43,10 @@ def keep_awake(active: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if active else 0))
 
 
-def auto(config: dict, root: Path) -> int:
+def auto(config: dict, root: Path, names: list[str] | None = None) -> int:
     """Unbeaufsichtigter Lauf: BlueStacks starten, spielen, berichten, aufräumen."""
     started = time.monotonic()
-    run = Run(planned_tasks(config, root))
+    run = Run(names or planned_tasks(config, root))
     player = BlueStacks(config["geraet"])
     keep_awake(True)
     try:
@@ -56,7 +56,7 @@ def auto(config: dict, root: Path) -> int:
             lambda: Bot(player.connect(), reader, config, root / "debug"),
             config["auto"]["max_stunden"] * 3600,
         )
-        if config["guide"]["aktiv"]:
+        if config["guide"]["aktiv"] and not names:
             update_guide(config, root)
     except Exception as error:  # auch dann soll noch ein Bericht ankommen
         log.exception("Unerwarteter Fehler")

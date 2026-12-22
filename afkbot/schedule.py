@@ -9,8 +9,12 @@ import sys
 from pathlib import Path
 
 from .errors import BotError
+from .tasks.hourglass import EVENING_FILE
 
 TASK_NAME = "AFKBot"
+EVENING_NAME = "AFKBot-Sanduhr"
+EVENING_TIME = "23:50"
+EVENING_TASKS = "sanduhr quests"  # danach gleich die Belohnung für die Tagesquest
 
 
 def parse_time(text: str) -> str:
@@ -25,17 +29,25 @@ def _quote(text: str) -> str:
     return "'" + re.sub(r"(['\u2018\u2019\u201a\u201b])", r"\1\1", text) + "'"
 
 
-def create_script(time: str, python: str, root: Path, hours: int) -> str:
+def create_script(
+    time: str,
+    python: str,
+    root: Path,
+    hours: int,
+    name: str = TASK_NAME,
+    tasks: str = "",
+    catch_up: bool = True,
+) -> str:
     # Interactive: BlueStacks braucht die Oberfläche, der Nutzer muss angemeldet sein.
     return "; ".join([
         "$ErrorActionPreference = 'Stop'",
-        f"$a = New-ScheduledTaskAction -Execute {_quote(python)} -Argument '-m afkbot auto' "
+        f"$a = New-ScheduledTaskAction -Execute {_quote(python)} -Argument '{f'-m afkbot auto {tasks}'.strip()}' "
         f"-WorkingDirectory {_quote(str(root))}",
         f"$t = New-ScheduledTaskTrigger -Daily -At {_quote(time)}",
-        "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries "
+        f"$s = New-ScheduledTaskSettingsSet {'-StartWhenAvailable ' if catch_up else ''}-WakeToRun -AllowStartIfOnBatteries "
         f"-DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours {hours})",
         '$p = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\\$env:USERNAME" -LogonType Interactive',
-        f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Principal $p -Force "
+        f"Register-ScheduledTask -TaskName '{name}' -Action $a -Trigger $t -Settings $s -Principal $p -Force "
         "| Out-Null",
     ])  # fmt: skip
 
@@ -58,9 +70,23 @@ def enable(text: str, root: Path, max_hours: int) -> str:
     return time
 
 
-def disable() -> None:
+def enable_evening(text: str, root: Path) -> str:
+    """Nur die Sanduhr, kurz vor dem Tageswechsel. Verpasste Läufe werden nicht nachgeholt."""
+    time = parse_time(text)
+    script = create_script(time, sys.executable, root, 2, EVENING_NAME, EVENING_TASKS, catch_up=False)
+    _powershell(script)
+    (root / EVENING_FILE).write_text(f"Die Sanduhr wird täglich um {time} Uhr benutzt.\n", encoding="utf-8")
+    return time
+
+
+def disable(name: str = TASK_NAME) -> None:
     _powershell(
         "$ErrorActionPreference = 'Stop'; "
-        f"if (Get-ScheduledTask -TaskName '{TASK_NAME}' -ErrorAction SilentlyContinue) "
-        f"{{ Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false }}"
+        f"if (Get-ScheduledTask -TaskName '{name}' -ErrorAction SilentlyContinue) "
+        f"{{ Unregister-ScheduledTask -TaskName '{name}' -Confirm:$false }}"
     )
+
+
+def disable_evening(root: Path) -> None:
+    disable(EVENING_NAME)
+    (root / EVENING_FILE).unlink(missing_ok=True)

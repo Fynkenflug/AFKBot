@@ -64,6 +64,17 @@ def setup_schedule(value: str | None, config: dict) -> None:
         print(f"Der Bot startet jetzt täglich um {when} Uhr. Der PC muss an und angemeldet sein.")
 
 
+def setup_evening(value: str | None) -> None:
+    value = value or input(f"Uhrzeit für die Sanduhr, Enter = {schedule.EVENING_TIME} (oder: aus): ")
+    value = value.strip() or schedule.EVENING_TIME
+    if value.lower() == "aus":
+        schedule.disable_evening(ROOT)
+        print("Der Abendlauf ist ausgeschaltet. Die Sanduhr gehört wieder zu 'belohnungen'.")
+    else:
+        when = schedule.enable_evening(value, ROOT)
+        print(f"Die Sanduhr läuft jetzt täglich um {when} Uhr. Der PC muss an und angemeldet sein.")
+
+
 def _logging() -> None:
     # Rotierend, damit die Datei im Dauerbetrieb nicht endlos wächst.
     file = RotatingFileHandler(ROOT / "afkbot.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
@@ -81,7 +92,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="Aufgaben ausführen")
     run.add_argument("aufgaben", nargs="*", help="leer = Liste aus config.toml")
-    sub.add_parser("auto", help="unbeaufsichtigter Lauf mit BlueStacks-Start und Bericht")
+    alone = sub.add_parser("auto", help="unbeaufsichtigter Lauf mit BlueStacks-Start und Bericht")
+    alone.add_argument("aufgaben", nargs="*", help="leer = Liste aus den Einstellungen")
+    evening = sub.add_parser("sanduhr-zeitplan", help="Sanduhr täglich kurz vor dem Tageswechsel")
+    evening.add_argument("uhrzeit", nargs="?", help="z. B. 23:50 oder aus")
     plan = sub.add_parser("zeitplan", help="täglichen Start einrichten oder ausschalten")
     plan.add_argument("uhrzeit", nargs="?", help="z. B. 06:00 oder aus")
     sub.add_parser("discord", help="Bericht über Discord einrichten")
@@ -125,13 +139,19 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
         setup_schedule(args.uhrzeit, config)
         return 0
 
+    if args.command == "sanduhr-zeitplan":
+        setup_evening(args.uhrzeit)
+        return 0
+
     names = getattr(args, "aufgaben", None) or planned_tasks(config, ROOT)
     if unknown := [n for n in names if n not in TASKS]:
         raise ValueError(f"Unbekannte Aufgabe: {', '.join(map(str, unknown))}")
-    with single_instance():
+    # Der Abendlauf darf warten, bis ein anderer Lauf fertig ist.
+    chosen = args.command == "auto" and args.aufgaben
+    with single_instance(wait=45 * 60 if chosen else 0):
         clean_debug(ROOT / "debug")
         if args.command == "auto":
-            return auto(config, ROOT)
+            return auto(config, ROOT, args.aufgaben)
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)
         bot = Bot(device, make_ocr_reader(), config, ROOT / "debug")

@@ -7,7 +7,8 @@ import re
 
 from ..bot import AFK_PROGRESS, Bot, PopupResult
 from ..errors import BotError
-from ..vision import LOWER, Screen
+from ..vision import Screen
+from . import hourglass
 
 log = logging.getLogger("afkbot")
 
@@ -46,14 +47,10 @@ def afk_rewards(bot: Bot) -> None:
     for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen
         if not bot.close_reward(timeout=2) and not bot.tap_point((520, 1420), *AFK_SCREEN, wait=2):
             break
-    for _ in range(3):
-        if not bot.tap_text("Instant AFK", "Free", region=LOWER, contains=True, timeout=3):
-            break
-        # Das Popup wird nur bestätigt, wenn dort ausdrücklich "free" steht.
-        if bot.handle_popup() is not PopupResult.CONFIRMED:
-            break
-        log.info("Kostenlose Instant-AFK abgeholt.")
-        bot.close_reward()
+    if hourglass.reserved_for_evening(bot.data_dir):
+        log.info("Die Sanduhr bleibt für das Tagesende.")
+    elif used := hourglass.use_free(bot, limit=3):
+        bot.note(f"Sanduhr {used} Mal kostenlos benutzt")
 
 
 def friends(bot: Bot) -> None:

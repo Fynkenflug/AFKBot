@@ -14,3 +14,4 @@ eigene-config.toml
 .ruff_cache/
 vorschlaege.csv
 testbericht*.txt
+sanduhr-abends.txt

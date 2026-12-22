@@ -182,6 +182,19 @@ STEPS = (
     Step("Events", "Öffne im Menü die Seite 'Events'.", read_screen),
     Step("Lucky Flip", "Öffne unter 'Quests' die Seite 'Lucky Flip'.", read_screen),
     Step("Growth Trials", "Öffne unter 'Quests' die Seite 'Growth Trials'.", read_screen),
+    Step(
+        "Sanduhr",
+        "Öffne in der Hauptansicht 'AFK Progress', wo Truhe und Sanduhr zu sehen sind. Tippe die Sanduhr nicht an.",
+        both(
+            read_screen,
+            question("Was steht unter oder neben der Sanduhr, und wo ist sie (links/rechts, Höhe der Truhe)?"),
+        ),
+    ),
+    Step(
+        "Sanduhr-Frage",
+        "Tippe jetzt selbst auf die Sanduhr. Lies die Frage, aber bestätige sie nicht.",
+        both(read_screen, question("Ist in der Frage ein Bild oder Symbol zu sehen? Danach bitte abbrechen.")),
+    ),
     Step("Belohnungen", "Der Bot holt jetzt die AFK-Belohnungen ab. Schau zu.", run_task("belohnungen")),
     Step("Freunde", "Der Bot sendet und empfängt Freundschaftspunkte. Schau zu.", run_task("freunde")),
     Step("Tagesquests", "Der Bot liest die Liste der Tagesquests. Er startet und holt nichts.", read_quests),
