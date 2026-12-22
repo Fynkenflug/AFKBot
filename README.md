@@ -11,7 +11,7 @@ Auf dem PC, auf dem BlueStacks läuft:
 1. In BlueStacks unter **Einstellungen > Anzeige** Hochformat **1080 x 1920** wählen.
 2. Unter **Einstellungen > Erweitert** **Android Debug Bridge** einschalten und speichern.
 3. AFK Journey einmal von Hand starten, anmelden und die Spielsprache auf **Englisch** stellen.
-4. [Python](https://www.python.org/downloads/) 3.11 oder neuer installieren.
+4. Python 3.11 bis 3.14 wird gebraucht. Fehlt es, lädt `installieren.bat` Python 3.13 von python.org und installiert es.
 5. `installieren.bat` doppelklicken.
 6. Im Spiel zur Hauptansicht gehen und `testen.bat` doppelklicken. Am Ende muss „Hauptansicht erkannt: ja“ stehen. Der Test tippt nichts an.
 
