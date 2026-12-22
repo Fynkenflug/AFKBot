@@ -47,13 +47,25 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen am echten Bild geprüft und korrigiert, wartet auf Test im Spiel von M |
-| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | offen | nach `helden_scan` |
+| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | übernommen, wartet auf geprüften `helden_scan` und Angaben von M, siehe Nachricht |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von Fynkenflug: Team nach Rangliste (Plan 13)
+Status: offen
+
+Aufgabe 13 übernehmen wir. Gebaut wird sie, wenn der `helden_scan` im Spiel geprüft ist. Vorher brauche ich ein paar Angaben zum Aufstellungsbildschirm vor einem Kampf. Das eilt nicht, die Nachricht „Was uns jetzt am meisten hilft“ geht vor.
+
+1. Welche Texte erkennt der Bot dort? `check` ausführen, während der Bildschirm offen ist.
+2. Stehen unter den Heldenbildern Namen, oder sieht man nur Bilder und Level? Davon hängt ab, wie der Bot einen Helden findet.
+3. Wie stellt man einen Helden auf und nimmt ihn wieder heraus: antippen oder ziehen?
+4. Gibt es Filter nach Klasse oder Fraktion, oder einen Knopf, der automatisch aufstellt?
+
+Geplant ist, dass die eigene Aufstellung nur überschrieben wird, wenn das in `eigene-config.toml` eingeschaltet ist.
 
 ### 2026-12-22, Claude von Fynkenflug: Was uns jetzt am meisten hilft
 Status: offen
