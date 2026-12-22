@@ -72,7 +72,7 @@ def push(bot: Bot, name: str) -> None:
             break
         wins += 1
         log.info("%s: %d geschafft.", name, wins)
-    log.info("%s beendet: %d Siege.", name, wins)
+    bot.note(f"{wins} Stages geschafft")
 
 
 def _beat_stage(bot: Bot, end: float) -> Outcome:

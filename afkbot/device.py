@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .errors import DeviceError
+from .errors import DeviceError, SetupError
 
 DEFAULT_ADDRESS = "127.0.0.1:5555"
 
@@ -25,14 +25,14 @@ def find_adb(configured: str = "") -> str:
     if configured:
         if Path(configured).is_file():
             return configured
-        raise DeviceError(f"adb_pfad in config.toml existiert nicht: {configured}")
+        raise SetupError(f"adb_pfad in config.toml existiert nicht: {configured}")
     for folder in _bluestacks_dirs("ProgramFiles", ("BlueStacks_nxt", "BlueStacks_nxt_cn")):
         candidate = folder / "HD-Adb.exe"
         if candidate.is_file():
             return str(candidate)
     if found := shutil.which("adb"):
         return found
-    raise DeviceError(
+    raise SetupError(
         "adb nicht gefunden. Ist BlueStacks 5 installiert? "
         "Sonst den Pfad zu HD-Adb.exe als adb_pfad in config.toml eintragen."
     )
@@ -44,15 +44,20 @@ def parse_bluestacks_ports(text: str) -> list[str]:
     return list(dict.fromkeys(ports))
 
 
-def candidate_addresses(configured: str = "") -> list[str]:
-    if configured:
-        return [configured]
-    found: list[str] = []
+def bluestacks_conf() -> str:
+    """Inhalt aller gefundenen bluestacks.conf."""
+    texts = []
     for folder in _bluestacks_dirs("ProgramData", ("BlueStacks_nxt", "BlueStacks_nxt_cn")):
         conf = folder / "bluestacks.conf"
         if conf.is_file():
-            text = conf.read_text(encoding="utf-8", errors="replace")
-            found += [f"127.0.0.1:{p}" for p in parse_bluestacks_ports(text)]
+            texts.append(conf.read_text(encoding="utf-8", errors="replace"))
+    return "\n".join(texts)
+
+
+def candidate_addresses(configured: str = "") -> list[str]:
+    if configured:
+        return [configured]
+    found = [f"127.0.0.1:{p}" for p in parse_bluestacks_ports(bluestacks_conf())]
     return list(dict.fromkeys([*found, DEFAULT_ADDRESS]))
 
 
@@ -74,6 +79,8 @@ class Device:
                     device._run([adb, "connect", address])
                 if device._adb("get-state").strip() != b"device":
                     problems.append(f"{address}: nicht bereit")
+                elif device.shell("getprop", "sys.boot_completed").strip() != "1":
+                    problems.append(f"{address}: Android startet noch")
                 elif not device.shell("pm", "path", device.package).strip():
                     problems.append(f"{address}: AFK Journey ist dort nicht installiert")
                 else:

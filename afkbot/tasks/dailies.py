@@ -77,4 +77,4 @@ def quests(bot: Bot) -> None:
 
 def events(bot: Bot) -> None:
     bot.open_menu("Events")
-    log.info("%d Event-Knöpfe angetippt.", claim_visible(bot))
+    bot.note(f"{claim_visible(bot)} Event-Knöpfe angetippt")

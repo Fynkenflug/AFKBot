@@ -42,6 +42,23 @@ Abbrechen geht jederzeit mit Strg+C.
 
 Bei Stages probiert der Bot zuerst die eigene Aufstellung und kopiert danach empfohlene. Das überschreibt die eigene Aufstellung für diesen Modus.
 
+## Autonom laufen lassen
+
+1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert.
+2. **Ausprobieren:** BlueStacks schließen und `auto.bat` starten. Der Bot startet BlueStacks und das Spiel, erledigt alle Aufgaben, schickt den Bericht und schließt BlueStacks wieder.
+3. **Täglich starten:** `zeitplan.bat` starten und eine Uhrzeit eingeben. Mit `aus` schaltet ihr den Zeitplan wieder ab.
+
+Der PC muss dafür an und der Nutzer angemeldet sein. Aus dem Energiesparmodus weckt Windows ihn, wenn die Energieoptionen das erlauben. Verpasste Läufe holt Windows nach.
+
+So hilft sich der Bot selbst:
+
+- Fehlgeschlagene Aufgaben versucht er am Ende noch einmal.
+- Bricht die Verbindung zu BlueStacks ab, verbindet er sich bis zu zweimal neu und macht bei der offenen Aufgabe weiter.
+- Nach vier Fehlern hintereinander oder nach `max_stunden` hört er auf und berichtet das.
+- Er läuft nie doppelt und löscht eigene Fehlerbilder nach zwei Wochen.
+
+Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bilder_senden = false`.
+
 ## Helden leveln
 
 Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, entfernt `leveln` in `config.toml` aus der Aufgabenliste.
@@ -97,6 +114,8 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/bot.py`: Tippen, Navigation, Popups
 - `afkbot/guide.py`: Abgleich mit der Rangliste
 - `afkbot/invest.py`: Kosten und Faustregeln für den Investitionsplan
+- `afkbot/runner.py`: Ablauf, Wiederholungen, Neuverbindung
+- `afkbot/bluestacks.py`, `schedule.py`, `discord.py`: Start, Zeitplan, Bericht
 - `afkbot/tasks/`: die Aufgaben
 
 Eine neue Aufgabe ist eine Funktion `def name(bot)`, die in `afkbot/tasks/__init__.py` eingetragen wird.

@@ -155,7 +155,7 @@ def scan(bot: Bot) -> None:
     data = {"gescannt": time.time(), "stand": f"{datetime.now():%d.%m.%Y %H:%M}", "helden": list(heroes.values())}
     guide.write_json(bot.data_dir / guide.ROSTER_FILE, data)
     unsure = sum(h["aufstieg"] is None or h["ex"] is None for h in heroes.values())
-    log.info("%d Helden gefunden, bei %d fehlt Aufstieg oder EX-Stufe.", len(heroes), unsure)
+    bot.note(f"{len(heroes)} Helden gefunden, bei {unsure} fehlt Aufstieg oder EX-Stufe")
 
 
 def load(folder: Path) -> dict:

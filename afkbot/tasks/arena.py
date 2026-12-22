@@ -46,7 +46,7 @@ def run(bot: Bot) -> None:
         _fight(bot)
         fights += 1
         log.info("Arena: Kampf %d beendet.", fights)
-    log.info("Arena fertig: %d Kämpfe.", fights)
+    bot.note(f"{fights} Kämpfe")
 
 
 def _fight(bot: Bot) -> None:

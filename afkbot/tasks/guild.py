@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-import logging
-
 from ..bot import GUILD, Bot
 from .dailies import claim_visible
-
-log = logging.getLogger("afkbot")
 
 
 def rewards(bot: Bot) -> None:
@@ -19,4 +15,4 @@ def rewards(bot: Bot) -> None:
     bot.tap(GUILD, wait=4)
     if bot.wait_until(lambda s: not s.is_overview(), timeout=10):
         claimed += claim_visible(bot)
-    log.info("%d Gilden-Knöpfe angetippt.", claimed)
+    bot.note(f"{claimed} Gilden-Knöpfe angetippt")

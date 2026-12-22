@@ -53,3 +53,11 @@ phase = "auto"
 #   "Elijah & Lailah",
 # ]
 helden = []
+
+[auto]
+# Gilt für den täglichen Start (zeitplan.bat).
+max_stunden = 3
+# BlueStacks danach schließen, aber nur wenn der Bot es selbst gestartet hat.
+bluestacks_beenden = true
+# Bei Fehlern Bildschirmfotos an Discord schicken. Darauf ist der Spielername zu sehen.
+bilder_senden = true

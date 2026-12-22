@@ -40,4 +40,4 @@ def run(bot: Bot) -> None:
         bot.tap(battle or other or ACTION, wait=3)
     else:
         raise BotError("Dream Realm wurde nach 10 Minuten nicht fertig.")
-    log.info("Dream Realm fertig: %d Kämpfe.", fights)
+    bot.note(f"{fights} Kämpfe")

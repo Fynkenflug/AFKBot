@@ -67,7 +67,7 @@ def level_up(bot: Bot) -> None:
         else:
             unchanged = 0
             steps += 1
-    log.info("Leveln fertig: %d Schritte.", steps)
+    bot.note(f"{steps} Levelschritte")
 
 
 def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
@@ -108,7 +108,7 @@ def equip(bot: Bot) -> None:
             equipped += 1
         # Jede Klasse nur einmal, auch wenn die Markierung stehen bleibt.
         skipped.add((mark[0] // 40, mark[1] // 40))
-    log.info("Ausrüstung bei %d Klassen verbessert.", equipped)
+    bot.note(f"Ausrüstung bei {equipped} Klassen verbessert")
 
 
 def _equip_class(bot: Bot, mark: tuple[int, int]) -> bool:

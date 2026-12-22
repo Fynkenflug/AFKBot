@@ -12,7 +12,7 @@ from pathlib import Path
 
 import cv2
 
-from .errors import BotError, DeviceError
+from .errors import BotError, SetupError
 from .vision import FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches, normalize
 
 log = logging.getLogger("afkbot")
@@ -66,8 +66,13 @@ class Bot:
         self.config = config
         self.debug_dir = debug_dir
         self.data_dir = debug_dir.parent
+        self.notes: list[str] = []  # Ergebnisse der laufenden Aufgabe für den Bericht
         self.sleep = sleep
         self.clock = clock
+
+    def note(self, text: str) -> None:
+        log.info("%s", text)
+        self.notes.append(text)
 
     # ---- Sehen und Tippen ----
 
@@ -75,7 +80,7 @@ class Bot:
         image = self.device.screenshot()
         height, width = image.shape[:2]
         if (width, height) != (WIDTH, HEIGHT):
-            raise DeviceError(
+            raise SetupError(
                 f"Falsche Auflösung {width}x{height}. In BlueStacks unter "
                 "Einstellungen > Anzeige Hochformat 1080 x 1920 einstellen."
             )
@@ -244,7 +249,7 @@ class Bot:
 
     # ---- Fehlersuche ----
 
-    def save_debug(self, name: str, screen: Screen | None = None) -> None:
+    def save_debug(self, name: str, screen: Screen | None = None) -> Path:
         """Speichert Bild und erkannte Texte, damit sich Fehler nachvollziehen lassen."""
         if screen is None:
             image = self.device.screenshot()
@@ -257,3 +262,4 @@ class Bot:
         text = "\n".join(f"{ln.x:5} {ln.y:5}  {ln.text}" for ln in screen.lines)
         base.with_suffix(".txt").write_text(text, encoding="utf-8")
         log.info("Bildschirmfoto gespeichert: %s", base.with_suffix(".png"))
+        return base.with_suffix(".png")
