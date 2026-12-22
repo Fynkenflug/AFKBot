@@ -576,3 +576,41 @@ def test_open_mode_next_to_locked_ones_is_opened(game, tmp_path):
     game.add("afk", [("AFK Stage", 540, 100)])
     game.bot(tmp_path).open_battle_mode("AFK Stages", "AFK Stage")
     assert game.state == "afk"
+
+
+# ---- Erste Kämpfe eines neuen Kontos, Texte aus dem echten Spiel ----
+
+
+def new_account_stages(game, results):
+    log = stages(game, results)
+    prep = game.screens["prep"]
+    prep["texts"] = [("AFK Stage 2", 549, 66), ("Auto Battle", 418, 1786), ("Battle", 850, 1789)]
+    prep["actions"] = {(850, 1789): prep["actions"][(897, 1789)]}
+    return log
+
+
+def test_new_account_fights_without_records(game, tmp_path):
+    log = new_account_stages(game, ["win", "loss", "win", "loss", "loss"])
+    run(game, tmp_path, "stages", kampf={"aufstellungen": 5, "versuche": 2})
+    assert log == ["afk", "win", "loss", "win", "loss", "loss"]
+
+
+@pytest.mark.parametrize("before", ["enter", "next_stage"])
+def test_guide_card_is_closed(game, tmp_path, before):
+    log = new_account_stages(game, ["win", "loss"])
+    card = [
+        ("Elite Gruglin", 509, 1103),
+        ("-1/2-", 529, 1496),
+        ("Guide entry unlocked. Earned  x30", 519, 1579),
+    ]
+    game.add("card", card)
+    plain_back = game.back
+    game.back = lambda: setattr(game, "state", "prep") if game.state == "card" else plain_back()
+    if before == "enter":
+        enter = game.screens["afk"]["actions"][(800, 1610)]
+        game.screens["afk"]["actions"][(800, 1610)] = lambda: (enter(), setattr(game, "state", "card"))
+    else:
+        game.screens["win"]["actions"][(750, 1800)] = "card"
+    run(game, tmp_path, "stages", kampf={"aufstellungen": 0, "versuche": 1})
+    assert log == ["afk", "win", "loss"]
+    assert [t for t in game.taps if t[0] == "card"] == []

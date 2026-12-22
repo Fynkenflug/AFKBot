@@ -23,8 +23,13 @@ class Outcome(Enum):
 
 
 def _ready(screen: Screen) -> bool:
-    """Aufstellungsbildschirm vor einem Kampf."""
-    return bool(screen.find("Records", region=BOTTOM_BAR) and screen.find("Battle", region=BOTTOM_BAR))
+    """Aufstellungsbildschirm vor einem Kampf. Neue Konten haben dort noch kein "Records"."""
+    battle = screen.find("Battle", region=BOTTOM_BAR)
+    return bool(battle and screen.find("Records", "Auto Battle", region=BOTTOM_BAR))
+
+
+def _wait_ready(bot: Bot, timeout: float) -> bool:
+    return bool(bot.wait_until(lambda s: not bot.close_guide_card(s) and _ready(s), timeout))
 
 
 def afk_stages(bot: Bot) -> None:
@@ -64,7 +69,7 @@ def push(bot: Bot, name: str) -> None:
     wins = 0
     try:
         while wins < cfg["max_siege"] and bot.clock() < end:
-            if not bot.wait_until(_ready, timeout=25):
+            if not _wait_ready(bot, timeout=25):
                 if wins:
                     break  # nach dem letzten Sieg kommt keine weitere Stage
                 raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
@@ -95,7 +100,7 @@ def _beat_stage(bot: Bot, end: float) -> Outcome:
             outcome = _fight(bot)
             if outcome is not Outcome.LOST:
                 return outcome
-            if not bot.wait_until(_ready, timeout=25):
+            if not _wait_ready(bot, timeout=25):
                 raise BotError("Nach der Niederlage ging es nicht zurück zur Aufstellung.")
     log.info("Alle Aufstellungen probiert, hier geht es gerade nicht weiter.")
     return Outcome.STOP
@@ -103,7 +108,11 @@ def _beat_stage(bot: Bot, end: float) -> Outcome:
 
 def _copy_formation(bot: Bot, number: int) -> bool | None:
     """Kopiert eine Aufstellung. False: nicht nutzbar, None: keine weiteren vorhanden."""
-    bot.tap(bot.need("Records", region=BOTTOM_BAR), wait=3)
+    records = bot.wait_for("Records", region=BOTTOM_BAR, timeout=3)
+    if records is None:
+        log.info("Empfohlene Aufstellungen sind noch nicht freigeschaltet.")
+        return None
+    bot.tap(records, wait=3)
     if not bot.wait_for("Copy", region=LOWER, timeout=8):
         log.info("Keine empfohlenen Aufstellungen vorhanden.")
         _leave_records(bot)
@@ -130,7 +139,7 @@ def _copy_formation(bot: Bot, number: int) -> bool | None:
     if bot.handle_popup(screen, COPY_POPUPS) in (PopupResult.COSTS, PopupResult.DECLINED):
         _leave_records(bot)
         return False
-    if not bot.wait_until(_ready, timeout=10):
+    if not _wait_ready(bot, timeout=10):
         _leave_records(bot)
         return False
     return True
@@ -145,7 +154,7 @@ def _leave_records(bot: Bot) -> None:
             bot.tap(close)
         else:
             bot.back()
-    if not bot.wait_until(_ready, timeout=5):
+    if not _wait_ready(bot, timeout=5):
         raise BotError("Die Aufstellungsliste ließ sich nicht schließen.")
 
 
@@ -158,7 +167,7 @@ def _start(bot: Bot) -> bool:
             return False
         if result is PopupResult.DECLINED:
             raise BotError("Vor dem Kampf kam ein unbekanntes Popup, Bild siehe Ordner debug.")
-        if result is PopupResult.CONFIRMED:
+        if result in (PopupResult.CONFIRMED, PopupResult.CLOSED):
             continue
         if not _ready(screen):
             return True

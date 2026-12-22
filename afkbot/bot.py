@@ -57,6 +57,7 @@ class PopupResult(Enum):
     CONFIRMED = auto()
     DECLINED = auto()
     COSTS = auto()
+    CLOSED = auto()  # nur ein Hinweis ohne Frage
 
 
 class Bot:
@@ -166,7 +167,10 @@ class Bot:
         Eine Zahl oder ein Symbol könnte ein Preis sein, dann lehnt der Bot auch
         bekannte Fragen ab. Erwartete müssen außerdem vollständig lesbar sein.
         """
-        popup = (screen or self.look()).popup()
+        screen = screen or self.look()
+        if self.close_guide_card(screen):
+            return PopupResult.CLOSED
+        popup = screen.popup()
         if popup is None:
             return PopupResult.NONE
         if SPENDING.search(popup.text):
@@ -198,6 +202,13 @@ class Bot:
         return any(
             matches(" ".join(have[i : i + len(need)]), wanted) for i in range(len(have) - len(need) + 1)
         )
+
+    def close_guide_card(self, screen: Screen) -> bool:
+        """Schließt Erklärkarten zu neuen Gegnern. Ihre Belohnung ist da schon verbucht."""
+        if screen.find("Guide entry unlocked", contains=True) is None:
+            return False
+        self.back()
+        return True
 
     def _decline(self, popup: Popup) -> None:
         if popup.cancel:
