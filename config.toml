@@ -35,3 +35,9 @@ max_kaempfe = 5
 [helden]
 # So oft tippt der Bot pro Lauf höchstens auf "Level Up All".
 max_levelschritte = 50
+
+[guide]
+# Einmal am Tag die aktuelle Rangliste laden und guide.txt schreiben.
+aktiv = true
+# Eure Helden mit englischem Namen, z. B. ["Rolan", "Gunnar", "Elijah & Lailah"]
+helden = []

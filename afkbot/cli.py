@@ -1,4 +1,4 @@
-"""Befehle: run, check, screenshot, list."""
+"""Befehle: run, guide, check, screenshot, list."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import config as config_module
+from . import guide
 from .bot import Bot
 from .device import Device
 from .errors import BotError, DeviceError
@@ -37,12 +38,23 @@ def run_tasks(bot: Bot, names: list[str]) -> list[str]:
     return failed
 
 
+def update_guide(config: dict, root: Path = ROOT) -> bool:
+    """Ein Fehler beim Abgleich darf den eigentlichen Lauf nie stören."""
+    try:
+        log.info("%s", guide.update(root, config["guide"]["helden"]))
+    except (guide.GuideError, OSError) as error:
+        log.warning("Guide-Abgleich: %s", error)
+        return False
+    return True
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="afkbot", description="Bot für AFK Journey")
     parser.add_argument("--config", type=Path, default=ROOT / "config.toml")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="Aufgaben ausführen")
     run.add_argument("aufgaben", nargs="*", help="leer = Liste aus config.toml")
+    sub.add_parser("guide", help="eigene Helden mit der aktuellen Rangliste abgleichen")
     sub.add_parser("check", help="Verbindung testen und erkannte Texte zeigen (tippt nichts an)")
     sub.add_parser("screenshot", help="Bildschirmfoto in den Ordner debug speichern")
     sub.add_parser("list", help="alle Aufgaben zeigen")
@@ -64,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     log.setLevel(logging.INFO)
     try:
         config = config_module.load(args.config)
+        if args.command == "guide":
+            return 0 if update_guide(config) else 1
         names = getattr(args, "aufgaben", None) or config["ablauf"]["aufgaben"]
         if unknown := [n for n in names if n not in TASKS]:
             raise ValueError(f"Unbekannte Aufgabe: {', '.join(map(str, unknown))}")
@@ -82,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
             bot.save_debug("manuell")
             return 0
         failed = run_tasks(bot, names)
+        if config["guide"]["aktiv"]:
+            update_guide(config)
     except KeyboardInterrupt:
         log.info("Abgebrochen.")
         return 130

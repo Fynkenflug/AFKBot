@@ -25,6 +25,7 @@ DEFAULTS: dict[str, dict] = {
     "dream_realm": {"max_kaempfe": 3},
     "arena": {"max_kaempfe": 5},
     "helden": {"max_levelschritte": 50},
+    "guide": {"aktiv": True, "helden": []},
 }  # fmt: skip
 
 
@@ -49,5 +50,7 @@ def load(path: Path) -> dict[str, dict]:
             expected = type(config[section][key])
             if type(value) is not expected:
                 raise ValueError(f"{section}.{key} in {path.name} hat den falschen Typ")
+            if expected is list and not all(isinstance(item, str) for item in value):
+                raise ValueError(f"{section}.{key} in {path.name} darf nur Texte enthalten")
             config[section][key] = value
     return config

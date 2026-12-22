@@ -47,6 +47,12 @@ Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelde
 
 Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
 
+## Abgleich mit aktuellen Guides
+
+Nach jedem Lauf, aber höchstens einmal am Tag, lädt der Bot die Rangliste von [gacha.gg](https://www.gacha.gg/afk-journey/tier-list) und schreibt `guide.txt`: eure Helden nach Wichtigkeit sortiert, mit allen Auf- und Abstiegen seit der letzten Änderung. Sofort geht es mit `guide.bat`, auch ohne BlueStacks.
+
+Tragt dafür eure Helden in `config.toml` unter `[guide]` ein. Die Liste enthält die besten 100 Helden. Sie ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
+
 ## Schutz vor Ausgaben
 
 Popups, in denen Wörter wie Diamonds, Gold, Spend oder Purchase stehen, lehnt der Bot immer ab. Unbekannte Popups lehnt er ab und speichert ein Bild davon. Zwei Ausnahmen: Beim Kopieren einer Aufstellung und während eines Kampfes bestätigt er auch unbekannte Popups, solange kein solches Wort darin steht.
@@ -63,6 +69,7 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/device.py`: Verbindung zu BlueStacks
 - `afkbot/vision.py`: Texte und Popups erkennen
 - `afkbot/bot.py`: Tippen, Navigation, Popups
+- `afkbot/guide.py`: Abgleich mit der Rangliste
 - `afkbot/tasks/`: die Aufgaben
 
 Eine neue Aufgabe ist eine Funktion `def name(bot)`, die in `afkbot/tasks/__init__.py` eingetragen wird.
