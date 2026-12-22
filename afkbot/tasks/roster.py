@@ -104,7 +104,9 @@ def read_hero(bot: Bot, image: np.ndarray, names: list[str]) -> dict | None:
     return {"name": name, "aufstieg": rank, "ex": ex}
 
 
-def _collect(bot: Bot, names: list[str]) -> dict[str, dict]:
+def _collect(bot: Bot, names: list[str]) -> tuple[dict[str, dict], bool]:
+    """Liest alle Helden. Der zweite Wert sagt, ob die Liste sicher vollständig ist."""
+    complete = True
     heroes: dict[str, dict] = {}
     unknown = repeated = 0
     for number in range(MAX_HEROES):
@@ -116,6 +118,7 @@ def _collect(bot: Bot, names: list[str]) -> dict[str, dict]:
             hero = read_hero(bot, image, names)
         if hero is None:
             unknown += 1
+            complete = False
             bot.save_debug("held_unbekannt")
             if unknown >= MAX_UNKNOWN:
                 log.warning("Drei Helden hintereinander nicht erkannt, breche den Scan ab.")
@@ -136,8 +139,9 @@ def _collect(bot: Bot, names: list[str]) -> dict[str, dict]:
                 bot.save_debug("held_beispiel")  # zum Prüfen, ob richtig gelesen wird
         bot.tap(NEXT_HERO, wait=1.5)
     else:
+        complete = False
         log.warning("Der Scan hat die Obergrenze erreicht.")
-    return heroes
+    return heroes, complete
 
 
 def scan(bot: Bot) -> None:
@@ -148,7 +152,7 @@ def scan(bot: Bot) -> None:
     open_hall(bot)
     if not bot.tap_point(FIRST_HERO, *HALL_LABELS, wait=4):
         raise BotError("Die Resonating Hall sieht anders aus als erwartet.")
-    heroes = _collect(bot, names)
+    heroes, complete = _collect(bot, names)
     if not heroes:
         raise BotError("Kein Held erkannt. Der Heldenbildschirm sieht anders aus als erwartet.")
     previous = load(bot.data_dir)
@@ -159,11 +163,23 @@ def scan(bot: Bot) -> None:
     data = {
         "gescannt": time.time(),
         "stand": f"{datetime.now():%d.%m.%Y %H:%M}",
-        "helden": list(heroes.values()),
+        "vollstaendig": complete,
+        "helden": count_readings(list(heroes.values()), previous.get("helden", [])),
     }
     store.write_json(bot.data_dir / store.ROSTER_FILE, data)
     unsure = sum(h["aufstieg"] is None or h["ex"] is None for h in heroes.values())
     bot.note(f"{len(heroes)} Helden gefunden, bei {unsure} fehlt Aufstieg oder EX-Stufe")
+
+
+def count_readings(heroes: list[dict], previous: list[dict]) -> list[dict]:
+    """Zählt, wie oft hintereinander derselbe Aufstieg gelesen wurde."""
+    old = {h["name"]: h for h in previous}
+    counted = []
+    for hero in heroes:
+        before = old.get(hero["name"], {})
+        same = hero["aufstieg"] is not None and before.get("aufstieg") == hero["aufstieg"]
+        counted.append({**hero, "gleich_gelesen": before.get("gleich_gelesen", 1) + 1 if same else 1})
+    return counted
 
 
 def load(folder: Path) -> dict:

@@ -102,6 +102,17 @@ Die Grenze von 25 stammt aus dem Spiel, denn ab da gibt es Paragon. Die Grenze v
 
 Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Der Plan ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
 
+### Probelauf für Aufstiege
+
+Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Er tippt dafür im Spiel nichts an. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.
+
+Keinen Vorschlag gibt es, wenn etwas unklar ist, zum Beispiel:
+
+- Der Helden-Scan fehlt, ist unvollständig oder älter als sieben Tage.
+- Bei einem wichtigen Helden wurde der Aufstieg nicht gelesen, oder erst in einem Scan. Nötig sind zwei gleiche hintereinander.
+- `eigene-config.toml` und Scan widersprechen sich.
+- Die Rangliste ließ sich seit drei Tagen nicht laden oder ist selbst über 60 Tage alt.
+
 ## Schutz vor Ausgaben
 
 - **Popups:** Der Bot bestätigt nur bekannte, harmlose Rückfragen, zum Beispiel „Your formation is incomplete“. Beim Kopieren einer Aufstellung und bei Netzwerkfehlern im Kampf bestätigt er auch dazu passende Popups, wenn er sie vollständig lesen kann. Steht eine Zahl, die ein Preis sein könnte, oder ein Symbol wie ein Diamant dabei, lehnt er auch bekannte Fragen ab. Von unbekannten speichert er ein Bild.
@@ -122,7 +133,7 @@ Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordn
 - `afkbot/device.py`: Verbindung zu BlueStacks
 - `afkbot/vision.py`: Texte und Popups erkennen
 - `afkbot/bot.py`: Tippen, Navigation, Popups
-- `afkbot/guide/`: Abgleich mit der Rangliste (`web.py` lädt, `store.py` speichert, `report.py` schreibt den Text)
+- `afkbot/guide/`: Abgleich mit der Rangliste (`web.py` lädt, `store.py` speichert, `report.py` schreibt den Text, `advisor.py` schlägt den nächsten Aufstieg vor)
 - `afkbot/invest.py`: Kosten und Faustregeln für den Investitionsplan
 - `afkbot/auto.py`: unbeaufsichtigter Lauf
 - `afkbot/runner.py`: Ablauf, Wiederholungen, Neuverbindung

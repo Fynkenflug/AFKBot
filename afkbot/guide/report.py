@@ -24,7 +24,7 @@ def report(
 ) -> str:
     tiers: dict[str, str] = guide["helden"]
     known = {key(name): name for name in tiers}
-    plan = _plan(guide, own, known)
+    plan = make_plan(guide, own)
     lines = _header(guide, today or datetime.now(UTC), scanned)
     if plan:
         lines += _plan_lines(plan, own, wanted_phase)
@@ -38,9 +38,10 @@ def report(
     return "\n".join(lines)
 
 
-def _plan(guide: dict, own: list[invest.Hero], known: dict[str, str]) -> list[invest.Entry]:
+def make_plan(guide: dict, own: list[invest.Hero]) -> list[invest.Entry]:
     """Eigene Helden, die in der Rangliste stehen, bester zuerst."""
     tiers, kinds = guide["helden"], guide.get("arten") or {}
+    known = {key(name): name for name in tiers}
     mine = {known[key(h.name)]: h for h in own if key(h.name) in known}
     return [
         (invest.Hero(name, mine[name].ascension, mine[name].ex), tier, kinds.get(name, ""))

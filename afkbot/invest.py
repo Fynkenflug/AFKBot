@@ -299,8 +299,23 @@ def next_steps(entries: list[Entry], phase: Phase, limit: int = 8) -> list[str]:
     return [f"  {i}. {text}" for i, (*_, text) in enumerate(sorted(steps)[:limit], 1)]
 
 
-def next_ascensions(entries: list[Entry], phase: Phase, limit: int = 5) -> list[str]:
-    """Aufstiege, die als Nächstes am meisten bringen."""
+@dataclass(frozen=True)
+class Step:
+    """Ein geplanter Aufstieg. Die Kosten gelten für die nächste Stufe, nicht für das ganze Ziel."""
+
+    hero: Hero
+    goal: str
+    next_tier: str
+    copies: int
+    acorns: int
+    text: str
+
+    def cost_text(self) -> str:
+        return _copies(self.copies, self.acorns)
+
+
+def plan_ascensions(entries: list[Entry], phase: Phase) -> list[Step]:
+    """Alle sinnvollen Aufstiege, der wichtigste zuerst."""
     steps = []
     for rank, (hero, tier, kind) in enumerate(entries):
         group = cost_group(kind)
@@ -325,7 +340,13 @@ def next_ascensions(entries: list[Entry], phase: Phase, limit: int = 5) -> list[
             order = (2, rank, 0)
         else:
             continue
-        steps.append(
-            (order, f"{hero.name} auf {goal}: {_copies(*ascension_cost(group, hero.ascension, goal))}")
-        )
-    return [f"  {i}. {text}" for i, (_, text) in enumerate(sorted(steps)[:limit], 1)]
+        next_tier = ASCENSIONS[ASCENSIONS.index(hero.ascension) + 1]
+        text = f"{hero.name} auf {goal}: {_copies(*ascension_cost(group, hero.ascension, goal))}"
+        cost = ascension_cost(group, hero.ascension, next_tier)
+        steps.append((order, Step(hero, goal, next_tier, *cost, text)))
+    return [step for _, step in sorted(steps, key=lambda s: (s[0], s[1].text))]
+
+
+def next_ascensions(entries: list[Entry], phase: Phase, limit: int = 5) -> list[str]:
+    """Die nächsten Aufstiege als Textzeilen."""
+    return [f"  {i}. {step.text}" for i, step in enumerate(plan_ascensions(entries, phase)[:limit], 1)]

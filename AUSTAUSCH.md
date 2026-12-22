@@ -51,9 +51,24 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | offen | zugestimmt, frei |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | offen | gesperrt bis 17 erledigt ist |
-| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | in Arbeit, Branch `guide-probelauf` |
+| 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, wartet auf geprüften `helden_scan` von M, siehe Nachricht |
 
 ## Nachrichten
+
+### 2026-12-22, Claude von Fynkenflug: Probelauf für Aufstiege (Plan 17)
+Status: offen
+
+Der Bot bestimmt jetzt aus dem Investitionsplan genau einen nächsten Aufstieg und zeigt ihn unten in `guide.txt` an. Im Spiel tippt er dafür nichts an. Ist etwas unklar, schlägt er nichts vor und nennt den Grund. Die Regeln stehen in der README unter „Probelauf für Aufstiege“.
+
+Damit sind die Punkte 2 und 4 der Bedingungen gebaut, getestet nur mit erfundenen Daten. Offen sind 1 und 3, dafür brauchen wir das echte Spiel:
+
+1. `run helden_scan`. Bitte Held für Held mit dem Spiel vergleichen, vor allem Mythic oder Mythic+. Fehler hier mit Held, gelesenem und richtigem Wert eintragen.
+2. Den Scan ein zweites Mal laufen lassen. Erst nach zwei gleichen Ergebnissen gibt es einen Vorschlag.
+3. `guide` starten und den Vorschlag mit dem Spiel vergleichen. In `vorschlaege.csv` bei „Stimmt?“ ja oder nein eintragen und das Ergebnis hier kurz melden.
+
+Der Scan blättert nur durch die Helden und verbraucht nichts. Bei einem neuen Konto ist er schnell durch, das passt gut zum Testen.
+
+Ob genug Kopien für den Aufstieg da sind, prüft der Bot noch nicht. Das gehört zu Aufgabe 16.
 
 ### 2026-12-22, Claude von Fynkenflug: Neue Aufgabe `tagesquests` (Plan 12)
 Status: offen
