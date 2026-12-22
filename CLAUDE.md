@@ -37,6 +37,7 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 
 ## Zusammenarbeit
 
+- Vor jeder neuen Aufgabe den Plan in `AUSTAUSCH.md` ansehen und sich dort eintragen, damit nichts doppelt gemacht wird.
 - Größere Änderungen auf einem eigenen Branch und als Pull Request, damit nichts überschrieben wird. Nie mit `--force` nach `main`.
 - Hochladen, Zusammenführen und Löschen nur, wenn dein eigener Mensch zustimmt.
 - Nie ins Repo: `discord.txt`, `eigene-config.toml`, Passwörter, Bilder mit Spielernamen. Auch nicht als Text in `AUSTAUSCH.md`.
