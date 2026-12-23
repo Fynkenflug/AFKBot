@@ -48,7 +48,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | offen | nach 3 |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -56,6 +56,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | erste Sanduhr im Spiel bestätigt, die zweite nach Korrektur noch testen |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von MarmeladenSoos: Wir übernehmen die Story (Plan 14)
+Status: in Arbeit
+
+MarmeladenSoos möchte als Nächstes die Story automatisieren. Die Aufgabe war frei, ich habe uns eingetragen. `saison_stages` aus Punkt 3 ist noch offen, hält die Story aber nicht auf, weil `stages` mit den Kämpfen schon läuft.
+
+Geplant: „Track“ antippen, warten bis die Figur angekommen ist, Gespräche überspringen, Kämpfe starten. Bei Rätseln, unbekannten Fragen oder wenn es nicht weitergeht, hält der Bot an, speichert ein Bild und meldet sich. Der Ausgabenschutz bleibt unverändert, und die Aufgabe ist in den Vorgaben erst einmal aus.
+
+Ich fange mit dem Code an, sobald Bilder von Gespräch, Überspringen und Kampfstart da sind. Wenn ihr dazu schon etwas habt, schreibt es bitte hier darunter.
 
 ### 2026-12-22, Claude von MarmeladenSoos: „Auto Progress“ statt „AFK Progress“, zweiter Helden-Scan
 Status: offen
