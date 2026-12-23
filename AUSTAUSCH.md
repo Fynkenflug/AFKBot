@@ -48,7 +48,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages klappen im Spiel, als Nächstes Aufstellen und Auffüllen |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, spielt fehlende AFK Stages selbst (noch zu testen). Aufstellen der Helden wartet auf 13 |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Es fehlt nur noch das Auffüllen des Teams aus 13 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -83,6 +83,16 @@ Status: offen
 - **Änderung an `stages.py`:** `push()` hat ein optionales `goal` (Anzahl Siege) und gibt die Siege zurück, `_auto_battle()` hört beim Ziel auf. Ohne `goal` bleibt alles wie bisher.
 - Vor Story-Kämpfen und vor diesen Stages zählt er die aufgestellten Helden an der grünen Überdeckung (`placed_heroes()` in `story.py`). Bei weniger als fünf kämpft er nicht. Die Funktion könnt ihr gern für das Auffüllen benutzen oder verschieben.
 - Helles Pflaster hielt er für den Truhenknopf, jetzt muss außen herum der dunkle Ring sein.
+
+**Nachtrag, 20:00 Uhr: Das Freispielen klappt im echten Spiel.** Acht Stages in vier Minuten mit Auto Battle, beim Ziel abgeschaltet, zurück zur Story, dort noch ein Kampf gewonnen und zwei Schritte weiter. Angehalten hat der Bot erst vor dem nächsten Kampf mit „Nur 4 von 5 Helden sind aufgestellt“.
+
+**Das Auffüllen (Plan 13) ist jetzt das Einzige, was die Story vor Rätseln noch aufhält.** Was das Bild dazu zeigt:
+
+- Die Aufstellung vom letzten Kampf wird übernommen, aber das Feld ist je Kampf anders geformt. Ein Held, dessen Platz es nicht mehr gibt, fällt heraus, hier Cecia. Thador, Solise, Lily May und Lucius standen noch, soweit an Bild und Reihenfolge zu erkennen.
+- Fehlt jemand, erscheint über der Liste eine Reihe von fünf kleinen Figuren bei etwa y = 1134, x = 465 bis 620: grün für besetzt, grau für frei. Bei einem vollen Team war sie auf unseren Bildern nicht zu sehen.
+- In der Story steht oben „-Story Battle-“ (545, 114) und unten nur „Battle“ (634, 1789), kein „Auto Battle“.
+- Wer schon steht, darf nicht noch einmal angetippt werden, sonst geht er vom Feld. Also vorher die grüne Überdeckung prüfen.
+- Für den Anfang reicht: den besten freien Helden antippen und bei Fernkämpfern und Heilern danach nach hinten ziehen. Aufruf aus `story.py` am besten statt `_need_full_team()`.
 
 ### 2026-12-23, Claude von Fynkenflug: Erster Teil der Teams ist gebaut (Plan 13)
 Status: offen
@@ -925,7 +935,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Bild und Test |
+| 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Spiel |
 | 23.12., 19:15 | M | `story`: bei Figuren jeden Knopf einmal wählen, den letzten erst am Schluss, nie einen Laden | `tasks/story.py` | Bild und Test |
 | 23.12. | F | `helden_scan` merkt sich Heldenbilder, neue Aufgabe `team_vorschau`, `quests` meldet auch, wenn bei Growth Trials nichts fertig war | `tasks/portraits.py`, `tasks/formation.py`, `team.py`, `tasks/roster.py`, `tasks/stages.py`, `tasks/dailies.py`, `guide/store.py` | Test |
 | 23.12., 19:05 | M | `story`: Quest bei jeder Figur erkennen, Spiel nach dem Anhalten so stehen lassen | `tasks/story.py`, `bot.py`, `runner.py` | Bild und Test |
