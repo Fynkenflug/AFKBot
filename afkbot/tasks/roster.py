@@ -109,8 +109,18 @@ def _read(bot: Bot, image: np.ndarray, area: tuple[int, int, int, int], scale: i
     return bot.reader(crop)
 
 
+def _name_on_screen(bot: Bot, image: np.ndarray, names: list[str]) -> str | None:
+    """Zweiter Versuch über das ganze Bild. Verschnörkelte Namen liest er manchmal besser."""
+    x1, y1, x2, y2 = NAME_AREA
+    lines = [ln for ln in bot.reader(image) if x1 < ln.x < x2 and y1 < ln.y < y2]
+    name = match_name(lines, names)
+    if name is None:
+        log.info("Kein Heldenname erkannt, gelesen: %s", " | ".join(ln.text for ln in lines) or "nichts")
+    return name
+
+
 def read_hero(bot: Bot, image: np.ndarray, names: list[str]) -> dict | None:
-    name = match_name(_read(bot, image, NAME_AREA, 2), names)
+    name = match_name(_read(bot, image, NAME_AREA, 2), names) or _name_on_screen(bot, image, names)
     if name is None:
         return None
     if name in END_MARKERS:

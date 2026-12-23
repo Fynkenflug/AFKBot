@@ -57,6 +57,19 @@ def test_match_rank(text, rank):
     assert roster.match_rank(text) == rank
 
 
+def test_name_is_read_from_the_whole_screen_if_the_crop_fails(game, tmp_path):
+    """Auf dem PC blieb Hewynn im Ausschnitt unlesbar, im ganzen Bild stand der Name (23.12.2026)."""
+    whole = [Line("Tender Leaf", 228, 38), Line("Hewynn", 318, 109), Line("Fay", 540, 900)]
+
+    def read(image):
+        return whole if image.shape[:2] == (1920, 1080) else []
+
+    game.read = read
+    bot = game.bot(tmp_path)
+    assert roster.read_hero(bot, game.screenshot(), ["Hewynn", "Fay"])["name"] == "Hewynn"
+    assert roster.read_hero(bot, game.screenshot(), ["Fay"]) is None
+
+
 def test_match_ex():
     assert roster.match_ex("Iron Doom +15", "Supreme") == 15
     assert roster.match_ex("ATK +35%", "Supreme") is None
