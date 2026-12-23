@@ -517,6 +517,27 @@ def test_chest_time_shows_that_rewards_were_collected(game, tmp_path, time, coll
     bot = game.bot(tmp_path)
     TASKS["belohnungen"][1](bot)
     assert ("AFK-Belohnungen abgeholt" in bot.notes) == collected
+    # Noch einmal tippt der Bot nur, wenn die Zeit weiterläuft, der erste Tipp also nicht ankam.
+    assert game.taps.count(("progress", 520, 1420)) == (1 if collected else 2)
+
+
+def test_chest_is_collected_only_once(game, tmp_path):
+    """Im echten Spiel holte der Bot die Truhe dreimal hintereinander ab (23.12.2026)."""
+    time = ["05:12:40"]
+    game.add("progress", [], {(520, 1420): lambda: time.__setitem__(0, "00:00:01")})
+    game.screens["progress"]["texts"] = lambda: [(time[0], 540, 1500), ("Resonating Hall", 539, 1842)]
+    bot = game.bot(tmp_path)
+    TASKS["belohnungen"][1](bot)
+    assert game.taps.count(("progress", 520, 1420)) == 1
+    assert "AFK-Belohnungen abgeholt" in bot.notes
+
+
+def test_unreadable_reward_window_is_not_tapped_again(game, tmp_path):
+    game.add("progress", [("Resonating Hall", 539, 1842)], {(520, 1420): "reward"})
+    game.add("reward", [("AFK Rewards", 540, 300)])
+    TASKS["belohnungen"][1](game.bot(tmp_path))
+    assert ("reward", 520, 1420) not in game.taps
+    assert game.taps.count(("progress", 520, 1420)) == 1
 
 
 def test_unseen_reward_leaves_a_picture(game, tmp_path):

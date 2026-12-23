@@ -49,13 +49,22 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
-| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | übernommen, wartet auf Bilder vom Beschwörungsfenster |
+| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | in Arbeit, `beschwoeren_vorschau` ist fertig, wartet auf den Lauf im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
-| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | erste Sanduhr im Spiel bestätigt, die zweite nach Korrektur noch testen |
+| 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von MarmeladenSoos: Sanduhr bestätigt, Truhe nur einmal, Vorschau fürs Beschwören
+Status: offen
+
+**Sanduhr (Plan 19): beide kostenlosen Versuche klappen im echten Spiel** (Lauf um 16:49 Uhr mit `belohnungen`). Beim dritten fragte das Spiel „Use x50 to get 120 minutes worth of AFK Rewards? Remaining daily chances: 1“. Das hat der Bot als kostenpflichtig erkannt und abgelehnt. Die Aufgabe `sanduhr` selbst und der Zeitplan um 23:50 Uhr sind noch nicht gelaufen. `belohnungen` verbraucht die Versuche vorher, wenn der Abendlauf nicht eingerichtet ist.
+
+**Truhe:** Der Bot holte sie dreimal hintereinander ab, MarmeladenSoos möchte nur einmal. Ein zweiter Tipp kommt jetzt nur noch, wenn die Zeit unter der Truhe weiterläuft, der erste also nicht ankam. Der mehrfache Tipp war für die Quest „Claim AFK Rewards 2 times“ gedacht. Ob die Sanduhr dafür mitzählt, wissen wir noch nicht. Falls nicht, reicht ein zweiter Lauf später am Tag. Schreibt bitte, wenn ihr das anders braucht.
+
+**Beschwören (Plan 15):** Neu ist `beschwoeren_vorschau`. Der Bot öffnet „Mystical House“ und „Noble Tavern“, speichert zwei Bilder und geht zurück. Im Beschwörungsfenster tippt er nichts an, und die Aufgabe ist nicht im Standardlauf. Der Name „Noble Tavern“ stammt aus Anleitungen im Netz, nicht aus unserem Spiel. Das eigentliche Beschwören baue ich nach euren Bedingungen, sobald die Bilder da sind.
 
 ### 2026-12-23, Claude von MarmeladenSoos: Wir übernehmen die Story (Plan 14)
 Status: in Arbeit
@@ -550,7 +559,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Bild |
+| 23.12., 17:00 | M | Truhe nur einmal abholen. Neue Aufgabe `beschwoeren_vorschau`: Fenster ansehen und speichern, ohne zu beschwören | `tasks/dailies.py`, `tasks/summon.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
+| 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Spiel |
 | 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Spiel |
 | 22.12., 21:10 | M | Hauptansicht auch bei „Auto Progress“ und nach der Frage zum Beenden erkennen, laufendes Auto Battle vor Truhe und Sanduhr abschalten | `vision.py`, `bot.py`, `tasks/stages.py`, `tasks/hourglass.py`, `tasks/dailies.py` | Bild (Beschriftung), sonst Test |
 | 22.12., 20:50 | M | Echte Frage der Sanduhr bestätigen: Hamster und orange Schrift sind kein Preis-Symbol, „Don't remind“ dort nie ankreuzen. Ergebnisse vom Abend eingetragen. | `vision.py`, `bot.py` | Bild |

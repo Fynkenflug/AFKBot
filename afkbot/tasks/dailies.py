@@ -12,6 +12,8 @@ from . import hourglass
 
 log = logging.getLogger("afkbot")
 
+CHEST = (520, 1420)
+
 # Nur genau diese Beschriftungen gelten als kostenlos.
 CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
 
@@ -37,26 +39,44 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
     return claimed
 
 
-def _chest_empty(screen: Screen) -> bool:
+def _chest_seconds(screen: Screen) -> int | None:
     """Unter der Truhe steht, wie lange sie schon sammelt. Direkt nach dem Abholen ist das fast null."""
-    return any(re.fullmatch(r"00:00:\d{2}", ln.text.strip()) for ln in screen.lines if 1400 < ln.y < 1600)
+    for line in screen.lines:
+        if 1400 < line.y < 1600 and (m := re.fullmatch(r"(\d{1,2}):(\d{2}):(\d{2})", line.text.strip())):
+            return int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+    return None
+
+
+def _collect_chest(bot: Bot) -> bool:
+    """Holt die Truhe genau einmal ab.
+
+    Ein zweiter Tipp folgt nur, wenn der erste nachweislich nicht ankam: Dann läuft die Zeit
+    unter der Truhe einfach weiter.
+    """
+    for _ in range(2):
+        if not bot.tap_point(CHEST, *hourglass.AFK_SCREEN, wait=2):
+            raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
+        if bot.close_reward(timeout=2):
+            return True
+        screen = bot.look()
+        seconds = _chest_seconds(screen)
+        if seconds is None:  # vermutlich liegt noch das Belohnungsfenster davor
+            bot.save_debug("truhe", screen)
+            return False
+        if seconds < 60:
+            return True
+    bot.save_debug("truhe")
+    return False
 
 
 def afk_rewards(bot: Bot) -> None:
     hourglass.open_afk_screen(bot)
-    if not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
-        raise BotError("Der Bildschirm mit den AFK-Belohnungen sieht anders aus als erwartet.")
-    collected = False
-    for _ in range(3):  # Belohnung bestätigen und ein zweites Mal für die Quest abholen
-        if bot.close_reward(timeout=2):
-            collected = True
-        elif not bot.tap_point((520, 1420), *hourglass.AFK_SCREEN, wait=2):
-            break
-    if collected or _chest_empty(bot.look()):
+    if _collect_chest(bot):
         bot.note("AFK-Belohnungen abgeholt")
     else:
-        bot.save_debug("truhe")
         bot.note("Unklar, ob die AFK-Belohnungen abgeholt sind, Bild siehe Ordner debug")
+        if not hourglass.reserved_for_evening(bot.data_dir):
+            hourglass.open_afk_screen(bot)  # schließt, was noch vor der Sanduhr liegt
     if hourglass.reserved_for_evening(bot.data_dir):
         log.info("Die Sanduhr bleibt für das Tagesende.")
     elif used := hourglass.use_free(bot, limit=3):
