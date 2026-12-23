@@ -1,6 +1,7 @@
 """Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
 
-Der Bot löst keine Rätsel und wählt keine Antworten. Geht es nicht weiter oder kommt ein
+Der Bot löst keine Rätsel und wählt keine Antworten. Spricht er eine Figur an, tippt er in ihrer
+Auswahl nur auf die verfolgte Quest. Geht es nicht weiter oder kommt ein
 unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
 Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
 """
@@ -15,7 +16,7 @@ import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import NotAvailable
-from ..vision import Screen, matches
+from ..vision import Line, Screen, matches
 from . import stages
 
 log = logging.getLogger("afkbot")
@@ -82,6 +83,13 @@ class Story:
                 raise Stuck("Das Spiel fragt nach einer Ausgabe")
             else:
                 self._event("Rückfrage beantwortet")
+            return True
+        if leave := _leave_button(screen):
+            entry = _quest_entry(screen, leave, self.quest)
+            if entry is None:
+                raise Stuck("Bei dieser Figur steht die Quest nicht zur Auswahl")
+            bot.tap(entry, wait=3)
+            self._event(f"Quest bei der Figur gewählt: {entry.text}")
             return True
         if skip := screen.find("Skip", region=SKIP_AREA):
             bot.tap(skip, wait=2)
@@ -198,6 +206,34 @@ class Story:
         self.bot.sleep(3)
 
 
+def _leave_button(screen: Screen) -> Line | None:
+    """Spricht man eine Figur an, stehen unten ihre Möglichkeiten, die letzte heißt "Leave"."""
+    if screen.is_overview() or screen.find("Skip", region=SKIP_AREA):
+        return None
+    return next((ln for ln in screen.find_all("Leave") if 1300 < ln.y < 1800 and 400 < ln.x < 680), None)
+
+
+def _quest_entry(screen: Screen, leave: Line, quest: tuple[str, ...]) -> Line | None:
+    """Der Eintrag mit dem Namen der Quest, sonst der unter einem Schild wie "Starter Story"."""
+    entries = [ln for ln in screen.lines if 1300 < ln.y < leave.y - 60]
+    titles = [ln for ln in entries if ln.left > 200]
+    for title in titles:
+        if any(matches(title.text, text) for text in quest):
+            return title
+    for label in entries:
+        if label.left < 200 and label.text.endswith("Story"):
+            return next((ln for ln in titles if 20 < ln.y - label.y < 90), None)
+    return None
+
+
+def _in_story(screen: Screen) -> bool:
+    """Mitten in der Story: Gespräch, Auswahl bei einer Figur oder Sieg."""
+    if screen.is_overview():
+        return False
+    talking = screen.find("Skip", region=SKIP_AREA) or _leave_button(screen)
+    return bool(talking or screen.find("Victory Rewards", contains=True))
+
+
 def _fight_over(screen: Screen) -> bool:
     ended = stages.is_defeat(screen) or screen.find("Tap to", contains=True) or screen.popup()
     return bool(ended) or screen.is_overview()
@@ -233,10 +269,13 @@ def quest_text(screen: Screen) -> tuple[str, ...]:
 
 def run(bot: Bot) -> None:
     config = bot.config["story"]
-    bot.goto_overview()
-    if bot.look().find("Track", region=TRACK_AREA) is None:
-        bot.save_debug("story")
-        raise NotAvailable("Der Knopf 'Track' ist nicht zu sehen, vielleicht ist keine Quest ausgewählt")
+    bot.ensure_game()
+    # Aus einem Gespräch führt "Zurück" nicht heraus. Dort macht der Bot einfach weiter.
+    if not _in_story(bot.look()):
+        bot.goto_overview()
+        if bot.look().find("Track", region=TRACK_AREA) is None:
+            bot.save_debug("story")
+            raise NotAvailable("Der Knopf 'Track' ist nicht zu sehen, vielleicht ist keine Quest ausgewählt")
     story = Story(bot)
     try:
         reason = story.play(bot.clock() + config["max_minuten"] * 60, config["max_kaempfe"])

@@ -21,6 +21,11 @@ VICTORY = [
     ("620", 576, 1486),
     ("Tap to close", 540, 1770),
 ]
+# Auswahl bei einer Figur, Texte aus dem echten Spiel vom 23.12.2026
+NPC = [
+    ("Rowan", 251, 1107), ("Ugh! What's that horrendous smell..?", 543, 1211), ("Starter Story", 126, 1345),
+    ("Vineyard's Secret", 553, 1399), ("Leave", 539, 1531),
+]  # fmt: skip
 
 
 class World:
@@ -39,6 +44,7 @@ class World:
         game.screens["fight"]["texts"] = self.fight
         game.add("victory", VICTORY, {(540, 1770): self.next})
         game.add("defeat", [("DEFEAT", 540, 300), ("Retry", 749, 1826)])
+        game.add("npc", NPC, {(553, 1399): "talk", (539, 1531): lambda: pytest.fail("Leave angetippt")})
         game.add("puzzle", [("Rotate the mirror", 540, 600)])
         self.fight_end = None
         plain = game.screenshot
@@ -55,7 +61,7 @@ class World:
         game.screenshot = screenshot
 
     def texts(self):
-        label = self.at_goal and self.plan and self.plan[0] in ("kampf", "verloren", "talk", "puzzle")
+        label = self.at_goal and self.plan and self.plan[0] in ("kampf", "verloren", "talk", "puzzle", "npc")
         button = [("Battle", 539, 1312)] if label and self.game.now >= self.walk_until else []
         return [*BAR, *button, ("Starter Story", 759, 361), ("Vineyard's Secret", 840, 412),
                 (f"Investigate the West ({self.done}/9)", 848, 494), ("Track", 778, 1461)]  # fmt: skip
@@ -200,3 +206,29 @@ def test_chest_without_effect_does_not_block_the_story(game, tmp_path):
     game.screenshot = screenshot
     run(game, tmp_path)
     assert game.taps.count(("overview", *story.USE)) < 12
+
+
+def test_quest_is_chosen_when_talking_to_a_figure(game, tmp_path):
+    """Bei Rowan blieb der Bot stehen, weil er die Auswahl nicht kannte (23.12.2026)."""
+    world = World(game, ["npc", "kampf", "nichts"])
+    run(game, tmp_path)
+    assert ("npc", 553, 1399) in game.taps
+    assert world.done == 2
+
+
+def test_figure_without_the_quest_is_left_to_the_player(game, tmp_path):
+    World(game, ["npc"])
+    game.screens["npc"]["texts"] = [("Rowan", 251, 1107), ("Shop", 553, 1399), ("Leave", 539, 1531)]
+    assert "nicht zur Auswahl" in run(game, tmp_path)[-1]
+    assert [t for t in game.taps if t[0] == "npc"] == []
+
+
+@pytest.mark.parametrize("start", ["talk", "npc", "victory"])
+def test_goes_on_in_the_middle_of_the_story(game, tmp_path, start):
+    """Aus einem Gespräch kam der Bot mit "Zurück" nicht heraus und startete das Spiel neu."""
+    world = World(game, ["talk", "nichts"])
+    game.state = start
+    game.back = lambda: pytest.fail("Zurück gedrückt")
+    run(game, tmp_path)
+    assert world.done == 1
+    assert game.starts == 0
