@@ -20,6 +20,7 @@ from .errors import BotError, NotAvailable
 from .guide import store
 from .tasks import TASKS
 from .tasks.open_quests import read_all
+from .tasks.stages import ready
 from .vision import Screen, normalize
 
 log = logging.getLogger("afkbot")
@@ -74,14 +75,36 @@ class Step:
     action: Callable[[Context], None]
 
 
-def read_screen(ctx: Context) -> None:
+def shown(screen: Screen) -> str:
+    """Name des Bildschirms, wenn er leicht mit einem anderen verwechselt wird, sonst leer."""
+    if screen.menu_open():
+        return "Menü"
+    if screen.is_overview():
+        return "Hauptansicht"
+    if screen.has_bar():
+        return "Battle Modes"
+    return "Aufstellung" if ready(screen) else ""
+
+
+def read_screen(ctx: Context, expected: str = "") -> None:
     """Schreibt alle erkannten Texte mit Position auf. Tippt nichts an."""
     while True:
         screen = ctx.bot.look()
         ctx.say("Gelesen: " + (", ".join(ln.text for ln in screen.lines[:12]) or "nichts"))
+        name = shown(screen)
+        if name and name != expected:
+            ctx.say(f"Achtung, das sieht nach '{name}' aus. Öffne bitte den richtigen Bildschirm.")
+            if ctx.ask("Enter = noch einmal lesen, b = trotzdem behalten: ").strip().lower() != "b":
+                continue
+            ctx.write(f"(sah aus wie: {name})")
+            break
         if ctx.ask("Ist das der richtige Bildschirm? Enter = ja, n = noch einmal lesen: ").lower() != "n":
             break
     ctx.write(_texts(screen))
+
+
+def read_formation(ctx: Context) -> None:
+    read_screen(ctx, expected="Aufstellung")
 
 
 def _texts(screen: Screen) -> str:
@@ -115,14 +138,16 @@ class _Collector(logging.Handler):
         self.messages.append(record.getMessage())
 
 
-def run_task(name: str) -> Callable[[Context], None]:
-    """Führt eine Aufgabe aus und schreibt alle Meldungen mit."""
+def run_task(name: str) -> Callable[[Context], bool]:
+    """Führt eine Aufgabe aus und schreibt alle Meldungen mit. Liefert, ob sie geklappt hat."""
 
-    def action(ctx: Context) -> None:
+    def action(ctx: Context) -> bool:
         collector = _Collector()
         log.addHandler(collector)
+        done = False
         try:
             TASKS[name][1](ctx.bot)
+            done = True
             result = "ohne Fehler"
         except NotAvailable as problem:
             result = f"übersprungen: {problem}"
@@ -134,6 +159,7 @@ def run_task(name: str) -> Callable[[Context], None]:
         ctx.write("\n".join(collector.messages))
         ctx.write(f"Ergebnis: {result}")
         ctx.say(f"Ergebnis: {result}")
+        return done
 
     return action
 
@@ -146,7 +172,10 @@ def read_quests(ctx: Context) -> None:
 
 
 def scan_twice(ctx: Context) -> None:
-    run_task("helden_scan")(ctx)
+    if not run_task("helden_scan")(ctx):
+        ctx.write("Zweiter Scan ausgelassen, weil der erste nicht geklappt hat.")
+        ctx.bot.goto_overview()
+        return
     first = {h["name"]: h["aufstieg"] for h in store.load_roster(ctx.bot.data_dir).get("helden", [])}
     ctx.bot.goto_overview()
     run_task("helden_scan")(ctx)
@@ -162,13 +191,13 @@ STEPS = (
     Step(
         "Nach dem Sieg",
         "Tippe jetzt selbst auf 'Battle' und warte zwei Sekunden.",
-        both(read_screen, question("Kam die Aufstellung, oder hat der Kampf direkt begonnen?")),
+        both(read_formation, question("Kam die Aufstellung, oder hat der Kampf direkt begonnen?")),
     ),
     Step("Niederlage", "Verliere einen Kampf, zum Beispiel mit nur einem Helden. Bleib danach dort.", read_screen),
     Step(
         "Aufstellung",
         "Öffne die Aufstellung vor einem Kampf.",
-        both(read_screen, question("Stellt man Helden durch Antippen oder durch Ziehen auf?")),
+        both(read_formation, question("Stellt man Helden durch Antippen oder durch Ziehen auf?")),
     ),
     Step(
         "Resonating Hall",
@@ -179,7 +208,7 @@ STEPS = (
             question("Sehen die Bilder dort genauso aus wie in der Aufstellung?"),
         ),
     ),
-    Step("Events", "Öffne im Menü die Seite 'Events'.", read_screen),
+    Step("Events", "Öffne unten rechts das Menü und dort 'Events', nicht den Reiter unter 'Battle Modes'.", read_screen),
     Step("Lucky Flip", "Öffne unter 'Quests' die Seite 'Lucky Flip'.", read_screen),
     Step("Growth Trials", "Öffne unter 'Quests' die Seite 'Growth Trials'.", read_screen),
     Step(

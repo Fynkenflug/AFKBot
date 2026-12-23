@@ -36,7 +36,8 @@ def test_cleaner(monkeypatch):
 
 
 def test_reads_screen_without_tapping(game, tmp_path, monkeypatch):
-    game.add("overview", [("Sacrifar", 540, 827), ("Battle", 748, 1801)])
+    game.add("victory", [("Sacrifar", 540, 827), ("Battle", 748, 1801)])
+    game.state = "victory"
     person = Person("Sacrifar", "", "n", "")
     text = play(
         game, tmp_path, person, Step("Sieg", "Gewinne", testround.read_screen), monkeypatch=monkeypatch
@@ -114,3 +115,43 @@ def test_every_real_step_can_be_skipped(game, tmp_path):
     text = testround.run(game.bot(tmp_path), person.ask, person.say).read_text(encoding="utf-8")
     assert text.count("(übersprungen)") == len(testround.STEPS)
     assert game.taps == []
+
+
+def test_wrong_screen_is_noticed(game, tmp_path, monkeypatch):
+    game.add("result", [("Retry", 749, 1826)])
+    person = Person("", "")
+    plain = person.ask
+
+    def ask(text):
+        if "noch einmal lesen, b" in text:
+            game.state = "result"
+        return plain(text)
+
+    person.ask = ask
+    step = Step("Niederlage", "", testround.read_screen)
+    text = play(game, tmp_path, person, step, monkeypatch=monkeypatch)
+    assert any("'Hauptansicht'" in line for line in person.heard)
+    assert "Retry" in text
+    assert "Mystical" not in text
+
+
+def test_formation_is_right_only_where_expected(game, tmp_path, monkeypatch):
+    game.add("prep", [("Auto Battle", 300, 1789), ("Battle", 897, 1789)])
+    game.state = "prep"
+    person = Person("", "", "", "", "b")
+    steps = [Step("Eins", "", testround.read_formation), Step("Zwei", "", testround.read_screen)]
+    text = play(game, tmp_path, person, *steps, monkeypatch=monkeypatch)
+    assert text.count("sah aus wie: Aufstellung") == 1
+    assert "sah aus wie" in text.split("== Zwei ==")[1]
+
+
+def test_failed_scan_is_not_repeated(game, tmp_path, monkeypatch):
+    def broken(_bot):
+        raise BotError("kaputt")
+
+    monkeypatch.setitem(TASKS, "helden_scan", ("Scan", broken))
+    person = Person()
+    text = play(game, tmp_path, person, Step("Scan", "", testround.scan_twice), monkeypatch=monkeypatch)
+    assert text.count("kaputt") == 1
+    assert "Zweiter Scan ausgelassen" in text
+    assert not any("Vergleiche" in q for q in person.asked)

@@ -43,7 +43,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 6 | `leveln`, `ausruestung` und `helden_scan` testen, nur nach Absprache wegen der Rohstoffe | M | nach 5 |
 | 7 | Arena ab AFK Progress 20, Dream Realm ab 40, Gilde sobald offen testen | M | wartet |
 | 8 | `auto.bat` komplett testen, danach erst den Zeitplan | M | nach 5 und 6 |
-| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | Growth Trials gebaut, noch nicht hochgeladen. Bei Lucky Flip fehlt der Text des Knopfs zum Abholen |
+| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | Growth Trials gebaut, wartet auf Test im Spiel von M. Bei Lucky Flip fehlt der Text des Knopfs zum Abholen |
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
@@ -689,6 +689,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12. | F | `quests` holt fertige Growth Trials ab, nackte Zahl hinter „attempt“ gilt als Preis, Testrunde erkennt falsche Bildschirme | `tasks/dailies.py`, `bot.py`, `testround.py`, `tasks/stages.py`, `README.md` | Test |
 | 23.12., 18:10 | M | Helden-Scan: Name notfalls aus dem ganzen Bild lesen und bei Misserfolg ins Protokoll schreiben | `tasks/roster.py` | Bild |
 | 23.12., 18:00 | M | Helden-Scan: Namen zusammensetzen, die in zwei Teilen gelesen werden (Hewynn) | `tasks/roster.py` | Bild |
 | 23.12., 17:30 | M | `beschwoeren`: Tageszähler bleibt stehen, wenn unklar ist, ob beschworen wurde (Hinweis von F) | `tasks/summon.py` | Test |

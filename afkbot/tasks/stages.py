@@ -26,7 +26,7 @@ class Outcome(Enum):
     STOP = auto()  # keine Versuche mehr oder letzte Stage erreicht
 
 
-def _ready(screen: Screen) -> bool:
+def ready(screen: Screen) -> bool:
     """Aufstellungsbildschirm vor einem Kampf. Neue Konten haben dort noch kein "Records"."""
     battle = screen.find("Battle", region=BOTTOM_BAR)
     return bool(battle and screen.find("Records", "Auto Battle", region=BOTTOM_BAR))
@@ -39,11 +39,11 @@ def _victory(screen: Screen) -> bool:
     die Zeile über die gestiegenen AFK-Belohnungen schon.
     """
     signs = screen.find("AFK Rewards Increased", "AFK Reward", "Victory", contains=True)
-    return bool(signs and screen.find("Battle", region=BOTTOM_BAR) and not _ready(screen))
+    return bool(signs and screen.find("Battle", region=BOTTOM_BAR) and not ready(screen))
 
 
-def _wait_ready(bot: Bot, timeout: float) -> bool:
-    return bool(bot.wait_until(lambda s: not bot.close_guide_card(s) and _ready(s), timeout))
+def _waitready(bot: Bot, timeout: float) -> bool:
+    return bool(bot.wait_until(lambda s: not bot.close_guide_card(s) and ready(s), timeout))
 
 
 def afk_stages(bot: Bot) -> None:
@@ -169,7 +169,7 @@ def push(bot: Bot, name: str) -> None:
     auto = cfg["auto_battle"]
     try:
         while wins < cfg["max_siege"] and bot.clock() < end:
-            if not _wait_ready(bot, timeout=25):
+            if not _waitready(bot, timeout=25):
                 if wins:
                     break  # nach dem letzten Sieg kommt keine weitere Stage
                 raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
@@ -211,7 +211,7 @@ def _beat_stage(bot: Bot, end: float) -> Outcome:
             if cfg["bei_niederlage_aufhoeren"]:
                 bot.note("Niederlage, höre wie eingestellt auf")
                 return Outcome.STOP
-            if not _wait_ready(bot, timeout=25):
+            if not _waitready(bot, timeout=25):
                 raise BotError("Nach der Niederlage ging es nicht zurück zur Aufstellung.")
     log.info("Alle Aufstellungen probiert, hier geht es gerade nicht weiter.")
     return Outcome.STOP
@@ -250,7 +250,7 @@ def _copy_formation(bot: Bot, number: int) -> bool | None:
     if bot.handle_popup(screen, COPY_POPUPS) in (PopupResult.COSTS, PopupResult.DECLINED):
         _leave_records(bot)
         return False
-    if not _wait_ready(bot, timeout=10):
+    if not _waitready(bot, timeout=10):
         _leave_records(bot)
         return False
     return True
@@ -259,13 +259,13 @@ def _copy_formation(bot: Bot, number: int) -> bool | None:
 def _leave_records(bot: Bot) -> None:
     for _ in range(3):
         screen = bot.look()
-        if _ready(screen):
+        if ready(screen):
             return
         if close := screen.find("Tap to close", contains=True):
             bot.tap(close)
         else:
             bot.back()
-    if not _wait_ready(bot, timeout=5):
+    if not _waitready(bot, timeout=5):
         raise BotError("Die Aufstellungsliste ließ sich nicht schließen.")
 
 
@@ -280,7 +280,7 @@ def _start(bot: Bot) -> bool:
             raise BotError("Vor dem Kampf kam ein unbekanntes Popup, Bild siehe Ordner debug.")
         if result in (PopupResult.CONFIRMED, PopupResult.CLOSED):
             continue
-        if not _ready(screen):
+        if not ready(screen):
             return True
         bot.tap(screen.find("Battle", region=BOTTOM_BAR) or BATTLE, wait=3)
     raise BotError("Der Kampf startet nicht. Sind Helden aufgestellt?")
@@ -338,7 +338,7 @@ def _fight(bot: Bot) -> Outcome:
             log.info("Letzte Stage erreicht.")
             return Outcome.STOP
         # "Battle" ohne Zeichen für einen Sieg: vermutlich eine Niederlage, deren Schriftzug nicht lesbar war.
-        unknown = unknown + 1 if screen.find("Battle", region=BOTTOM_BAR) and not _ready(screen) else 0
+        unknown = unknown + 1 if screen.find("Battle", region=BOTTOM_BAR) and not ready(screen) else 0
         if unknown >= 3:
             log.warning("Unbekanntes Kampfende, werte es als Niederlage.")
             bot.save_debug("kampfende", screen)

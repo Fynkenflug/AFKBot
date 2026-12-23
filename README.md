@@ -31,7 +31,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `freunde` | Freundschaftspunkte senden und empfangen |
 | `post` | Post einsammeln |
-| `quests` | Belohnungen der Tagesquests |
+| `quests` | Belohnungen der Tagesquests und fertige Growth Trials |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
 | `dream_realm` | kostenlose Dream-Realm-Versuche |
 | `arena` | kostenlose Arena-Kämpfe gegen den linken Gegner |

@@ -7,12 +7,13 @@ import re
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
-from ..vision import Screen
+from ..vision import LOWER, Screen
 from . import hourglass
 
 log = logging.getLogger("afkbot")
 
 CHEST = (520, 1420)
+TITLE = (0.0, 0.0, 1.0, 0.1)
 
 # Nur genau diese Beschriftungen gelten als kostenlos.
 CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
@@ -120,6 +121,26 @@ def quests(bot: Bot) -> None:
         if not bot.tap_point(point, "Daily Quests", wait=2):
             break
         bot.close_reward(timeout=2)
+    growth_trials(bot)
+
+
+def growth_trials(bot: Bot) -> None:
+    """Holt fertige Growth Trials ab. "Go" tippt der Bot nicht an."""
+    screen = bot.look()
+    if not screen.find("Daily Quests", region=TITLE):
+        return
+    entry = screen.find("Growth Trials", region=LOWER)
+    if entry is None:
+        log.info("'Growth Trials' nicht gefunden, Bild siehe Ordner debug.")
+        bot.save_debug("growth_trials", screen)
+        return
+    bot.tap(entry, wait=2)
+    # Der Name steht auch in der Leiste. Sicher offen ist die Seite erst, wenn der alte Titel weg ist.
+    if not bot.wait_until(lambda s: s.lines and not s.find("Daily Quests", region=TITLE), timeout=6):
+        log.info("'Growth Trials' ging nicht auf.")
+        return
+    if claimed := claim_visible(bot):
+        bot.note(f"{claimed} Knöpfe bei Growth Trials angetippt")
 
 
 def events(bot: Bot) -> None:

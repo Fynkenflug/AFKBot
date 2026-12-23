@@ -47,9 +47,11 @@ HARMLESS = (
     "Keep challenging this stage",
 )
 # Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5" und
-# "Free attempt +2 in 03:44:59" (Sanduhr im echten Spiel, 22.12.2026)
+# "Free attempt +2 in 03:44:59" (Sanduhr im echten Spiel, 22.12.2026).
+# Eine nackte Zahl wie in "free attempt 50" zählt nicht dazu, sie könnte ein Preis sein.
 COUNTS = re.compile(
-    r"\d+\s*(?:minutes?|hours?|days?)|attempts?\s*:?\s*\d+|\d+\s*/\s*\d+"
+    r"\d+\s*(?:minutes?|hours?|days?)|\d+\s*/\s*\d+"
+    r"|attempts?\s*:\s*\d{1,2}(?!\d)|(?:remaining|challenge)\s+attempts?\s*\d{1,2}(?!\d)"
     r"|Free attempts?\s*\+\s*\d\s*in\s*\d{1,2}:\d{2}:\d{2}",
     re.I,
 )
