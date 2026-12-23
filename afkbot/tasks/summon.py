@@ -37,17 +37,19 @@ COSTS = {
 }
 SAME_ICON = 0.75  # echte Einladung 0,87 bis 0,94, Diamant und andere Symbole unter 0,4
 MAX_STEPS = 15
+NO_LIMIT = 10_000  # mehr Einladungen liest der Bot ohnehin nicht
 
 
 def run(bot: Bot) -> None:
     config = bot.config["beschwoeren"]
     tens = config["nur_zehner"]
-    if tens and config["pro_tag"] < 10:
-        raise BotError("Mit nur_zehner = true muss pro_tag unter [beschwoeren] mindestens 10 sein.")
-    done = _done_today(bot.data_dir)
-    left = config["pro_tag"] - done
+    limit = config["pro_tag"]  # 0 = kein Tageslimit, es zählt nur der Vorrat
+    if tens and 0 < limit < 10:
+        raise BotError("Mit nur_zehner = true muss pro_tag unter [beschwoeren] 0 oder mindestens 10 sein.")
+    done = _done_today(bot.data_dir) if limit else 0
+    left = limit - done if limit else NO_LIMIT
     if left < (10 if tens else 1):
-        bot.note(f"Tageslimit fürs Beschwören erreicht ({done} von {config['pro_tag']})")
+        bot.note(f"Tageslimit fürs Beschwören erreicht ({done} von {limit})")
         return
     _open_tavern(bot)
     try:
@@ -77,8 +79,9 @@ def _summon(bot: Bot, done: int, left: int, tens: bool) -> None:
                     bot.note(f"Erst {stock} von 10 Einladungen, spare weiter")
                 break
             button = _need_offer(bot, screen, amount)
-            # Vor dem Tipp zählen: Bricht danach etwas ab, bleibt das Tageslimit trotzdem gültig.
-            _save_count(bot.data_dir, done + used + amount)
+            # Vor dem Tipp zählen: Bricht danach etwas ab, bleibt ein eingestelltes Tageslimit gültig.
+            if left != NO_LIMIT:
+                _save_count(bot.data_dir, done + used + amount)
             bot.tap(button, wait=5)
             _leave_result(bot)
             _, rest = _check(bot, wanted=False)

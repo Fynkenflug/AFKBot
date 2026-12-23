@@ -46,10 +46,10 @@ anzahl = 2
 [beschwoeren]
 # true: nur nachsehen und melden. Zum echten Beschwören in eigene-config.toml auf false setzen.
 probelauf = true
-# So viele Beschwörungen pro Tag, nur bei "All-Hero" und nur mit vorhandenen Einladungen.
-# Ab 10 nimmt der Bot "Recruit 10", wenn genug Einladungen da sind. Diamanten gibt er nie aus.
-pro_tag = 1
-# true: nur "Recruit 10", nie einzeln. Dafür muss pro_tag mindestens 10 sein.
+# Höchstens so viele Beschwörungen pro Tag. 0 = kein Limit, dann benutzt der Bot alle vorhandenen
+# Einladungen bei "All-Hero", möglichst mit "Recruit 10". Diamanten gibt er nie aus.
+pro_tag = 0
+# true: nur "Recruit 10", nie einzeln. pro_tag muss dann 0 oder mindestens 10 sein.
 nur_zehner = false
 
 [tagesquests]

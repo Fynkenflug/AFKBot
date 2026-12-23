@@ -689,6 +689,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12. | F | `beschwoeren`: kein Tageslimit in den Vorgaben, `pro_tag` bleibt freiwillig | `tasks/summon.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
 | 23.12. | F | `quests` holt fertige Growth Trials ab, nackte Zahl hinter „attempt“ gilt als Preis, Testrunde erkennt falsche Bildschirme | `tasks/dailies.py`, `bot.py`, `testround.py`, `tasks/stages.py`, `README.md` | Test |
 | 23.12., 18:10 | M | Helden-Scan: Name notfalls aus dem ganzen Bild lesen und bei Misserfolg ins Protokoll schreiben | `tasks/roster.py` | Bild |
 | 23.12., 18:00 | M | Helden-Scan: Namen zusammensetzen, die in zwei Teilen gelesen werden (Hewynn) | `tasks/roster.py` | Bild |

@@ -171,6 +171,24 @@ def test_dry_run_with_only_tens(tavern, tmp_path, stock, text):
     assert tavern.summoned == []
 
 
+@pytest.mark.parametrize(
+    ("stock", "tens", "expected", "rest"),
+    [(24, False, [10, 10, 1, 1, 1, 1], 0), (24, True, [10, 10], 4), (9, True, [], 9)],
+)
+def test_no_daily_limit_by_default(tavern, tmp_path, stock, tens, expected, rest):
+    assert DEFAULTS["beschwoeren"]["pro_tag"] == 0
+    (tmp_path / summon.COUNT_FILE).write_text("kaputt")  # ohne Limit spielt der Zähler keine Rolle
+    tavern.stock = stock
+    run(tavern, tmp_path, pro_tag=0, nur_zehner=tens)
+    assert (tavern.summoned, tavern.stock) == (expected, rest)
+    assert tavern.confirmed == []
+
+
+def test_dry_run_without_limit(tavern, tmp_path):
+    assert "würde 14 Mal" in run(tavern, tmp_path, probelauf=True, pro_tag=0)[0]
+    assert tavern.summoned == []
+
+
 def test_only_tens_needs_a_matching_limit(tavern, tmp_path):
     with pytest.raises(BotError, match="mindestens 10"):
         run(tavern, tmp_path, pro_tag=5, nur_zehner=True)

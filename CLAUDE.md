@@ -30,8 +30,8 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 - Alle Positionen gelten für 1080 x 1920 im Hochformat und englische Spielsprache.
 - Knöpfe möglichst über ihren Text finden. Feste Punkte nur mit `bot.tap_point(punkt, "erwarteter Text")`.
 - Der Ausgabenschutz bleibt. Neue Popups nur in `HARMLESS` aufnehmen, wenn ihr Text aus dem echten Spiel stammt und sie nichts kosten.
-- Der Bot kauft nichts und gibt keine Diamanten aus.
-- Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben aus, mit Probelauf und Tageslimit.
+- Der Bot gibt keine Diamanten und kein echtes Geld aus. Er kauft nichts, bis die Shops (Aufgabe 20 in `AUSTAUSCH.md`) mit den Bedingungen dort gebaut sind.
+- Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben aus, mit Probelauf. Ein Tageslimit ist freiwillig (`pro_tag`, 0 = keins).
 - Aufstiege bleiben Handarbeit, bis sich der Bot nachweislich selbst an den Guide halten kann (Aufgabe 17 in `AUSTAUSCH.md`) und Fynkenflug zugestimmt hat. `aufstieg_vorschau` darf das Aufstiegsfenster öffnen und lesen, aber nichts darin antippen. Exklusive Ausrüstung bleibt Handarbeit.
 - Keine Tarnung vor der Boterkennung des Spiels.
 - Zu jeder Änderung am Verhalten gehört ein Test. Texte, Kommentare und Commits sind auf Deutsch.
