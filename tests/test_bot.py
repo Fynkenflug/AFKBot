@@ -945,3 +945,13 @@ def test_formations_are_tried_after_auto_battle_is_lost(game, tmp_path, defeat):
     game.back = lambda: setattr(game, "state", "prep") if game.state == "ende" else plain_back()
     run_auto(game, tmp_path, bei_niederlage_aufhoeren=False, aufstellungen=1, versuche=1)
     assert fight.log == ["afk", "auto", "kampf", "copy", "kampf"]
+
+
+def test_auto_battle_stops_at_the_goal(game, tmp_path):
+    from afkbot.tasks import stages
+
+    fight = AutoBattle(game, first=23, last=99)
+    bot = game.bot(tmp_path, kampf=AUTO)
+    stages.open_afk_formation(bot)
+    assert stages.push(bot, "AFK Stages", goal=8) == 8
+    assert fight.log == ["afk", "auto", "aus"]

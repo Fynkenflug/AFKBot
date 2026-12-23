@@ -111,7 +111,7 @@ def _stage_number(screen: Screen) -> int | None:
     return None
 
 
-def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
+def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) -> tuple[int, Outcome]:
     """Lässt das Spiel selbst kämpfen und schaut nur zu. Gibt Siege und Ausgang zurück."""
     first = last = _stage_number(bot.look())
     log.info("Starte Auto Battle%s.", f" ab Stage {first}" if first else "")
@@ -128,6 +128,10 @@ def _auto_battle(bot: Bot, button: Line, end: float) -> tuple[int, Outcome]:
         if (number := _stage_number(screen)) and number > (last or 0):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
+            if goal is not None and wins() >= goal:
+                log.info("Ziel erreicht.")
+                end_battle(bot)
+                return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
             bot.sleep(5)
@@ -170,20 +174,22 @@ def _stop_auto(bot: Bot) -> None:
             return
 
 
-def push(bot: Bot, name: str) -> None:
+def push(bot: Bot, name: str, goal: int | None = None) -> int:
+    """Kämpft sich durch die Stages und gibt die Zahl der Siege zurück. goal: nach so vielen ist Schluss."""
     cfg = bot.config["kampf"]
+    most = cfg["max_siege"] if goal is None else min(goal, cfg["max_siege"])
     end = bot.clock() + cfg["max_minuten"] * 60
     wins = 0
     auto = cfg["auto_battle"]
     try:
-        while wins < cfg["max_siege"] and bot.clock() < end:
+        while wins < most and bot.clock() < end:
             if not _waitready(bot, timeout=25):
                 if wins:
                     break  # nach dem letzten Sieg kommt keine weitere Stage
                 raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
             button = _auto_button(bot.look()) if auto else None
             if button:
-                more, outcome = _auto_battle(bot, button, end)
+                more, outcome = _auto_battle(bot, button, end, None if goal is None else most - wins)
                 wins += more
                 if outcome is Outcome.STOP or (outcome is Outcome.LOST and cfg["bei_niederlage_aufhoeren"]):
                     break
@@ -195,6 +201,7 @@ def push(bot: Bot, name: str) -> None:
             log.info("%s: %d geschafft.", name, wins)
     finally:
         bot.note(f"{wins} Stages geschafft")  # auch bei einem Fehler soll das im Bericht stehen
+    return wins
 
 
 def _beat_stage(bot: Bot, end: float) -> Outcome:

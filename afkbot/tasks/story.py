@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
-from ..errors import NotAvailable
+from ..errors import BotError, NotAvailable
 from ..vision import Line, Popup, Screen, matches
 from . import stages
 
@@ -43,6 +43,11 @@ MAX_EVENTS = 8  # so viele Ereignisse, ohne dass sich der Text der Quest ändert
 MAX_UNKNOWN = 12
 
 
+# Mitten der Heldenbilder in der Aufstellung. Aufgestellte sind grün überdeckt.
+PORTRAITS = [(x, y) for y in (1290, 1535) for x in (115, 285, 455, 626, 796, 966)]
+TEAM_SIZE = 5
+
+
 class Stuck(Exception):
     """Hier muss ein Mensch weiterspielen."""
 
@@ -54,10 +59,14 @@ class Story:
         self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
         self.talked_out = False  # bei der Figur hier ist alles gesagt
         self.idle = self.events = self.unknown = 0
+        self.end = 0.0
+        self.fighting = False
+        self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
         self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
 
     def play(self, end: float, max_fights: int) -> str:
-        while self.bot.clock() < end:
+        self.end = end
+        while self.bot.clock() < self.end:
             screen = self.bot.look()
             if self._talk(screen) or self._battle(screen, max_fights):
                 self.unknown = 0
@@ -83,7 +92,8 @@ class Story:
             bot.tap(skip, wait=2)
             return True
         if not screen.is_overview() and (close := screen.find("Tap to", contains=True)):
-            if screen.find("Victory", contains=True):
+            if self.fighting and screen.find("Victory", contains=True):
+                self.fighting = False
                 self.fights += 1
                 self._event("Kampf gewonnen")
             bot.tap(close, wait=3)
@@ -147,7 +157,9 @@ class Story:
             return False
         if self.fights >= max_fights:
             raise Stuck(f"Obergrenze von {max_fights} Kämpfen erreicht")
+        _need_full_team(screen)
         log.info("Kampf in der Story")
+        self.fighting = True
         self.bot.tap(button, wait=5)
         self._event("Kampf gestartet")
         # Den Kampf selbst muss der Bot nicht erkennen, nur sein Ende.
@@ -158,6 +170,9 @@ class Story:
 
     def _world(self, screen: Screen) -> None:
         self._read_quest(screen)
+        if screen.find("Unlock Conditions"):
+            self._unlock_area(screen)
+            return
         if screen.find("Track", region=TRACK_AREA) is None:
             raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
         if self._open_chest(screen):
@@ -178,6 +193,27 @@ class Story:
         self.idle += 1
         if self.idle >= MAX_IDLE:
             raise Stuck("'Track' bringt uns nicht weiter, vielleicht ein Rätsel")
+
+    def _unlock_area(self, screen: Screen) -> None:
+        """Das nächste Gebiet ist gesperrt. Fehlen dafür AFK Stages, kämpft der Bot sie frei."""
+        needed = missing_stage(screen)
+        if needed is None:
+            raise Stuck("Das nächste Gebiet ist noch gesperrt")
+        have, goal = needed
+        if self.stages_for == goal or not self.bot.config["story"]["stages_freispielen"]:
+            raise Stuck(f"Für das nächste Gebiet fehlt AFK Stage {goal}, geschafft ist {have}")
+        self.stages_for = goal
+        self.bot.note(f"Für das nächste Gebiet fehlt AFK Stage {goal}, spiele ab Stage {have + 1}")
+        start = self.bot.clock()
+        try:
+            stages.open_afk_formation(self.bot)
+            _need_full_team(self.bot.look())
+            stages.push(self.bot, "AFK Stages", goal=goal - have)
+        except BotError as error:
+            raise Stuck(f"AFK Stages gingen nicht: {error}") from error
+        self.bot.goto_overview()
+        self.end += self.bot.clock() - start  # die Zeit gehört nicht zur Story
+        self.idle = self.events = 0
 
     def _open_chest(self, screen: Screen) -> bool:
         """Truhen nimmt der Bot mit, bevor er weiterläuft. Ihr Knopf hat als einziger keinen Text."""
@@ -300,10 +336,38 @@ def _fight_over(screen: Screen) -> bool:
 def usable(screen: Screen) -> bool:
     """Am Ziel erscheint in der Mitte ein heller runder Knopf, manchmal ohne Text."""
     x, y = USE
-    patch = cv2.cvtColor(screen.image[y - 62 : y + 63, x - 62 : x + 63], cv2.COLOR_BGR2HSV)
-    rows, columns = np.mgrid[-62:63, -62:63]
+    patch = cv2.cvtColor(screen.image[y - 112 : y + 113, x - 112 : x + 113], cv2.COLOR_BGR2HSV)
+    rows, columns = np.mgrid[-112:113, -112:113]
     light = (patch[:, :, 1] < 45) & (patch[:, :, 2] > 185)
-    return bool(light[rows**2 + columns**2 <= 62**2].mean() > 0.6)
+    radius = np.hypot(rows, columns)
+    # Außen herum liegt ein dunkler Ring. Helles Pflaster ist dagegen überall hell.
+    return bool(light[(radius > 30) & (radius < 80)].mean() > 0.7 and light[radius > 88].mean() < 0.5)
+
+
+def missing_stage(screen: Screen) -> tuple[int, int] | None:
+    """Liest aus "Unlock Conditions" die fehlende AFK Stage als (geschafft, nötig)."""
+    for line in screen.lines:
+        if m := re.search(r"AFK Stage\s*(\d+)", line.text):
+            for other in screen.lines:
+                count = re.fullmatch(r"(\d+)\s*/\s*(\d+)", other.text.strip())
+                if count and abs(other.y - line.y) < 40 and int(count[2]) == int(m[1]) > int(count[1]):
+                    return int(count[1]), int(count[2])
+    return None
+
+
+def placed_heroes(screen: Screen) -> int:
+    """Zählt die aufgestellten Helden an den grün überdeckten Bildern in der Liste."""
+    count = 0
+    for x, y in PORTRAITS:
+        patch = cv2.cvtColor(screen.image[y - 90 : y + 90, x - 65 : x + 65], cv2.COLOR_BGR2HSV)
+        green = (patch[:, :, 0] > 45) & (patch[:, :, 0] < 85) & (patch[:, :, 1] > 70)
+        count += bool(green.mean() > 0.35)  # aufgestellt ab 0,56, sonst höchstens 0,07
+    return count
+
+
+def _need_full_team(screen: Screen) -> None:
+    if (count := placed_heroes(screen)) < TEAM_SIZE:
+        raise Stuck(f"Nur {count} von {TEAM_SIZE} Helden sind aufgestellt, bitte das Team auffüllen")
 
 
 def change(before: Screen, after: Screen) -> float:

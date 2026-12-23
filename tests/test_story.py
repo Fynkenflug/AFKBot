@@ -38,6 +38,7 @@ class World:
         self.game, self.plan, self.done = game, list(plan), 0
         self.walk_until = -1.0
         self.at_goal = False
+        self.heroes = 5
         game.add("overview", [], {story.TRACK: self.track, story.USE: self.use})
         game.screens["overview"]["texts"] = self.texts
         game.add("talk", [("Chippy", 203, 1308), ("Magister, look!", 521, 1413), ("Skip", 997, 1851)],
@@ -58,7 +59,10 @@ class World:
                 if game.now < self.walk_until:
                     image[300:1000, 200:900] = int(game.now * 77) % 200 + 20
                 elif self.at_goal and self.plan and self.plan[0] != "nichts":
-                    cv2.circle(image, story.USE, 70, (225, 230, 232), -1)
+                    cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+            if game.state == "formation" and not game.popup:
+                for x, y in story.PORTRAITS[: self.heroes]:
+                    image[y - 90 : y + 90, x - 65 : x + 65] = (110, 160, 90)
             return image
 
         game.screenshot = screenshot
@@ -203,7 +207,7 @@ def test_chest_without_effect_does_not_block_the_story(game, tmp_path):
     def screenshot():
         image = plain()
         if game.state == "overview" and not game.popup and not world.at_goal and world.plan == ["nichts"]:
-            cv2.circle(image, story.USE, 70, (225, 230, 232), -1)
+            cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
         return image
 
     game.screenshot = screenshot
@@ -357,3 +361,90 @@ def test_shops_are_never_chosen(game, tmp_path):
     game.state = "minstrel"
     run(game, tmp_path)
     assert set(figure.picked) == {"Hello!", "Leave"}
+
+
+def test_no_fight_without_five_heroes(game, tmp_path):
+    World(game, ["kampf"]).heroes = 2
+    assert "Nur 2 von 5 Helden" in run(game, tmp_path)[-1]
+    assert [t for t in game.taps if t[0] == "formation"] == []
+
+
+CONDITIONS = [
+    ("Unlock Conditions", 376, 582), ("Unlock Vineclad Fields 3", 390, 715), ("AFK Progress", 721, 829),
+    ("Complete AFK Stage 30", 381, 849), ("22/30", 762, 861),
+]  # fmt: skip
+
+
+def locked(game, monkeypatch, wins):
+    """Das nächste Gebiet braucht AFK Stage 30. Der Bot gewinnt dafür wins Stages."""
+    world = World(game, ["schloss", "talk", "nichts"])
+    done, goals = [22], []
+    plain = world.texts
+    game.screens["overview"]["texts"] = lambda: (
+        plain() + ([(t.replace("22/", f"{done[0]}/"), x, y) for t, x, y in CONDITIONS] if world.panel else [])
+    )
+    world.panel = False
+    use = game.screens["overview"]["actions"][story.USE]
+
+    def tap():
+        if world.at_goal and world.plan[0] == "schloss":
+            world.panel = done[0] < 30
+            if not world.panel:
+                world.next()
+        else:
+            use()
+
+    game.screens["overview"]["actions"][story.USE] = tap
+
+    def formation(_bot):
+        world.panel = False
+        game.state = "formation"
+
+    def push(bot, _name, goal):
+        goals.append(goal)
+        done[0] += min(wins, goal)
+        game.state = "overview"
+
+    monkeypatch.setattr(story.stages, "open_afk_formation", formation)
+    monkeypatch.setattr(story.stages, "push", push)
+    return world, goals
+
+
+def test_missing_stages_are_played_and_the_story_goes_on(game, tmp_path, monkeypatch):
+    """Das Gebiet östlich von Southville braucht AFK Stage 30, geschafft waren 22 (23.12.2026)."""
+    world, goals = locked(game, monkeypatch, wins=8)
+    notes = run(game, tmp_path)
+    assert goals == [8]
+    assert world.done == 2
+    assert "Für das nächste Gebiet fehlt AFK Stage 30, spiele ab Stage 23" in notes
+
+
+def test_stages_are_tried_only_once(game, tmp_path, monkeypatch):
+    world, goals = locked(game, monkeypatch, wins=3)
+    notes = run(game, tmp_path)
+    assert goals == [8]
+    assert world.done == 0
+    assert "fehlt AFK Stage 30, geschafft ist 25" in notes[-1]
+
+
+def test_stages_can_be_switched_off(game, tmp_path, monkeypatch):
+    _, goals = locked(game, monkeypatch, wins=8)
+    assert "fehlt AFK Stage 30" in run(game, tmp_path, stages_freispielen=False)[-1]
+    assert goals == []
+
+
+def test_other_conditions_are_left_to_the_player(game, tmp_path):
+    world = World(game, ["nichts"])
+    plain = world.texts
+    game.screens["overview"]["texts"] = lambda: [*plain(), *CONDITIONS[:2], ("Reach Level 60", 381, 849)]
+    assert "noch gesperrt" in run(game, tmp_path)[-1]
+
+
+def test_bright_ground_is_no_button():
+    from afkbot.vision import Screen
+
+    image = np.full((1920, 1080, 3), 210, np.uint8)
+    assert not story.usable(Screen(image))
+    image[:] = 60
+    cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+    assert story.usable(Screen(image))

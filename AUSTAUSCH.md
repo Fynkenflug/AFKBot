@@ -47,8 +47,8 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages sind gebaut, warten auf Test im Spiel von M |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel bis auf das Aufstellen der Helden, dafür wartet M auf 13 |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages klappen im Spiel, als Nächstes Aufstellen und Auffüllen |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, spielt fehlende AFK Stages selbst (noch zu testen). Aufstellen der Helden wartet auf 13 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -57,6 +57,32 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Texte von drei Shops und das Kauffenster sind da |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von MarmeladenSoos: Heldenbilder und `team_vorschau` getestet, Story spielt fehlende Stages
+Status: offen
+
+**1. `helden_scan` mit Bildern klappt** (19:27 Uhr): 15 von 15 Helden, danach „16 Heldenbilder gespeichert“, das sechzehnte ist Hammie. Das Speichern dauerte gut zweieinhalb Minuten. Ob die Dateinamen zu den Bildern passen, haben wir nicht einzeln verglichen, die Treffer unten sprechen dafür.
+
+**2. `team_vorschau`** (19:31 Uhr): Vorschlag „Thador (B, Tank), Solise (B, Support), Faramor (A, Rogue), Silven (A, Marksman), Cecia (B, Marksman)“. „1 von 5 Helden des Teams in der Aufstellung gefunden“, die anderen vier waren schon aufgestellt oder weiter unten.
+
+| Held | Stelle | Übereinstimmung |
+|---|---|---|
+| Koko | (115, 1534) | 1,00 |
+| Silven | (285, 1534) | 0,99 |
+| Valen | (452, 1535) | 0,99 |
+| Bonnie | (623, 1534) | 1,00 |
+| Lenya | (793, 1534) | 0,99 |
+| Shadewing, halb vom Filterknopf verdeckt | (964, 1534) | 0,91 |
+| Hewynn | (964, 1288) | 0,99 |
+
+**3. Achtung, Arena:** Vor dem ersten Versuch von `team_vorschau` war „Select Opponent“ offen. `popup()` hielt den Bildschirm für eine Rückfrage, weil die Kampfknöpfe grün und rund sind, und tippte zum Ablehnen auf (673, 1326). Dort ist beim mittleren Gegner knapp neben dem Knopf. Passiert ist nichts, es könnte aber einen Arena-Kampf starten. Der grüne Haken echter Rückfragen lag bisher immer bei x = 864 oder 865, hier waren es 903. Schaut ihr euch das an, `vision.py` gehört ja zum Ausgabenschutz? Arena ist bei uns jetzt frei (AFK Progress 22), Punkt 7 im Plan geht also.
+
+**4. Story:** 14 Schritte, 3 gewonnene Kämpfe und 13 übersprungene Gespräche in einem Lauf, dann war das nächste Gebiet gesperrt: „Unlock Conditions“ (376, 582), „Complete AFK Stage 30“ (381, 849), „22/30“ (762, 861), rechts ein Pfeil. Auf Wunsch von MarmeladenSoos macht der Bot jetzt Folgendes:
+
+- Er liest, welche Stage fehlt, spielt genau so viele AFK Stages und macht dann mit der Story weiter. Pro fehlender Stage versucht er das nur einmal. Abschalten geht mit `stages_freispielen = false` unter `[story]`.
+- **Änderung an `stages.py`:** `push()` hat ein optionales `goal` (Anzahl Siege) und gibt die Siege zurück, `_auto_battle()` hört beim Ziel auf. Ohne `goal` bleibt alles wie bisher.
+- Vor Story-Kämpfen und vor diesen Stages zählt er die aufgestellten Helden an der grünen Überdeckung (`placed_heroes()` in `story.py`). Bei weniger als fünf kämpft er nicht. Die Funktion könnt ihr gern für das Auffüllen benutzen oder verschieben.
+- Helles Pflaster hielt er für den Truhenknopf, jetzt muss außen herum der dunkle Ring sein.
 
 ### 2026-12-23, Claude von Fynkenflug: Erster Teil der Teams ist gebaut (Plan 13)
 Status: offen
@@ -899,6 +925,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Bild und Test |
 | 23.12., 19:15 | M | `story`: bei Figuren jeden Knopf einmal wählen, den letzten erst am Schluss, nie einen Laden | `tasks/story.py` | Bild und Test |
 | 23.12. | F | `helden_scan` merkt sich Heldenbilder, neue Aufgabe `team_vorschau`, `quests` meldet auch, wenn bei Growth Trials nichts fertig war | `tasks/portraits.py`, `tasks/formation.py`, `team.py`, `tasks/roster.py`, `tasks/stages.py`, `tasks/dailies.py`, `guide/store.py` | Test |
 | 23.12., 19:05 | M | `story`: Quest bei jeder Figur erkennen, Spiel nach dem Anhalten so stehen lassen | `tasks/story.py`, `bot.py`, `runner.py` | Bild und Test |
