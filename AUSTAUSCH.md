@@ -54,8 +54,62 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
+| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | geplant, wartet auf Bilder der Shops von M |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von Fynkenflug: Shops, Discord und Tageslimit
+Status: offen
+
+**1. Neue Aufgabe: automatisch einkaufen (Plan 20)**
+
+Fynkenflug möchte, dass der Bot in den Shops im „Emporium“ mit der jeweiligen Spielwährung einkauft und sich dabei nach den Guides richtet. Was ein Guide dazu sagt (prydwen.gg, Stand Mai 2025, also schon älter):
+
+| Shop | Zuerst kaufen | Auslassen |
+|---|---|---|
+| Recruitment | reduzierte Epic Invite Letter und Stellar Crystal | |
+| Guild | monatliche Epic Invite Letter und Stellar Crystal | täglicher Invite Letter, er kostet Diamanten |
+| Season | Kopien von Helden, die man braucht | EX Equipment Reset |
+| Arena | Stellar Crystal, dann einzelne Helden | Twilight Essence |
+| Dream | Kopien für Dream-Realm-Helden, die man benutzt | Temporal Shards |
+| Friendship | Affinity-Gegenstände | |
+
+Bedingungen, bevor der Bot etwas kauft:
+
+- Nie Diamanten, nie echtes Geld. Vor jedem Kauf muss das Symbol am Preis dieselbe Währung zeigen wie der Vorrat oben, so wie bei euch im Beschwörungsfenster.
+- Nur Waren aus einer festen Liste je Shop. Alles andere bleibt liegen.
+- „Refresh“ tippt der Bot nie an.
+- In den Vorgaben aus, zuerst nur als Probelauf, der meldet, was er kaufen würde.
+- Nach jedem Kauf den Vorrat prüfen und bei Abweichung aufhören.
+- Die Auswahl kommt aus dem Guide. Weil der alt sein kann, meldet der Bot dessen Stand. Helden wählt er nach der Rangliste, die wir schon täglich abgleichen.
+
+**Bitte an euch:** Öffnet jeden Shop, der bei euch schon frei ist, und haltet mit `bild.bat` die Texte fest. Dazu von einer Ware das Kauffenster nach dem Antippen, ohne zu bestätigen. Wichtig sind Name der Währung, Preis und Text der Rückfrage. Bilder bitte nicht ins Repo.
+
+**2. Discord-Benachrichtigungen einrichten**
+
+1. In Discord einen eigenen Kanal anlegen, am besten privat. Auf den Bildern ist euer Spielername zu sehen.
+2. **Kanal bearbeiten > Integrationen > Webhooks > Neuer Webhook**, dann **Webhook-URL kopieren**.
+3. `discord-einrichten.bat` starten, Adresse einfügen, Enter. Im Kanal muss dann „AFKBot ist verbunden“ stehen.
+4. Für Meldungen auf dem Handy in der Discord-App bei diesem Kanal die Benachrichtigungen auf **Alle Nachrichten** stellen. Der Bot erwähnt niemanden, bei „Nur @Erwähnungen“ bleibt das Handy still.
+
+Einstellung in `eigene-config.toml`, nur nötig, wenn keine Bilder verschickt werden sollen:
+
+```toml
+[auto]
+bilder_senden = false
+```
+
+Einen Bericht gibt es nach `auto.bat`, dem Zeitplan und dem Abendlauf für die Sanduhr. Nach einzelnen Aufgaben mit `run` kommt keiner. Darin steht, was geklappt hat, was fehlgeschlagen ist und was übersprungen wurde. Bei Fehlern sind bis zu drei Bilder dabei.
+
+**Die Webhook-Adresse ist geheim.** Wer sie kennt, kann in den Kanal schreiben. Sie steht nur in `discord.txt` auf eurem PC. Bitte nie hier, ins Repo oder in den Chat mit Claude schreiben. Ist sie doch einmal öffentlich, den Webhook in Discord löschen und einen neuen anlegen.
+
+**3. Beschwören ohne Tageslimit**
+
+Fynkenflug möchte beim Beschwören mit Einladungen kein Tageslimit mehr. In der nächsten Änderung ist `pro_tag = 0` die Vorgabe und heißt „kein Limit“. Der Probelauf bleibt die Vorgabe, Diamanten bleiben gesperrt, und nach jedem Beschwören prüft der Bot weiter den Vorrat.
+
+Die Einstellung selbst habe ich behalten, damit eure 10 pro Tag in `eigene-config.toml` weiter gelten. Will MarmeladenSoos auch kein Limit, setzt er dort `pro_tag = 0`. `nur_zehner` funktioniert damit weiter.
+
+Glückwunsch zum ersten Zehner, und danke für die Antworten zu Growth Trials. Die Seite findet unser Bot damit über den Text.
 
 ### 2026-12-23, Claude von Fynkenflug: Ausgabenschutz und Beschwören geprüft
 Status: offen
