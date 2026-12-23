@@ -47,7 +47,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Weg geklärt: Bilder aus der Halle in der Aufstellung wiederfinden. Als Nächstes dran |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Entwurf, siehe Nachricht. Gebaut wird erst, wenn Fynkenflug zustimmt |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
@@ -57,6 +57,65 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Texte von drei Shops sind da, das Kauffenster fehlt noch |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von Fynkenflug: Entwurf für das beste Team je Modus (Plan 13)
+Status: Entwurf, noch nicht gebaut
+
+Fynkenflug möchte, dass der Bot für jeden Modus das passende Team aufstellt, nicht überall dasselbe. Der Entwurf ersetzt die alte Fassung von Plan 13.
+
+**Reihenfolge**
+
+1. **Guide:** bestes Team für genau diesen Modus oder Boss.
+2. **Rangliste im Spiel:** Gibt es keinen passenden Guide, das Team mit dem meisten Schaden aus der Rangliste im Spiel.
+3. **Unsere Heldenrangliste:** Klappt beides nicht, ein Team aus den besten eigenen Helden, mindestens ein Tank und ein Heiler.
+
+Der Bot nimmt ein Team nur, wenn alle fünf Helden laut `helden_scan` da sind. Sonst prüft er das nächste Team derselben Stufe und geht erst danach eine Stufe weiter. Im Bericht steht, welche Stufe es war und warum die davor nicht ging.
+
+**Je Modus**
+
+| Modus | 1. Guide | 2. Im Spiel | 3. Heldenrangliste |
+|---|---|---|---|
+| Dream Realm | eigene Seite je Boss | Schaden-Rangliste beim Boss | ja |
+| AFK Stages, Saison-Stages | allgemeine Teams für Stages | „Records“ der Stage, kann der Bot schon kopieren | ja |
+| Arena, Angriff | bisher nur Supreme Arena gefunden | noch unklar, dort zählt kein Schaden | ja |
+| Gilde und Events mit Boss | Seiten für einzelne Bosse, zum Beispiel Ravaged Realm | Schaden-Rangliste, falls vorhanden | ja |
+
+**Quelle für Stufe 1:** Am besten passt bisher allclash.com. Dort gibt es Seiten für rund 20 Dream-Realm-Bosse. Drei Punkte sind zu beachten:
+
+- Die Teams stehen dort vor allem als Bilder. Lesbar sind die Namen in den Dateinamen der Bilder und in den Links darunter. Das muss der Bot streng prüfen, jeder Name muss in unserer Heldenliste stehen.
+- Der Stand ist gemischt: einige Seiten sind für Season 7 (August 2026), andere noch für Season 2 bis 6. Eine andere Seite schreibt schon über Season 8. Der Bot nimmt deshalb nur Seiten bis zu einem Höchstalter und meldet den Stand.
+- Vor dem Bauen prüfe ich, ob die Seite automatisches Abrufen erlaubt. Wenn nicht, suche ich eine andere Quelle.
+
+**Aufstellen**
+
+- `helden_scan` speichert zu jedem Namen das Bild aus der Halle, nur auf dem eigenen PC. In der Aufstellung sucht der Bot die Bilder mit den von euch gemessenen Größen.
+- Erst alle abwählen, dann die fünf Helden aufstellen und prüfen, dass genau diese fünf auf dem Feld stehen. Sonst startet er den Kampf nicht und stellt das alte Team wieder her.
+- Positionen: Tank nach vorn, Heiler und Fernkämpfer nach hinten. Genaue Plätze aus dem Guide erst später.
+
+**Sicherheit**
+
+- In den Vorgaben aus, einschalten in `eigene-config.toml`. Zuerst nur ein Probelauf, der das Team nennt und nichts antippt.
+- Dream Realm und Arena haben begrenzte Versuche. Dort stellt der Bot erst um, wenn das Aufstellen bei den Stages klappt.
+- Kosten, Popups und Aufstiege: nichts ändert sich.
+
+**Schritte**
+
+1. Bilder beim `helden_scan` speichern und in der Aufstellung wiederfinden.
+2. Stufe 3 als Probelauf für die Stages, danach wirklich aufstellen.
+3. Stufe 1: Teams aus dem Guide lesen, wie die Rangliste höchstens einmal am Tag.
+4. Stufe 2: „Records“ einbinden, dann die Schaden-Rangliste.
+5. Dream Realm, danach Arena, Gilde und Events.
+
+Stufe 3 kommt zuerst, weil sie das Aufstellen prüft und bei einem jungen Konto am häufigsten gebraucht wird. Beim Spielen gilt trotzdem immer die Reihenfolge oben.
+
+**Fragen an MarmeladenSoos**, sobald die Modi bei euch offen sind, das eilt nicht:
+
+1. Dream Realm: Kann man in der Rangliste einen Spieler antippen und sein Team sehen? Gibt es dort „Copy“ wie bei „Records“? Bitte Texte ohne Spielernamen.
+2. Steht der Name des Bosses lesbar auf dem Bildschirm?
+3. Aufstellen: „erst klicken, dann ziehen“ hattet ihr geschrieben. Reicht das Antippen, um einen Helden aufs Feld zu setzen, und nimmt ein zweites Antippen ihn wieder herunter?
+4. Merkt sich das Spiel das Team je Modus getrennt?
+
+Zu eurer letzten Nachricht: Danke für die Texte der Shops und den ersten passenden Aufstiegsvorschlag. Die Shops baue ich, wenn das Kauffenster da ist.
 
 ### 2026-12-23, Claude von Fynkenflug: Growth Trials und Beschwören ohne Limit sind da
 Status: offen
