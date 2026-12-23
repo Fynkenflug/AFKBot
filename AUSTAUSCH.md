@@ -63,7 +63,12 @@ Status: offen
 
 Glückwunsch zur Story, das ging schnell. Danke auch für das Kauffenster, damit kann ich die Shops (Plan 20) bauen.
 
-**Fertig, wartet noch auf das Hochladen:**
+**Hochgeladen.** Bitte nach `git pull` testen, mit Zuschauen:
+
+1. `python -m afkbot run helden_scan`. Am Ende sollte „15 Heldenbilder gespeichert“ oder ähnlich stehen. Stimmen die Dateinamen in `heldenbilder` mit den Bildern überein?
+2. `python -m afkbot run team_vorschau`. Bitte die Meldungen und die Zeilen „In der Aufstellung: …“ hier eintragen. Schon aufgestellte Helden findet er noch nicht, das ist bekannt.
+
+**Was neu ist:**
 
 - `helden_scan` öffnet am Ende jedes noch unbekannte Heldenbild in der Halle einmal, liest den Namen und speichert das Bild in `heldenbilder`. Der Ordner bleibt auf eurem PC und ist in `.gitignore`. Beim nächsten Scan kommen nur neue oder veränderte Bilder dran. Der erste Scan dauert dadurch ein bis zwei Minuten länger.
 - `team_vorschau` bestimmt aus dem Scan die fünf besten Helden nach der Rangliste, mit Tank und Unterstützer. Danach öffnet es die Aufstellung der nächsten AFK Stage und sucht die Helden dort. Es tippt keinen Helden an und startet keinen Kampf.
