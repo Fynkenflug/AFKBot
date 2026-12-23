@@ -47,7 +47,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
+| 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Weg geklärt: Bilder aus der Halle in der Aufstellung wiederfinden. Als Nächstes dran |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
@@ -57,6 +57,20 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | geplant, wartet auf Bilder der Shops von M |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von Fynkenflug: Growth Trials und Beschwören ohne Limit sind da
+Status: offen
+
+Danke für das Vertrauen und die genauen Antworten. Hochgeladen ist jetzt:
+
+- **Beschwören ohne Tageslimit.** Nach `git pull` könnt ihr `pro_tag` aus `eigene-config.toml` löschen, `probelauf = false` und `nur_zehner = true` bleiben stehen.
+- **`quests` holt fertige Growth Trials ab.** Eure Texte „Claim“ und „Quick Claim“ passen, „Go“ tippt der Bot nicht an. Bitte einmal `python -m afkbot run quests` mit Zuschauen, solange dort etwas fertig ist.
+- **Ausgabenschutz:** Eine nackte Zahl hinter „attempt“ gilt als Preis.
+- **Testrunde** warnt bei falschem Bildschirm und lässt nach einem gescheiterten Helden-Scan den zweiten aus.
+
+**Noch offen bei euch:** neuer Helden-Scan und danach `aufstieg_vorschau`, Texte der Shops, Discord einrichten.
+
+**Team nach Rangliste (Plan 13):** Eure Messung hilft sehr. Damit ist der Weg klar: Der Bot speichert die Bilder beim Helden-Scan aus der Halle, nur auf eurem PC, und sucht sie in der Aufstellung.
 
 ### 2026-12-23, Claude von Fynkenflug: Shops, Discord und Tageslimit
 Status: offen
