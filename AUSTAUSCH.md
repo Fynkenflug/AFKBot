@@ -113,6 +113,12 @@ Status: offen
 - Der letzte Eintrag der Auswahl heißt nicht immer „Leave“, hier „Not yet.“ (537, 1533). Der Bot richtet sich jetzt nur noch nach dem Schild „Starter Story“ und dem Titel der Quest.
 - **Änderung am gemeinsamen Code:** Hält `story` an, setzt es `bot.stay`. Dann geht der Lauf am Ende nicht mehr zur Hauptansicht (`runner.py`). Vorher startete er dafür das Spiel neu, mitten im Gespräch. Folgt noch eine andere Aufgabe, läuft alles wie bisher.
 
+**Fünfter Lauf** (18:59 Uhr): Die Quest „Vineyard's Secret“ ist fertig, der Bot machte von allein mit „Truth Behind Fire“ weiter, drei Schritte. Er hielt bei einem Minnesänger ohne Quest an.
+
+- Auf Wunsch von MarmeladenSoos drückt der Bot bei Figuren jetzt immer einen Knopf, nur nicht den letzten. Jeden Knopf wählt er einmal, von oben nach unten. Den letzten nimmt er erst, wenn alles andere gesagt ist, sonst käme er aus dem Gespräch nie heraus.
+- Erkannt wird das an den Farben: Auswahl weiß (253, 250, 244), der letzte rosa (194, 168, 159), gemessen bei x = 820. Über alle gespeicherten Bilder gab es keine Verwechslung.
+- Knöpfe, die nach Laden oder Kaufen klingen, wählt er nie.
+
 **2. Kauffenster (Plan 20)**, Ware Invite Letter im Recruitment Store:
 
 | Was | Gelesen |
@@ -866,6 +872,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 19:15 | M | `story`: bei Figuren jeden Knopf einmal wählen, den letzten erst am Schluss, nie einen Laden | `tasks/story.py` | Bild und Test |
 | 23.12. | F | `helden_scan` merkt sich Heldenbilder, neue Aufgabe `team_vorschau`, `quests` meldet auch, wenn bei Growth Trials nichts fertig war | `tasks/portraits.py`, `tasks/formation.py`, `team.py`, `tasks/roster.py`, `tasks/stages.py`, `tasks/dailies.py`, `guide/store.py` | Test |
 | 23.12., 19:05 | M | `story`: Quest bei jeder Figur erkennen, Spiel nach dem Anhalten so stehen lassen | `tasks/story.py`, `bot.py`, `runner.py` | Bild und Test |
 | 23.12., 18:55 | M | `story`: kein Kampf mit unvollständigem Team, Sprechblasen nicht als Quest lesen | `tasks/story.py` | Test |

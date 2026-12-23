@@ -1,7 +1,7 @@
 """Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
 
-Der Bot löst keine Rätsel und wählt keine Antworten. Spricht er eine Figur an, tippt er in ihrer
-Auswahl nur auf die verfolgte Quest. Geht es nicht weiter oder kommt ein
+Der Bot löst keine Rätsel. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
+Reihe nach die anderen Knöpfe. Den letzten zum Gehen nimmt er erst, wenn alles andere gesagt ist. Geht es nicht weiter oder kommt ein
 unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
 Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
 """
@@ -31,6 +31,8 @@ SKIP_QUESTION = "Are you sure you want to skip this part of the story line"
 INCOMPLETE = "Your formation is incomplete"
 TELEPORT_QUESTION = "Teleport to the Waystone closest to the target"
 REMIND = re.compile(r"^Don't remind for \d+ days\s*", re.I)
+# Knöpfe, hinter denen ein Laden stecken könnte
+TRADE = re.compile(r"shop|store|trade|\bbuy|purchas|\bpay|\bsell|donat|exchange|diamond|\bgold\b", re.I)
 MAX_CHESTS = 5  # Truhen an einer Stelle
 WORLD = (slice(260, 1100), slice(150, 930))
 MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
@@ -49,6 +51,8 @@ class Story:
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
         self.quest: tuple[str, ...] = ()
+        self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
+        self.talked_out = False  # bei der Figur hier ist alles gesagt
         self.idle = self.events = self.unknown = 0
         self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
 
@@ -84,7 +88,25 @@ class Story:
                 self._event("Kampf gewonnen")
             bot.tap(close, wait=3)
             return True
-        return False
+        return self._choose(screen)
+
+    def _choose(self, screen: Screen) -> bool:
+        """Wählt bei einer Figur den nächsten Knopf, der noch nicht dran war, und nie einen Laden."""
+        options, way_out = choices(screen)
+        if not options and way_out is None:
+            return False
+        new = [ln for ln in options if ln.text not in self.said and not TRADE.search(ln.text)]
+        if new:
+            self.said.add(new[0].text)
+            self.bot.tap(new[0], wait=3)
+            self._event(f"Im Gespräch gewählt: {new[0].text}")
+        elif way_out:
+            self.talked_out = True
+            self.bot.tap(way_out, wait=3)
+            self._event(f"Alles gesagt, gehe weiter: {way_out.text}")
+        else:
+            raise Stuck("In diesem Gespräch führt kein Knopf weiter")
+        return True
 
     def _answer(self, screen: Screen, popup: Popup) -> None:
         bot = self.bot
@@ -143,10 +165,11 @@ class Story:
         self.bot.tap_point(TRACK, "Track", wait=2)
         if self._walk():
             self.idle = self.chests_here = 0
+            self.talked_out = False
         after = self.bot.look()
         if not after.is_overview():
             return
-        if usable(after):
+        if usable(after) and not self.talked_out:
             self.bot.tap_point(USE, "Track", wait=3)
             self._event("Knopf am Ziel benutzt")
             if not self.bot.look().is_overview():
@@ -195,6 +218,8 @@ class Story:
             if self.quest:
                 self.steps += 1
             self.quest, self.events, self.idle = text, 0, 0
+            self.said.clear()
+            self.talked_out = False
             log.info("Story: %s", " | ".join(text))
 
     # ---- Grenzen ----
@@ -232,11 +257,38 @@ def _quest_entry(screen: Screen, quest: tuple[str, ...] = ()) -> Line | None:
     return None
 
 
+def choices(screen: Screen) -> tuple[list[Line], Line | None]:
+    """Die Knöpfe im Gespräch mit einer Figur und davon getrennt der letzte zum Gehen.
+
+    Auswahlknöpfe sind weiß, der letzte ist rosa. Fehlt ein rosa Knopf, zählt der unterste weiße
+    als letzter, denn auch den soll der Bot nicht zuerst nehmen.
+    """
+    if screen.is_overview() or stages.is_defeat(screen) or stages.in_battle(screen):
+        return [], None
+    options, way_out = [], None
+    for line in sorted(screen.lines, key=lambda ln: ln.y):
+        if not (1150 < line.y < 1800 and line.left > 150 and 480 < line.x < 620):
+            continue
+        # Rechts neben dem Text ist die Farbe des Knopfs zu sehen, über und unter ihm der Hintergrund.
+        inside = screen.image[line.y - 25 : line.y + 26, 850:950].reshape(-1, 3)
+        outside = screen.image[line.y + 62 : line.y + 66, 850:950].reshape(-1, 3)
+        blue, green, red = np.median(inside, axis=0)
+        if np.median(outside, axis=0)[2] > 225 or inside.std(axis=0).max() > 12:
+            continue
+        if red > 246 and blue > 236:
+            options.append(line)
+        elif 180 < red < 208 and 20 < red - blue < 50 and green < red - 15:
+            way_out = line
+    if way_out is None and len(options) >= 2:
+        way_out = options.pop()
+    return (options, way_out) if way_out else ([], None)
+
+
 def _in_story(screen: Screen) -> bool:
     """Mitten in der Story: Gespräch, Auswahl bei einer Figur oder Sieg."""
     if screen.is_overview():
         return False
-    talking = screen.find("Skip", region=SKIP_AREA) or _quest_entry(screen)
+    talking = screen.find("Skip", region=SKIP_AREA) or _quest_entry(screen) or choices(screen)[1]
     return bool(talking or screen.find("Victory Rewards", contains=True))
 
 

@@ -285,3 +285,75 @@ def test_speech_bubble_is_not_part_of_the_quest():
         Line("Lord Franz, and we'll act accordingly.", 650, 560, 340),
     ]
     assert story.quest_text(Screen(np.zeros((1920, 1080, 3), np.uint8), lines)) == ("Vineyard's Secret",)
+
+
+WHITE, PINK, SHADOW = (244, 250, 253), (159, 168, 194), (193, 202, 206)
+
+
+def paint(image, buttons):
+    """Malt die Knöpfe einer Figur in den Farben des echten Spiels. Der letzte ist rosa."""
+    image[1300:1870] = (221, 231, 236)
+    for number, (_, _, y) in enumerate(buttons):
+        image[y - 56 : y + 50, 15:1060] = PINK if number == len(buttons) - 1 else WHITE
+        image[y + 50 : y + 70, 15:1060] = SHADOW
+
+
+class Minstrel:
+    """Eine Figur ohne Quest. Nach jeder Antwort kommt dieselbe Auswahl wieder."""
+
+    def __init__(self, game, *options):
+        self.game, self.picked = game, []
+        texts = [*options, "Leave"]
+        self.buttons = [(text, 545, 1267 + 132 * i) for i, text in enumerate(texts)]
+        actions = {(545, y): lambda text=text: self.pick(text) for text, _, y in self.buttons}
+        game.add("minstrel", [("Minstrel", 265, 1105), ("Oddly poetic or just odd?", 543, 1200)], actions)
+        plain, read = game.screenshot, game.read
+
+        def screenshot():
+            image = plain()
+            if game.state == "minstrel" and not game.popup:
+                paint(image, self.buttons)
+            return image
+
+        def words(image):
+            if game.state == "minstrel" and not game.popup:
+                return [Line(t, x, y, 314) for t, x, y in self.buttons]
+            return read(image)
+
+        game.screenshot, game.read = screenshot, words
+
+    def pick(self, text):
+        self.picked.append(text)
+        if text == "Leave":
+            self.game.state = "overview"
+
+
+@pytest.mark.parametrize(
+    "options", [["What is that you are singing?"], ["Who are you?", "Where am I?", "Why?"]]
+)
+def test_every_button_is_used_before_the_last_one(game, tmp_path, options):
+    """Beim Minnesänger blieb der Bot stehen. Gewünscht: immer einen Knopf, nur nicht den letzten."""
+    world = World(game, ["minstrel"])
+    figure = Minstrel(game, *options)
+    game.state = "minstrel"
+    notes = run(game, tmp_path)
+    assert figure.picked[: len(options) + 1] == [*options, "Leave"]
+    assert "Rätsel" in notes[-1]
+    assert world.done == 0
+
+
+def test_answer_that_moves_the_story_on(game, tmp_path):
+    world = World(game, ["minstrel", "nichts"])
+    figure = Minstrel(game, "What is that you are singing?")
+    game.screens["minstrel"]["actions"][(545, 1267)] = lambda: (figure.picked.append("Frage"), world.next())
+    run(game, tmp_path)
+    assert figure.picked == ["Frage"]
+    assert world.done == 1
+
+
+def test_shops_are_never_chosen(game, tmp_path):
+    World(game, ["minstrel"])
+    figure = Minstrel(game, "Show me your shop", "I want to buy something", "Hello!")
+    game.state = "minstrel"
+    run(game, tmp_path)
+    assert set(figure.picked) == {"Hello!", "Leave"}
