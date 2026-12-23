@@ -35,6 +35,7 @@ def put(image, icon, x, y):
 @pytest.fixture
 def tavern(game, monkeypatch):
     game.stock, game.summoned, game.cost_icon, game.tab = 14, [], letter, 609
+    game.hidden = 0  # so oft verdeckt nach dem Beschwören ein Hinweis den Vorrat
     game.costs = {1: "1", 10: "10"}
     game.screens["overview"]["actions"][(310, 1830)] = "house"
     game.add("house", [("Noble Tavern", 390, 554), ("Emporium", 227, 1007)], {(390, 554): "tavern"})
@@ -70,6 +71,9 @@ def tavern(game, monkeypatch):
     def read(image):
         if image.shape[:2] == (1920, 1080):
             return full(image)
+        if image.shape[1] == 95 * 3 + 240 and game.summoned and game.hidden:
+            game.hidden -= 1
+            return []
         texts = {95: str(game.stock), 55: game.costs[1], 50: game.costs[10]}
         return [Line(texts[(image.shape[1] - 240) // 3], 100, 50)]
 
@@ -171,3 +175,16 @@ def test_only_tens_needs_a_matching_limit(tavern, tmp_path):
     with pytest.raises(BotError, match="mindestens 10"):
         run(tavern, tmp_path, pro_tag=5, nur_zehner=True)
     assert tavern.taps == []
+
+
+def test_waits_until_the_hint_over_the_stock_is_gone(tavern, tmp_path):
+    """Nach der ersten echten Beschwörung lag "Covenant Letter Enhanced" darüber (23.12.2026)."""
+    tavern.hidden = 5
+    assert run(tavern, tmp_path, pro_tag=10, nur_zehner=True) == ["10 Mal mit Einladungen beschworen"]
+
+
+def test_supplement_with_diamonds_is_never_tapped(tavern, tmp_path):
+    tavern.stock, tavern.costs[10] = 4, "Supplement"
+    for tens in (True, False):
+        run(tavern, tmp_path, pro_tag=10, nur_zehner=tens)
+    assert 10 not in tavern.summoned

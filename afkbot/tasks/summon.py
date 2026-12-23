@@ -132,11 +132,19 @@ def _all_hero(screen: Screen) -> bool:
 
 def _check(bot: Bot, wanted: bool = True) -> tuple[Screen, int]:
     """Prüft Fenster und Reiter und liest den Vorrat an Einladungen."""
-    screen = bot.wait_until(lambda s: s if _in_tavern(s) and _all_hero(s) else None, timeout=10)
-    stock = _number(bot, screen, STOCK_NUMBER) if screen else None
-    if stock is None:
-        bot.save_debug("beschwoeren", screen)
+
+    def ready(screen: Screen) -> tuple[Screen, int] | None:
+        if not (_in_tavern(screen) and _all_hero(screen)):
+            return None
+        # Nach dem Beschwören verdeckt kurz ein Hinweis wie "Covenant Letter Enhanced" den Vorrat.
+        stock = _number(bot, screen, STOCK_NUMBER)
+        return None if stock is None else (screen, stock)
+
+    found = bot.wait_until(ready, timeout=20)
+    if found is None:
+        bot.save_debug("beschwoeren")
         raise BotError("Einladungen nicht sicher lesbar, beschwöre nichts. Bild siehe Ordner debug.")
+    screen, stock = found
     if stock == 0 and wanted:
         raise NotAvailable("Keine Einladungen vorhanden")
     return screen, stock
@@ -205,7 +213,7 @@ def _leave_result(bot: Bot) -> None:
         screen = bot.look()
         if _in_tavern(screen):
             return
-        if step < 5:  # die Bildschirme sind noch unbekannt, die Bilder helfen beim Verbessern
+        if step < 5:  # die Bilder helfen, falls ein neuer Bildschirm dazwischenkommt
             bot.save_debug("beschwoeren_ergebnis", screen)
         if screen.popup():
             if bot.handle_popup(screen) is not PopupResult.CLOSED:
