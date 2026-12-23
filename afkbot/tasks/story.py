@@ -25,7 +25,11 @@ TRACK_AREA = (0.6, 0.7, 0.85, 0.82)
 USE = (540, 1226)  # großer runder Knopf zum Reden, Öffnen oder Kämpfen
 SKIP_AREA = (0.8, 0.9, 1.0, 1.0)
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
+USE_LABEL = (0.35, 0.665, 0.65, 0.7)
 SKIP_QUESTION = "Are you sure you want to skip this part of the story line"
+TELEPORT_QUESTION = "Teleport to the Waystone closest to the target"
+REMIND = re.compile(r"^Don't remind for \d+ days\s*", re.I)
+MAX_CHESTS = 5  # Truhen an einer Stelle
 WORLD = (slice(260, 1100), slice(150, 930))
 MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
 MAX_WALK = 90
@@ -44,7 +48,7 @@ class Story:
         self.bot = bot
         self.quest: tuple[str, ...] = ()
         self.idle = self.events = self.unknown = 0
-        self.fights = self.skips = self.steps = 0
+        self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
 
     def play(self, end: float, max_fights: int) -> str:
         while self.bot.clock() < end:
@@ -65,11 +69,15 @@ class Story:
         if popup := screen.popup():
             # Unter der Frage steht eine Zusammenfassung der Story. Darin dürfen Zahlen und Wörter wie
             # "gold" vorkommen, deshalb zählt nur die Frage selbst. Ein Symbol wäre ein Preis.
-            question = popup.text.split("?")[0]
-            if matches(question, SKIP_QUESTION) and not popup.icon and not PRICE.search(popup.text):
+            question = REMIND.sub("", popup.text).split("?")[0]
+            free = not popup.icon and not PRICE.search(popup.text)
+            if free and matches(question, SKIP_QUESTION):
                 bot.tap(popup.confirm, wait=3)
                 self.skips += 1
                 self._event("Gespräch übersprungen")
+            elif free and matches(question, TELEPORT_QUESTION) and popup.text.rstrip().endswith("?"):
+                bot.tap(popup.confirm, wait=8)
+                self._event("Zum nächsten Wegstein teleportiert")
             elif bot.handle_popup(screen, NETWORK_POPUPS) is PopupResult.COSTS:
                 raise Stuck("Das Spiel fragt nach einer Ausgabe")
             else:
@@ -115,9 +123,11 @@ class Story:
         self._read_quest(screen)
         if screen.find("Track", region=TRACK_AREA) is None:
             raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+        if self._open_chest(screen):
+            return
         self.bot.tap_point(TRACK, "Track", wait=2)
         if self._walk():
-            self.idle = 0
+            self.idle = self.chests_here = 0
         after = self.bot.look()
         if not after.is_overview():
             return
@@ -130,6 +140,22 @@ class Story:
         self.idle += 1
         if self.idle >= MAX_IDLE:
             raise Stuck("'Track' bringt uns nicht weiter, vielleicht ein Rätsel")
+
+    def _open_chest(self, screen: Screen) -> bool:
+        """Truhen nimmt der Bot mit, bevor er weiterläuft. Ihr Knopf hat als einziger keinen Text."""
+        chest = usable(screen) and not screen.find_all("", region=USE_LABEL, contains=True)
+        if not chest or self.chests_here >= MAX_CHESTS:
+            return False
+        self.chests_here += 1
+        self.bot.tap_point(USE, "Track", wait=3)
+        after = self.bot.look()
+        if self.chests == 0:
+            self.bot.save_debug("story_truhe", after)
+        if not after.is_overview() and not after.find("Tap to", "Skip", contains=True) and not after.popup():
+            self.bot.back()  # Belohnungsfenster ohne lesbaren Hinweis
+        self.chests += 1
+        log.info("Truhe geöffnet")
+        return True
 
     def _walk(self) -> bool:
         """Wartet, bis die Figur steht. Sagt, ob sie überhaupt gelaufen ist."""
@@ -218,6 +244,8 @@ def run(bot: Bot) -> None:
         reason = f"{stop}. Bitte hier selbst weiterspielen, Bild siehe Ordner debug"
         bot.save_debug("story")
     bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")
+    if story.chests:
+        bot.note(f"{story.chests} Mal eine Truhe angetippt")
     if story.quest:
         bot.note("Stand: " + " | ".join(story.quest))
     bot.note(reason)

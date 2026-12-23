@@ -48,7 +48,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Entwurf, siehe Nachricht. Gebaut wird erst, wenn Fynkenflug zustimmt |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | gebaut, an echten Bildern geprüft, wartet auf den ersten Lauf im Spiel |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | erster Lauf im Spiel zur Hälfte geklappt, Teleport und Truhen ergänzt |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -68,6 +68,11 @@ Status: offen
 - Gespräch: „Skip“ (997, 1851), danach die Frage „Are you sure you want to skip this part of the story line?“ mit einer Zusammenfassung darunter. Die steht **nicht** in `HARMLESS`: Nur `story` bestätigt sie, und nur ohne Symbol im Text. In der Zusammenfassung dürfen Zahlen und Wörter wie „gold“ vorkommen, dort würde der allgemeine Schutz ablehnen.
 - Kampf mit der Aufstellung, die gerade gewählt ist: „Battle“ (633, 1789). Sieg: „Victory Rewards“ und „Tap to close“ (540, 1770).
 - Der Bot hält an, speichert das Bild `story` und meldet sich: bei einer Niederlage, bei Rätseln, Antworten zum Auswählen und unbekannten Bildschirmen, und wenn sich trotz vieler Ereignisse der Text der Quest nicht ändert. Grenzen: 20 Minuten und 20 Kämpfe pro Lauf.
+
+**Erster Lauf im Spiel** (18:29 Uhr): Hinlaufen, Kampf, Sieg und Gespräch überspringen klappen, die Quest ging einen Schritt weiter. Zwei Stellen sind korrigiert:
+
+- „Teleport to the Waystone closest to the target?“ lehnte der Bot jedes Mal ab und blieb in der Höhle. `story` bestätigt die Frage jetzt, wieder nur ohne Symbol und nur, wenn nach dem Fragezeichen nichts mehr steht. „Don't remind for 7 days“ kreuzt er nicht an.
+- Truhen ließ er liegen, weil er sofort „Track“ antippte. Jetzt öffnet er sie vorher. Ihr Knopf ist an derselben Stelle wie „Battle“, hat aber keinen Text.
 
 **2. Kauffenster (Plan 20)**, Ware Invite Letter im Recruitment Store:
 
@@ -822,7 +827,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 23.12., 18:45 | M | Neue Aufgabe `story`: hinlaufen, Gespräche überspringen, kämpfen, bei Rätseln anhalten | `tasks/story.py`, `tasks/__init__.py`, `tasks/stages.py`, `config.py`, `config.toml`, `README.md` | Bild und Test |
+| 23.12., 18:40 | M | `story`: Teleport zum nächsten Wegstein bestätigen, Truhen vor dem Weiterlaufen öffnen | `tasks/story.py` | Bild und Test |
+| 23.12., 18:27 | M | Neue Aufgabe `story`: hinlaufen, Gespräche überspringen, kämpfen, bei Rätseln anhalten | `tasks/story.py`, `tasks/__init__.py`, `tasks/stages.py`, `config.py`, `config.toml`, `README.md` | Bild und Test |
 | 23.12. | F | `beschwoeren`: kein Tageslimit in den Vorgaben, `pro_tag` bleibt freiwillig | `tasks/summon.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
 | 23.12. | F | `quests` holt fertige Growth Trials ab, nackte Zahl hinter „attempt“ gilt als Preis, Testrunde erkennt falsche Bildschirme | `tasks/dailies.py`, `bot.py`, `testround.py`, `tasks/stages.py`, `README.md` | Test |
 | 23.12., 18:10 | M | Helden-Scan: Name notfalls aus dem ganzen Bild lesen und bei Misserfolg ins Protokoll schreiben | `tasks/roster.py` | Bild |

@@ -55,7 +55,9 @@ class World:
         game.screenshot = screenshot
 
     def texts(self):
-        return [*BAR, ("Starter Story", 759, 361), ("Vineyard's Secret", 840, 412),
+        label = self.at_goal and self.plan and self.plan[0] in ("kampf", "verloren", "talk", "puzzle")
+        button = [("Battle", 539, 1312)] if label and self.game.now >= self.walk_until else []
+        return [*BAR, *button, ("Starter Story", 759, 361), ("Vineyard's Secret", 840, 412),
                 (f"Investigate the West ({self.done}/9)", 848, 494), ("Track", 778, 1461)]  # fmt: skip
 
     def track(self):
@@ -145,3 +147,56 @@ def test_change_tells_walking_from_standing():
     still = np.full((1920, 1080, 3), 80, np.uint8)
     assert story.change(Screen(still), Screen(still + 3)) < story.MOVING
     assert story.change(Screen(still), Screen(still + 60)) > story.MOVING
+
+
+def test_teleport_is_confirmed_without_ticking_the_box(game, tmp_path):
+    """Der Bot lehnte die Frage immer wieder ab und blieb in der Höhle (23.12.2026)."""
+    world = World(game, ["talk", "nichts"])
+    track = game.screens["overview"]["actions"][story.TRACK]
+    question = "Don't remind for 7 days Teleport to the Waystone closest to the target?"
+    asked = []
+
+    def ask():
+        if not asked:
+            game.ask(question, then=lambda: asked.append(1))
+        else:
+            track()
+
+    game.screens["overview"]["actions"][story.TRACK] = ask
+    run(game, tmp_path)
+    assert game.confirmed[0] == question
+    assert world.done == 1
+
+
+@pytest.mark.parametrize("extra", [{"icon": True}, {"text": " Costs 20"}])
+def test_teleport_with_a_price_is_declined(game, tmp_path, extra):
+    World(game, ["nichts"])
+    text = story.TELEPORT_QUESTION + "?" + extra.pop("text", "")
+    game.screens["overview"]["actions"][story.TRACK] = lambda: game.ask(text, **extra)
+    run(game, tmp_path)
+    assert game.confirmed == []
+
+
+def test_chest_is_opened_before_walking_on(game, tmp_path):
+    world = World(game, ["reward", "talk", "nichts"])
+    world.at_goal = True
+    game.add("reward", [("Tap to close", 540, 1770)], {(540, 1770): world.next})
+    notes = run(game, tmp_path)
+    assert game.taps[0] == ("overview", *story.USE)
+    assert world.done == 2
+    assert "1 Mal eine Truhe angetippt" in notes
+
+
+def test_chest_without_effect_does_not_block_the_story(game, tmp_path):
+    world = World(game, ["talk", "nichts"])
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        if game.state == "overview" and not game.popup and not world.at_goal and world.plan == ["nichts"]:
+            cv2.circle(image, story.USE, 70, (225, 230, 232), -1)
+        return image
+
+    game.screenshot = screenshot
+    run(game, tmp_path)
+    assert game.taps.count(("overview", *story.USE)) < 12
