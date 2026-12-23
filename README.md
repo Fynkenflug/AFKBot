@@ -144,6 +144,7 @@ Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Kä
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
+- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel, holt Belohnungen ab und spielt Story und AFK Stages. Nach jedem Schritt entscheidet der Bot selbst, was als Nächstes dran ist. Am Ende steht in `spielbericht.txt`, was allein klappte und wo er Hilfe brauchte.
 - **Einen Bildschirm zeigen:** `bild.bat` speichert den aktuellen Bildschirm im Ordner `debug`.
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.

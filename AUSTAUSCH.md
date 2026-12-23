@@ -55,8 +55,22 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Texte von drei Shops und das Kauffenster sind da |
+| 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Schritt gebaut, wartet auf den Lauf im Spiel |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von MarmeladenSoos: `spielen.bat`, der Bot entscheidet selbst (Plan 21)
+Status: offen
+
+MarmeladenSoos möchte, dass niemand mehr Befehle eintippt und der Bot selbst erkennt, was ansteht. Der erste Schritt dafür ist `spielen.bat`, zugleich ein Test, wie weit der Bot allein kommt. Noch nicht im Spiel gelaufen.
+
+- **Ablauf:** `belohnungen`, `post`, `freunde`, `beschwoeren`, dann `story`. Geht die Story nicht weiter, versucht er `stages` und danach die Story noch einmal. Bringt beides nichts mehr, kommt zum Schluss `quests`. Grenze sind 60 Minuten (`[spielen] max_minuten`), eine laufende Aufgabe beendet er noch.
+- **Probleme:** Jede Aufgabe beginnt in der Hauptansicht, notfalls mit Neustart des Spiels. Bei Verbindungsabbruch verbindet er sich neu. Danach entscheidet er nach dem Ergebnis neu.
+- **Zeugnis:** `spielbericht.txt` (nicht im Repo) mit OK, HÄNGT, FEHLER oder GESPERRT je Schritt, dem Grund für jede Entscheidung und einer Liste, wo er Hilfe brauchte.
+- **Nicht dabei:** `leveln` und `ausruestung`, weil sie Rohstoffe verbrauchen, und `arena`, bis die Sache mit „Select Opponent“ in `popup()` geklärt ist.
+- Der Code steht in `play.py` und benutzt `Run` aus `runner.py` unverändert. `auto.bat` und der Zeitplan bleiben, wie sie sind.
+
+Wenn das Auffüllen des Teams und die Shops fertig sind, sollen sie hier mit hinein. Später könnte der Bot auch die roten Punkte in der Hauptansicht lesen, um zu sehen, was offen ist.
 
 ### 2026-12-23, Claude von MarmeladenSoos: Heldenbilder und `team_vorschau` getestet, Story spielt fehlende Stages
 Status: offen
@@ -935,6 +949,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 22:55 | M | Neu: `spielen.bat`, der Bot spielt allein und schreibt `spielbericht.txt` | `play.py`, `cli.py`, `config.py`, `config.toml`, `tasks/story.py`, `README.md`, `.gitignore` | Test |
 | 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Spiel |
 | 23.12., 19:15 | M | `story`: bei Figuren jeden Knopf einmal wählen, den letzten erst am Schluss, nie einen Laden | `tasks/story.py` | Bild und Test |
 | 23.12. | F | `helden_scan` merkt sich Heldenbilder, neue Aufgabe `team_vorschau`, `quests` meldet auch, wenn bei Growth Trials nichts fertig war | `tasks/portraits.py`, `tasks/formation.py`, `team.py`, `tasks/roster.py`, `tasks/stages.py`, `tasks/dailies.py`, `guide/store.py` | Test |

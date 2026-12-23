@@ -1,0 +1,160 @@
+"""Allein spielen: Der Bot entscheidet nach jedem Schritt selbst, was als Nächstes dran ist.
+
+Erst holt er ab, was bereitliegt, dann spielt er die Story. Kommt er dort nicht weiter, versucht er
+die AFK Stages und danach die Story noch einmal. Bringt beides nichts mehr, hört er auf und schreibt
+ein Zeugnis. Dabei sind nur Aufgaben, die keine Rohstoffe verbrauchen. Leveln und Ausrüsten gehören
+deshalb nicht dazu, die Arena erst, wenn sie im Spiel getestet ist.
+"""
+
+from __future__ import annotations
+
+import copy
+import logging
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from .bot import Bot
+from .runner import Result, Run, run_with_reconnect
+from .tasks import TASKS
+from .tasks.story import CALL_FOR_HELP
+
+log = logging.getLogger("afkbot")
+
+FILE = "spielbericht.txt"
+STORY_STEPS = r"Story: (\d+) Schritte"
+STORY_FIGHTS = r"(\d+) Kämpfe"
+STAGES = r"(\d+) Stages geschafft"
+FIRST = ("belohnungen", "post", "freunde", "beschwoeren")
+LAST = ("quests",)
+MAX_ROUNDS = 5
+
+
+@dataclass
+class Step:
+    result: Result
+    minutes: float
+    why: str
+
+    @property
+    def stuck(self) -> bool:
+        return any(CALL_FOR_HELP in note for note in self.result.notes)
+
+    @property
+    def grade(self) -> str:
+        if not self.result.ok:
+            return "FEHLER"
+        if self.result.skipped:
+            return "GESPERRT"
+        return "HÄNGT" if self.stuck else "OK"
+
+    def count(self, pattern: str) -> int:
+        """Eine Zahl aus den Meldungen, zum Beispiel wie viele Schritte die Story weiterging."""
+        found = re.search(pattern, "\n".join(self.result.notes))
+        return int(found[1]) if found else 0
+
+
+@dataclass
+class Game:
+    connect: Callable[[], Bot]
+    max_seconds: float
+    clock: Callable[[], float] = time.monotonic
+    steps: list[Step] = field(default_factory=list)
+    end_reason: str = "Test abgebrochen"
+
+    def __post_init__(self) -> None:
+        self.start = self.clock()
+
+    def left(self) -> float:
+        return self.max_seconds - (self.clock() - self.start)
+
+    def do(self, name: str, why: str) -> Step | None:
+        """Führt eine Aufgabe aus. Jede beginnt in der Hauptansicht, notfalls startet das Spiel neu."""
+        if self.left() <= 0:
+            return None
+        log.info("Entscheidung: %s, weil %s", TASKS[name][0], why)
+        begin = self.clock()
+        run = Run([name])
+        run_with_reconnect(run, self.connect, self.left(), clock=self.clock)
+        result = run.results.get(name) or Result(name, False, error=run.aborted or "nicht gestartet")
+        step = Step(result, (self.clock() - begin) / 60, why)
+        self.steps.append(step)
+        return step
+
+    def play(self) -> None:
+        for name in FIRST:
+            self.do(name, "das jeden Tag bereitliegt")
+        self.end_reason = self._story_and_stages()
+        for name in LAST:
+            self.do(name, "jetzt Quests fertig sein können")
+
+    def _story_and_stages(self) -> str:
+        why = "sonst nichts mehr offen ist"
+        for _ in range(MAX_ROUNDS):
+            story = self.do("story", why)
+            if story is None:
+                return "Zeit ist um"
+            steps = story.count(STORY_STEPS)
+            if story.grade == "OK" and steps:
+                why = "die Story gut vorangeht"
+                continue
+            stages = self.do("stages", "die Story gerade nicht weitergeht")
+            if stages is None:
+                return "Zeit ist um"
+            if not steps and not stages.count(STAGES):
+                return "Story und AFK Stages gehen beide nicht weiter"
+            why = "die Stages vielleicht etwas freigeschaltet haben"
+        return "genug Runden gespielt"
+
+
+def report(game: Game) -> str:
+    """Das Zeugnis: was allein klappte und wo der Bot Hilfe gebraucht hätte."""
+    tried = [s for s in game.steps if s.grade != "GESPERRT"]
+    good = sum(s.grade == "OK" for s in tried)
+
+    def total(pattern: str) -> int:
+        return sum(s.count(pattern) for s in game.steps)
+
+    lines = [
+        f"Spielbericht vom {datetime.now():%d.%m.%Y %H:%M}",
+        f"{(game.clock() - game.start) / 60:.0f} Minuten allein gespielt",
+        f"{good} von {len(tried)} Aufgaben ohne Hilfe geschafft",
+        f"Story: {total(STORY_STEPS)} Schritte",
+        f"Kämpfe in der Story: {total(STORY_FIGHTS)}",
+        f"AFK Stages: {total(STAGES)}",
+        f"Aufgehört, weil: {game.end_reason}",
+        "",
+        "Ablauf:",
+    ]
+    for step in game.steps:
+        lines.append(
+            f"[{step.grade}] {TASKS[step.result.name][0]} ({step.minutes:.0f} Min.), weil {step.why}"
+        )
+        lines += [f"    {text}" for text in filter(None, [step.result.error, *step.result.notes])]
+    problems = [s.result.error or s.result.notes[-1] for s in game.steps if s.grade in ("FEHLER", "HÄNGT")]
+    lines += ["", "Hier brauchte er Hilfe:"]
+    lines += [f"- {text}" for text in dict.fromkeys(problems)] or ["- nirgends"]
+    return "\n".join(lines) + "\n"
+
+
+def settings(config: dict) -> dict:
+    """Eigene Einstellungen, aber mit kürzeren Kämpfen und ohne fremde Aufstellungen zu kopieren."""
+    config = copy.deepcopy(config)
+    config["kampf"].update(auto_battle=True, bei_niederlage_aufhoeren=True)
+    config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 15)
+    return config
+
+
+def run(connect: Callable[[], Bot], root: Path, max_minutes: float, clock=time.monotonic) -> Path:
+    game = Game(connect, max_minutes * 60, clock)
+    path = root / FILE
+    try:
+        game.play()
+    finally:  # auch nach Strg+C soll das Zeugnis geschrieben werden
+        text = report(game)
+        path.write_text(text, encoding="utf-8")
+        log.info("%s", text)
+    return path

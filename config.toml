@@ -53,6 +53,10 @@ pro_tag = 0
 # true: nur "Recruit 10", nie einzeln. pro_tag muss dann 0 oder mindestens 10 sein.
 nur_zehner = false
 
+[spielen]
+# So lange spielt der Bot mit spielen.bat höchstens allein. Eine laufende Aufgabe beendet er noch.
+max_minuten = 60
+
 [story]
 # Obergrenzen pro Lauf der Aufgabe "story".
 max_minuten = 20

@@ -21,6 +21,7 @@ from . import stages
 
 log = logging.getLogger("afkbot")
 
+CALL_FOR_HELP = "Bitte hier selbst weiterspielen"
 TRACK = (778, 1400)
 TRACK_AREA = (0.6, 0.7, 0.85, 0.82)
 USE = (540, 1226)  # großer runder Knopf zum Reden, Öffnen oder Kämpfen
@@ -406,7 +407,7 @@ def run(bot: Bot) -> None:
         reason = story.play(bot.clock() + config["max_minuten"] * 60, config["max_kaempfe"])
     except Stuck as stop:
         bot.stay = True
-        reason = f"{stop}. Bitte hier selbst weiterspielen, Bild siehe Ordner debug"
+        reason = f"{stop}. {CALL_FOR_HELP}, Bild siehe Ordner debug"
         bot.save_debug("story")
     bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")
     if story.chests:

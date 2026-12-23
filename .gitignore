@@ -15,5 +15,6 @@ eigene-config.toml
 .ruff_cache/
 vorschlaege.csv
 testbericht*.txt
+spielbericht.txt
 sanduhr-abends.txt
 beschwoerungen.txt

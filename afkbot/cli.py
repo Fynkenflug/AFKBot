@@ -1,4 +1,4 @@
-"""Befehle: run, auto, zeitplan, discord, guide, check, screenshot, list."""
+"""Befehle: run, auto, spielen, zeitplan, discord, guide, check, screenshot, list."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import config as config_module
-from . import discord, schedule, testround
-from .auto import auto, clean_debug, planned_tasks, update_guide
+from . import discord, play, schedule, testround
+from .auto import auto, clean_debug, keep_awake, planned_tasks, update_guide
+from .bluestacks import BlueStacks
 from .bot import Bot
 from .device import Device
 from .errors import BotError, DeviceError
@@ -45,6 +46,22 @@ BOT_COMMANDS = {
     "screenshot": lambda bot: bot.save_debug("manuell"),
     "testrunde": testround.run,
 }
+
+
+def play_alone(config: dict) -> None:
+    """Startet BlueStacks, falls nötig, und lässt den Bot selbst entscheiden."""
+    config = play.settings(config)
+    player, reader = BlueStacks(config["geraet"]), make_ocr_reader()
+    keep_awake(True)
+    try:
+        path = play.run(
+            lambda: Bot(player.connect(), reader, config, ROOT / "debug"),
+            ROOT,
+            config["spielen"]["max_minuten"],
+        )
+    finally:
+        keep_awake(False)
+    log.info("Das Zeugnis steht in %s.", path.name)
 
 
 def setup_discord() -> None:
@@ -94,6 +111,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("aufgaben", nargs="*", help="leer = Liste aus config.toml")
     alone = sub.add_parser("auto", help="unbeaufsichtigter Lauf mit BlueStacks-Start und Bericht")
     alone.add_argument("aufgaben", nargs="*", help="leer = Liste aus den Einstellungen")
+    sub.add_parser("spielen", help="allein spielen und am Ende ein Zeugnis schreiben")
     evening = sub.add_parser("sanduhr-zeitplan", help="Sanduhr täglich kurz vor dem Tageswechsel")
     evening.add_argument("uhrzeit", nargs="?", help="z. B. 23:50 oder aus")
     plan = sub.add_parser("zeitplan", help="täglichen Start einrichten oder ausschalten")
@@ -142,7 +160,11 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
     if args.command == "sanduhr-zeitplan":
         setup_evening(args.uhrzeit)
         return 0
+    return _play(args, config)
 
+
+def _play(args: argparse.Namespace, config: dict) -> int:
+    """Alles, wofür das Spiel gebraucht wird."""
     names = getattr(args, "aufgaben", None) or planned_tasks(config, ROOT)
     if unknown := [n for n in names if n not in TASKS]:
         raise ValueError(f"Unbekannte Aufgabe: {', '.join(map(str, unknown))}")
@@ -152,6 +174,9 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
         clean_debug(ROOT / "debug")
         if args.command == "auto":
             return auto(config, ROOT, args.aufgaben)
+        if args.command == "spielen":
+            play_alone(config)
+            return 0
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)
         bot = Bot(device, make_ocr_reader(), config, ROOT / "debug")
