@@ -146,3 +146,28 @@ def test_offer_to_pay_with_diamonds_is_declined(tavern, tmp_path):
         run(tavern, tmp_path)
     assert tavern.confirmed == []
     assert summon._done_today(tmp_path) == 0
+
+
+@pytest.mark.parametrize(
+    ("stock", "limit", "expected"),
+    [(14, 10, [10]), (9, 10, []), (25, 20, [10, 10]), (14, 20, [10]), (25, 15, [10])],
+)
+def test_only_tens(tavern, tmp_path, stock, limit, expected):
+    tavern.stock = stock
+    notes = run(tavern, tmp_path, pro_tag=limit, nur_zehner=True)
+    assert tavern.summoned == expected
+    if not expected:
+        assert notes == ["Erst 9 von 10 Einladungen, spare weiter"]
+
+
+@pytest.mark.parametrize(("stock", "text"), [(14, "würde 10 Mal"), (9, "spare weiter")])
+def test_dry_run_with_only_tens(tavern, tmp_path, stock, text):
+    tavern.stock = stock
+    assert text in run(tavern, tmp_path, probelauf=True, pro_tag=10, nur_zehner=True)[0]
+    assert tavern.summoned == []
+
+
+def test_only_tens_needs_a_matching_limit(tavern, tmp_path):
+    with pytest.raises(BotError, match="mindestens 10"):
+        run(tavern, tmp_path, pro_tag=5, nur_zehner=True)
+    assert tavern.taps == []

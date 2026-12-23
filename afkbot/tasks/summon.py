@@ -41,32 +41,41 @@ MAX_STEPS = 15
 
 def run(bot: Bot) -> None:
     config = bot.config["beschwoeren"]
+    tens = config["nur_zehner"]
+    if tens and config["pro_tag"] < 10:
+        raise BotError("Mit nur_zehner = true muss pro_tag unter [beschwoeren] mindestens 10 sein.")
     done = _done_today(bot.data_dir)
     left = config["pro_tag"] - done
-    if left <= 0:
+    if left < (10 if tens else 1):
         bot.note(f"Tageslimit fürs Beschwören erreicht ({done} von {config['pro_tag']})")
         return
     _open_tavern(bot)
     try:
         if config["probelauf"]:
             screen, stock = _check(bot)
-            amount = _amount(left, stock)
+            amount = _amount(left, stock, tens)
+            if amount == 0:
+                bot.note(f"Erst {stock} von 10 Einladungen, spare weiter")
+                return
             _need_offer(bot, screen, amount)
-            bot.note(f"Probelauf: {stock} Einladungen, würde {min(left, stock)} Mal beschwören")
+            total = min(left, stock) // 10 * 10 if tens else min(left, stock)
+            bot.note(f"Probelauf: {stock} Einladungen, würde {total} Mal beschwören")
         else:
-            _summon(bot, done, left)
+            _summon(bot, done, left, tens)
     finally:
         bot.goto_overview()
 
 
-def _summon(bot: Bot, done: int, left: int) -> None:
+def _summon(bot: Bot, done: int, left: int, tens: bool) -> None:
     used = 0
     try:
         while left > used:
             screen, stock = _check(bot, wanted=used == 0)
-            if stock == 0:
+            amount = _amount(left - used, stock, tens)
+            if amount == 0:
+                if not used:
+                    bot.note(f"Erst {stock} von 10 Einladungen, spare weiter")
                 break
-            amount = _amount(left - used, stock)
             button = _need_offer(bot, screen, amount)
             # Vor dem Tipp zählen: Bricht danach etwas ab, bleibt das Tageslimit trotzdem gültig.
             _save_count(bot.data_dir, done + used + amount)
@@ -133,8 +142,12 @@ def _check(bot: Bot, wanted: bool = True) -> tuple[Screen, int]:
     return screen, stock
 
 
-def _amount(left: int, stock: int) -> int:
-    return 10 if min(left, stock) >= 10 else 1
+def _amount(left: int, stock: int, tens: bool) -> int:
+    """So viele auf einmal: 10, 1 oder 0, wenn es dafür nicht reicht."""
+    possible = min(left, stock)
+    if possible >= 10:
+        return 10
+    return 1 if possible and not tens else 0
 
 
 def _need_offer(bot: Bot, screen: Screen, amount: int) -> Line:

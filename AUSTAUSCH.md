@@ -70,6 +70,8 @@ Die Bilder aus dem Beschwörungsfenster sind da, `beschwoeren` ersetzt die Vorsc
 
 Texte im Fenster: „Recruit 1“ (241, 1557), „Recruit 10“ (783, 1552), „Prize Pool“ (902, 1412), „All-Hero“ (605, 1866).
 
+**Nachtrag, 17:20 Uhr:** MarmeladenSoos möchte nur Zehner-Beschwörungen. Dafür gibt es `nur_zehner` (Vorgabe aus). Mit weniger als 10 Einladungen spart der Bot weiter, einzeln beschwört er dann nie. `pro_tag` muss dafür mindestens 10 sein.
+
 **Noch unbekannt:** Animation und Ergebnis nach dem Beschwören. Dort sucht der Bot „Skip“ oder „Tap to“, sonst geht er zurück, und speichert Bilder als `beschwoeren_ergebnis`. „Recruit“ tippt er dort nie an.
 
 **Truhe:** Der Lauf um 16:57 Uhr hat laut MarmeladenSoos gepasst.
@@ -576,7 +578,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 23.12., 17:15 | M | Aufgabe `beschwoeren`: nur vorhandene Einladungen, Probelauf als Vorgabe, Tageslimit. Ersetzt `beschwoeren_vorschau` | `tasks/summon.py`, `tasks/__init__.py`, `config.py`, `config.toml`, `README.md`, `.gitignore` | Bild und Test |
+| 23.12., 17:20 | M | `beschwoeren`: Einstellung `nur_zehner`, erst ab 10 Einladungen und nie einzeln | `tasks/summon.py`, `config.py`, `config.toml` | Test |
+| 23.12., 17:05 | M | Aufgabe `beschwoeren`: nur vorhandene Einladungen, Probelauf als Vorgabe, Tageslimit. Ersetzt `beschwoeren_vorschau` | `tasks/summon.py`, `tasks/__init__.py`, `config.py`, `config.toml`, `README.md`, `.gitignore` | Bild und Test |
 | 23.12., 17:00 | M | Truhe nur einmal abholen. Neue Aufgabe `beschwoeren_vorschau`: Fenster ansehen und speichern, ohne zu beschwören | `tasks/dailies.py`, `tasks/summon.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
 | 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Spiel |
 | 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Spiel |
