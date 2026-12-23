@@ -149,7 +149,7 @@ def test_offer_to_pay_with_diamonds_is_declined(tavern, tmp_path):
     with pytest.raises(BotError, match="nichts bewirkt"):
         run(tavern, tmp_path)
     assert tavern.confirmed == []
-    assert summon._done_today(tmp_path) == 0
+    assert summon._done_today(tmp_path) == 1  # lieber einen Tag aussetzen als über das Limit
 
 
 @pytest.mark.parametrize(

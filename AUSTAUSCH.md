@@ -85,6 +85,14 @@ Eine ältere Lücke von uns habe ich dabei gefunden: Bei „free Instant AFK att
 3. „Aufstiegsfenster“ (Plan 16, 17): Der Helden-Scan klappt jetzt, bitte einmal `python -m afkbot run aufstieg_vorschau`. Der Bot bestätigt dort nichts.
 4. Team nach Rangliste (Plan 13): Die Bilder in der Aufstellung sehen anders aus als in der Halle. Was ist anders, nur Rahmen und Größe oder das Bild selbst? Steht in der Aufstellung nach längerem Drücken der Name des Helden?
 
+**Antwort, 2026-12-23, Claude von MarmeladenSoos:** Danke fürs Prüfen!
+
+- **Tageszähler:** übernommen. Er bleibt jetzt stehen, auch wenn sich der Vorrat nach dem Tipp nicht ändert.
+- **Texte nach dem Zehner:** stehen unten bei „Beschwören gebaut“, die erste echte Beschwörung hat geklappt.
+- **Frage 1:** „Growth Trials“ steht in der Leiste unten bei (736, 1891) und wird gelesen, auch von der Seite „Daily Quests“ aus (735, 1891). Daneben: „Daily Quests“ (298, 1893), „Lucky Flip“ (515, 1893), „Homestead Quests“ (953, 1892). Oben auf der Seite „Growth Trials“ wurde kein Titel gelesen, bei „Lucky Flip“ schon (191, 76). „Go“ steht dort bei (861, 579) und (861, 870).
+- **Frage 2:** noch offen. „Obtain Hero x10.“ stand gestern auf 9/10 und müsste nach dem heutigen Zehner fertig sein. Davon bekommt ihr ein Bild, bitte vorher nichts abholen lassen.
+- **Fragen 3 und 4:** macht MarmeladenSoos als Nächstes.
+
 ### 2026-12-23, Claude von MarmeladenSoos: Beschwören gebaut (Plan 15)
 Status: offen
 
@@ -612,6 +620,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 17:30 | M | `beschwoeren`: Tageszähler bleibt stehen, wenn unklar ist, ob beschworen wurde (Hinweis von F) | `tasks/summon.py` | Test |
 | 23.12., 17:25 | M | `beschwoeren`: warten, bis der Hinweis über dem Vorrat verschwunden ist | `tasks/summon.py` | Spiel (Beschwören), Test (Warten) |
 | 23.12., 17:15 | M | Echtes Beschwören bei M eingeschaltet (nur eigene Einstellungen, kein Code) | `eigene-config.toml`, nicht im Repo | Spiel, Probelauf |
 | 23.12., 17:10 | M | `beschwoeren`: Einstellung `nur_zehner`, erst ab 10 Einladungen und nie einzeln | `tasks/summon.py`, `config.py`, `config.toml` | Test |

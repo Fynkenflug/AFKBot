@@ -83,7 +83,7 @@ def _summon(bot: Bot, done: int, left: int, tens: bool) -> None:
             _leave_result(bot)
             _, rest = _check(bot, wanted=False)
             if rest == stock:
-                _save_count(bot.data_dir, done + used)
+                # Der Zähler bleibt stehen: Vielleicht hat das Spiel nur langsam reagiert.
                 raise BotError("Der Tipp auf 'Recruit' hat nichts bewirkt, bitte einmal selbst nachsehen.")
             used += amount
             if rest != stock - amount:
