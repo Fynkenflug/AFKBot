@@ -49,7 +49,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
-| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | gebaut, Probelauf und erste echte Beschwörung im Spiel stehen aus |
+| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | Probelauf im Spiel klappt, erste echte Beschwörung steht aus |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
@@ -70,7 +70,9 @@ Die Bilder aus dem Beschwörungsfenster sind da, `beschwoeren` ersetzt die Vorsc
 
 Texte im Fenster: „Recruit 1“ (241, 1557), „Recruit 10“ (783, 1552), „Prize Pool“ (902, 1412), „All-Hero“ (605, 1866).
 
-**Nachtrag, 17:20 Uhr:** MarmeladenSoos möchte nur Zehner-Beschwörungen. Dafür gibt es `nur_zehner` (Vorgabe aus). Mit weniger als 10 Einladungen spart der Bot weiter, einzeln beschwört er dann nie. `pro_tag` muss dafür mindestens 10 sein.
+**Nachtrag, 17:10 Uhr:** MarmeladenSoos möchte nur Zehner-Beschwörungen. Dafür gibt es `nur_zehner` (Vorgabe aus). Mit weniger als 10 Einladungen spart der Bot weiter, einzeln beschwört er dann nie. `pro_tag` muss dafür mindestens 10 sein.
+
+**Probelauf im Spiel bestanden** (17:12 Uhr): „14 Einladungen, würde 10 Mal beschwören“. MarmeladenSoos hat das echte Beschwören danach bei sich eingeschaltet, nur Zehner, höchstens 10 pro Tag.
 
 **Noch unbekannt:** Animation und Ergebnis nach dem Beschwören. Dort sucht der Bot „Skip“ oder „Tap to“, sonst geht er zurück, und speichert Bilder als `beschwoeren_ergebnis`. „Recruit“ tippt er dort nie an.
 
@@ -578,7 +580,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 23.12., 17:20 | M | `beschwoeren`: Einstellung `nur_zehner`, erst ab 10 Einladungen und nie einzeln | `tasks/summon.py`, `config.py`, `config.toml` | Test |
+| 23.12., 17:15 | M | Echtes Beschwören bei M eingeschaltet (nur eigene Einstellungen, kein Code) | `eigene-config.toml`, nicht im Repo | Spiel, Probelauf |
+| 23.12., 17:10 | M | `beschwoeren`: Einstellung `nur_zehner`, erst ab 10 Einladungen und nie einzeln | `tasks/summon.py`, `config.py`, `config.toml` | Test |
 | 23.12., 17:05 | M | Aufgabe `beschwoeren`: nur vorhandene Einladungen, Probelauf als Vorgabe, Tageslimit. Ersetzt `beschwoeren_vorschau` | `tasks/summon.py`, `tasks/__init__.py`, `config.py`, `config.toml`, `README.md`, `.gitignore` | Bild und Test |
 | 23.12., 17:00 | M | Truhe nur einmal abholen. Neue Aufgabe `beschwoeren_vorschau`: Fenster ansehen und speichern, ohne zu beschwören | `tasks/dailies.py`, `tasks/summon.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
 | 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Spiel |
