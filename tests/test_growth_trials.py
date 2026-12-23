@@ -44,3 +44,11 @@ def test_page_that_does_not_open_is_left_alone(game, tmp_path):
 def test_bare_number_after_attempt_may_be_a_price(game, tmp_path, text, answer):
     game.ask(text)
     assert game.bot(tmp_path).handle_popup() is answer
+
+
+def test_nothing_finished_is_reported(game, tmp_path):
+    game.add("quests", DAILY, {(600, 1850): "trials"})
+    game.add("trials", [("Growth Trials", 440, 178), BAR, ("Go", 861, 889)])
+    bot = game.bot(tmp_path)
+    TASKS["quests"][1](bot)
+    assert bot.notes == ["Bei Growth Trials war nichts fertig"]

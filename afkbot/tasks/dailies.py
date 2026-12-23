@@ -141,6 +141,8 @@ def growth_trials(bot: Bot) -> None:
         return
     if claimed := claim_visible(bot):
         bot.note(f"{claimed} Knöpfe bei Growth Trials angetippt")
+    else:
+        bot.note("Bei Growth Trials war nichts fertig")
 
 
 def events(bot: Bot) -> None:

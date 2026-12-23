@@ -47,7 +47,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages sind gebaut, noch nicht hochgeladen |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages sind gebaut, warten auf Test im Spiel von M |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel bis auf das Aufstellen der Helden, dafür wartet M auf 13 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
@@ -861,6 +861,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12. | F | `helden_scan` merkt sich Heldenbilder, neue Aufgabe `team_vorschau`, `quests` meldet auch, wenn bei Growth Trials nichts fertig war | `tasks/portraits.py`, `tasks/formation.py`, `team.py`, `tasks/roster.py`, `tasks/stages.py`, `tasks/dailies.py`, `guide/store.py` | Test |
 | 23.12., 19:05 | M | `story`: Quest bei jeder Figur erkennen, Spiel nach dem Anhalten so stehen lassen | `tasks/story.py`, `bot.py`, `runner.py` | Bild und Test |
 | 23.12., 18:55 | M | `story`: kein Kampf mit unvollständigem Team, Sprechblasen nicht als Quest lesen | `tasks/story.py` | Test |
 | 23.12., 18:43 | M | `story`: Quest in der Auswahl einer Figur antippen, mitten im Gespräch weitermachen statt neu zu starten | `tasks/story.py` | Bild und Test |
