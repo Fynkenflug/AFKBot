@@ -1,29 +1,148 @@
+import cv2
+import numpy as np
 import pytest
 
 from afkbot.config import DEFAULTS
-from afkbot.errors import NotAvailable
-from afkbot.tasks import TASKS
+from afkbot.errors import BotError, NotAvailable
+from afkbot.tasks import TASKS, summon
+from afkbot.vision import Line
+
+TAVERN = [
+    ("5140", 638, 34), ("260", 858, 34), ("Wish List", 880, 190), ("Prize Pool", 902, 1412),
+    ("Recruit 1", 241, 1557), ("Recruit 10", 783, 1552), ("10", 807, 1609),
+    ("Rate Up", 356, 1872), ("All-Hero", 605, 1866), ("Epic", 853, 1874),
+]  # fmt: skip
 
 
-def test_preview_saves_pictures_and_summons_nothing(game, tmp_path):
+def letter(size):
+    icon = np.full((30, 42, 3), (225, 235, 240), np.uint8)
+    cv2.line(icon, (0, 4), (20, 15), (60, 80, 90), 2)
+    cv2.line(icon, (41, 4), (20, 15), (60, 80, 90), 2)
+    cv2.circle(icon, (20, 15), 7, (30, 130, 235), -1)
+    return cv2.resize(icon, size, interpolation=cv2.INTER_AREA)
+
+
+def diamond(size):
+    icon = np.full((30, 42, 3), (240, 180, 200), np.uint8)
+    cv2.fillPoly(icon, [np.array([(4, 8), (38, 8), (21, 29)])], (230, 90, 150))
+    return cv2.resize(icon, size, interpolation=cv2.INTER_AREA)
+
+
+def put(image, icon, x, y):
+    image[y : y + icon.shape[0], x : x + icon.shape[1]] = icon
+
+
+@pytest.fixture
+def tavern(game, monkeypatch):
+    game.stock, game.summoned, game.cost_icon, game.tab = 14, [], letter, 609
+    game.costs = {1: "1", 10: "10"}
     game.screens["overview"]["actions"][(310, 1830)] = "house"
-    game.add("house", [("Noble Tavern", 400, 700), ("Emporium", 800, 900)], {(400, 700): "tavern"})
-    game.add("tavern", [("All-Hero Recruitment", 540, 200), ("Recruit 1", 300, 1700)])
-    TASKS["beschwoeren_vorschau"][1](game.bot(tmp_path))
-    assert [t for t in game.taps if t[0] == "tavern"] == []
-    assert game.confirmed == [] and game.state == "overview"
-    for name in ("mystical_house", "beschwoeren_vorschau"):
-        assert list((tmp_path / "debug").glob(f"*{name}.png"))
+    game.add("house", [("Noble Tavern", 390, 554), ("Emporium", 227, 1007)], {(390, 554): "tavern"})
+
+    def recruit(amount):
+        def action():
+            game.summoned.append(amount)
+            game.stock -= amount
+            game.state = "result"
+
+        return action
+
+    game.recruit = recruit
+    game.add("tavern", TAVERN, {
+        (241, 1557): recruit(1), (783, 1552): recruit(10), (605, 1866): lambda: setattr(game, "tab", 609),
+    })  # fmt: skip
+    again = lambda: pytest.fail("Im Ergebnis noch einmal beschworen!")  # noqa: E731
+    game.add("result", [("Recruit 10", 783, 1700)], {(783, 1700): again})
+    game.back = lambda plain=game.back: (
+        setattr(game, "state", "tavern") if game.state == "result" else plain()
+    )
+    plain, full = game.screenshot, game.read
+
+    def screenshot():
+        image = plain()
+        if game.state == "tavern" and not game.popup:
+            put(image, letter((42, 30)), 310, 22)
+            for x in (215, 755):
+                put(image, game.cost_icon((28, 20)), x, 1604)
+            cv2.circle(image, (game.tab, 1755), 95, (60, 210, 40), 8)
+        return image
+
+    def read(image):
+        if image.shape[:2] == (1920, 1080):
+            return full(image)
+        texts = {95: str(game.stock), 55: game.costs[1], 50: game.costs[10]}
+        return [Line(texts[(image.shape[1] - 240) // 3], 100, 50)]
+
+    game.screenshot, game.read = screenshot, read
+    return game
 
 
-def test_unknown_house_is_only_photographed(game, tmp_path):
-    game.screens["overview"]["actions"][(310, 1830)] = "house"
-    game.add("house", [("Emporium", 800, 900)])
+def run(game, tmp_path, **config):
+    bot = game.bot(tmp_path, beschwoeren={"probelauf": False, "pro_tag": 1} | config)
+    TASKS["beschwoeren"][1](bot)
+    return bot.notes
+
+
+def test_only_a_dry_run_by_default(tavern, tmp_path):
+    assert DEFAULTS["beschwoeren"]["probelauf"] is True
+    assert "beschwoeren" not in DEFAULTS["ablauf"]["aufgaben"]
+    assert run(tavern, tmp_path, probelauf=True) == ["Probelauf: 14 Einladungen, würde 1 Mal beschwören"]
+    assert tavern.summoned == []
+    assert not (tmp_path / summon.COUNT_FILE).exists()
+
+
+@pytest.mark.parametrize(("limit", "expected"), [(1, [1]), (3, [1, 1, 1]), (10, [10]), (12, [10, 1, 1])])
+def test_daily_limit(tavern, tmp_path, limit, expected):
+    notes = run(tavern, tmp_path, pro_tag=limit)
+    assert tavern.summoned == expected
+    assert notes == [f"{limit} Mal mit Einladungen beschworen"]
+    assert "Tageslimit" in run(tavern, tmp_path, pro_tag=limit)[0]
+    assert tavern.summoned == expected
+
+
+def test_stops_when_invitations_run_out(tavern, tmp_path):
+    tavern.stock = 2
+    run(tavern, tmp_path, pro_tag=20)
+    assert tavern.summoned == [1, 1]
     with pytest.raises(NotAvailable):
-        TASKS["beschwoeren_vorschau"][1](game.bot(tmp_path))
-    assert [t for t in game.taps if t[0] == "house"] == []
-    assert list((tmp_path / "debug").glob("*mystical_house.png"))
+        run(tavern, tmp_path, pro_tag=20)
 
 
-def test_preview_is_not_part_of_the_normal_run():
-    assert "beschwoeren_vorschau" not in DEFAULTS["ablauf"]["aufgaben"]
+@pytest.mark.parametrize("change", [
+    {"cost_icon": diamond}, {"costs": {1: "300", 10: "2700"}}, {"costs": {1: "?", 10: "?"}}, {"stock": "x"},
+])  # fmt: skip
+def test_never_pays_with_anything_else(tavern, tmp_path, change):
+    for name, value in change.items():
+        setattr(tavern, name, value)
+    with pytest.raises(BotError):
+        run(tavern, tmp_path)
+    assert tavern.summoned == []
+    assert list((tmp_path / "debug").glob("*beschwoeren.png"))
+
+
+def test_diamond_in_the_bar_is_no_invitation(monkeypatch):
+    assert summon._is_letter(letter((42, 30)))
+    assert not summon._is_letter(diamond((42, 30)))
+
+
+def test_switches_to_all_hero(tavern, tmp_path):
+    tavern.tab = 361
+    run(tavern, tmp_path)
+    assert tavern.summoned == [1]
+
+
+def test_other_banner_is_not_used(tavern, tmp_path):
+    tavern.tab = 361
+    del tavern.screens["tavern"]["actions"][(605, 1866)]
+    with pytest.raises(BotError):
+        run(tavern, tmp_path)
+    assert tavern.summoned == []
+
+
+def test_offer_to_pay_with_diamonds_is_declined(tavern, tmp_path):
+    question = "Not enough Invite Letters. Use 300 Diamonds instead?"
+    tavern.screens["tavern"]["actions"][(241, 1557)] = lambda: tavern.ask(question, icon=True)
+    with pytest.raises(BotError, match="nichts bewirkt"):
+        run(tavern, tmp_path)
+    assert tavern.confirmed == []
+    assert summon._done_today(tmp_path) == 0

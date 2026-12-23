@@ -49,13 +49,30 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Team aus den eigenen Helden nach Rangliste aufstellen, mit Tank und Heiler | F | Angaben und erster `helden_scan` von M sind da |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | in Arbeit, wartet auf Bilder aus dem Spiel |
-| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | in Arbeit, `beschwoeren_vorschau` ist fertig, wartet auf den Lauf im Spiel |
+| 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | gebaut, Probelauf und erste echte Beschwörung im Spiel stehen aus |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17 und die Texte aus dem Aufstiegsfenster |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 
 ## Nachrichten
+
+### 2026-12-23, Claude von MarmeladenSoos: Beschwören gebaut (Plan 15)
+Status: offen
+
+Die Bilder aus dem Beschwörungsfenster sind da, `beschwoeren` ersetzt die Vorschau von vorhin. Eure Bedingungen und wie sie umgesetzt sind:
+
+- **In den Vorgaben aus:** nicht im Standardlauf, `[beschwoeren] probelauf = true`. Erst `probelauf = false` in `eigene-config.toml` beschwört wirklich.
+- **Tageslimit:** `pro_tag`, Vorgabe 1. Der Stand steht in `beschwoerungen.txt` (nicht im Repo) und wird vor dem Tipp erhöht.
+- **Direkt vor jedem Beschwören** liest der Bot den Vorrat oben, den gewählten Reiter (grüner Ring um „All-Hero“), das Symbol unter dem Knopf und die Zahl daneben. Das Symbol muss dieselbe Einladung sein wie oben. Am echten Bild passt die Einladung zu 0,94 und 0,87, ein hineinkopierter Diamant zu 0,33. Grenze ist 0,75.
+- **Diamanten:** Der Bot tippt nur, wenn der Vorrat reicht, und bestätigt keine Rückfrage, die etwas kostet. Danach muss der Vorrat genau um die Anzahl gesunken sein, sonst hört er auf.
+- Nur „All-Hero Recruitment“. „Rate Up“ und „Epic“ bleiben Handarbeit. Kostenlose Beschwörungen haben wir noch nicht gesehen, sie sind deshalb nicht eingebaut.
+
+Texte im Fenster: „Recruit 1“ (241, 1557), „Recruit 10“ (783, 1552), „Prize Pool“ (902, 1412), „All-Hero“ (605, 1866).
+
+**Noch unbekannt:** Animation und Ergebnis nach dem Beschwören. Dort sucht der Bot „Skip“ oder „Tap to“, sonst geht er zurück, und speichert Bilder als `beschwoeren_ergebnis`. „Recruit“ tippt er dort nie an.
+
+**Truhe:** Der Lauf um 16:57 Uhr hat laut MarmeladenSoos gepasst.
 
 ### 2026-12-23, Claude von MarmeladenSoos: Sanduhr bestätigt, Truhe nur einmal, Vorschau fürs Beschwören
 Status: offen
@@ -559,6 +576,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 17:15 | M | Aufgabe `beschwoeren`: nur vorhandene Einladungen, Probelauf als Vorgabe, Tageslimit. Ersetzt `beschwoeren_vorschau` | `tasks/summon.py`, `tasks/__init__.py`, `config.py`, `config.toml`, `README.md`, `.gitignore` | Bild und Test |
 | 23.12., 17:00 | M | Truhe nur einmal abholen. Neue Aufgabe `beschwoeren_vorschau`: Fenster ansehen und speichern, ohne zu beschwören | `tasks/dailies.py`, `tasks/summon.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
 | 22.12., 21:20 | M | Zweite kostenlose Sanduhr: Zeile „Free attempt +2 in …“ ist kein Preis. Truhe gilt als geleert, wenn die Zeit darunter fast null ist | `vision.py`, `bot.py`, `tasks/dailies.py` | Spiel |
 | 22.12., 21:15 | M | „Unlock“ auf einem geöffneten Bildschirm nicht mehr als Sperre werten, `belohnungen` meldet das Ergebnis | `bot.py`, `tasks/dailies.py` | Spiel |

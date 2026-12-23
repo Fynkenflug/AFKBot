@@ -42,7 +42,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
-| `beschwoeren_vorschau` | Bilder von „Mystical House“ und „Noble Tavern“ speichern, ohne zu beschwören (nicht im Standardlauf) |
+| `beschwoeren` | mit vorhandenen Einladungen beschwören, nie mit Diamanten. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `saison_stages` | Saison-Stages |
 

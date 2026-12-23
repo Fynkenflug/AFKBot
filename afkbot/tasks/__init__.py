@@ -30,7 +30,7 @@ TASKS = {
     "ausruestung": ("Bessere Ausrüstung anlegen", heroes.equip),
     "helden_scan": ("Eigene Helden für den Guide auslesen", roster.scan),
     "aufstieg_vorschau": ("Nächsten Aufstieg im Spiel ansehen, ohne ihn zu bestätigen", ascend.preview),
-    "beschwoeren_vorschau": ("Beschwörungsfenster ansehen, ohne zu beschwören", summon.preview),
+    "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),
 }

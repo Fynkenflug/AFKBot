@@ -12,7 +12,7 @@ paket = "com.farlightgames.igame.gp"
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
-#          helden_scan, tagesquests, aufstieg_vorschau, beschwoeren_vorschau, sanduhr
+#          helden_scan, tagesquests, aufstieg_vorschau, beschwoeren, sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -42,6 +42,13 @@ max_kaempfe = 5
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.
 anzahl = 2
+
+[beschwoeren]
+# true: nur nachsehen und melden. Zum echten Beschwören in eigene-config.toml auf false setzen.
+probelauf = true
+# So viele Beschwörungen pro Tag, nur bei "All-Hero" und nur mit vorhandenen Einladungen.
+# Ab 10 nimmt der Bot "Recruit 10", wenn genug Einladungen da sind. Diamanten gibt er nie aus.
+pro_tag = 1
 
 [tagesquests]
 # Diese Aufgaben darf "tagesquests" für offene Quests starten. Möglich sind auch "gilde",
