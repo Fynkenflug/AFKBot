@@ -1,10 +1,13 @@
 import cv2
 import numpy as np
 import pytest
+from fake_game import OVERVIEW
 
 from afkbot.config import DEFAULTS
 from afkbot.errors import NotAvailable
+from afkbot.runner import Run
 from afkbot.tasks import TASKS, story
+from afkbot.vision import Line
 
 BAR = [
     ("AFK Progress", 96, 1860), ("Mystical", 311, 1877), ("Resonating", 614, 1878), ("Battle Modes", 463, 1890),
@@ -216,11 +219,42 @@ def test_quest_is_chosen_when_talking_to_a_figure(game, tmp_path):
     assert world.done == 2
 
 
+@pytest.mark.parametrize("way_out", ["Leave", "Not yet.", "See you later!"])
+@pytest.mark.parametrize("title", ["Vineyard's Secret", "Another Quest"])
+def test_way_out_of_the_choice_may_have_any_name(game, tmp_path, way_out, title):
+    """Bei Cassadee hieß der letzte Eintrag "Not yet." statt "Leave" (23.12.2026)."""
+    world = World(game, ["npc", "nichts"])
+    texts = [*NPC[:-2], (title, 553, 1399), (way_out, 537, 1533)]
+    game.screens["npc"]["texts"] = [
+        Line(t, x, y, 50 if t == "Starter Story" else x - 100) for t, x, y in texts
+    ]
+    plain = game.read
+    game.read = lambda image: (
+        game.screens["npc"]["texts"] if game.state == "npc" and not game.popup else plain(image)
+    )
+    run(game, tmp_path)
+    assert ("npc", 553, 1399) in game.taps
+    assert world.done == 1
+
+
 def test_figure_without_the_quest_is_left_to_the_player(game, tmp_path):
     World(game, ["npc"])
     game.screens["npc"]["texts"] = [("Rowan", 251, 1107), ("Shop", 553, 1399), ("Leave", 539, 1531)]
-    assert "nicht zur Auswahl" in run(game, tmp_path)[-1]
+    assert "Unbekannter Bildschirm" in run(game, tmp_path)[-1]
     assert [t for t in game.taps if t[0] == "npc"] == []
+
+
+def test_game_stays_where_the_player_has_to_go_on(game, tmp_path):
+    """Der Lauf wollte danach zur Hauptansicht und startete dafür das Spiel neu (23.12.2026)."""
+    World(game, ["puzzle"])
+    bot = game.bot(tmp_path)
+    Run(["story"]).execute(bot)
+    assert game.state == "puzzle"
+    assert game.starts == 0
+    game.screens["overview"]["texts"] = OVERVIEW
+    game.state = "puzzle"
+    Run(["story", "post"]).execute(bot)
+    assert game.state != "puzzle"
 
 
 @pytest.mark.parametrize("start", ["talk", "npc", "victory"])
@@ -244,7 +278,7 @@ def test_no_fight_with_an_incomplete_team(game, tmp_path):
 
 
 def test_speech_bubble_is_not_part_of_the_quest():
-    from afkbot.vision import Line, Screen
+    from afkbot.vision import Screen
 
     lines = [
         Line("Vineyard's Secret", 840, 412, 725),

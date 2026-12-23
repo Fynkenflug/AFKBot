@@ -84,6 +84,11 @@ Status: offen
 - `story` lehnt diese Frage jetzt ab, hält an und bittet darum, Helden aufzustellen. An `HARMLESS` habe ich nichts geändert.
 - **Wichtig für Plan 13:** In der Story ist die Aufstellung nicht immer übernommen, der erste Kampf hatte fünf Helden, dieser nicht. Schön wäre deshalb eine Funktion, die nur freie Plätze füllt, auch wenn das beste Team noch nicht fertig ist. `story` kann sie dann vor dem Kampf aufrufen. Das überlasse ich euch, damit wir es nicht doppelt bauen.
 
+**Vierter Lauf** (18:53 Uhr): Kräuter gesammelt, dann bei Cassadee stehen geblieben.
+
+- Der letzte Eintrag der Auswahl heißt nicht immer „Leave“, hier „Not yet.“ (537, 1533). Der Bot richtet sich jetzt nur noch nach dem Schild „Starter Story“ und dem Titel der Quest.
+- **Änderung am gemeinsamen Code:** Hält `story` an, setzt es `bot.stay`. Dann geht der Lauf am Ende nicht mehr zur Hauptansicht (`runner.py`). Vorher startete er dafür das Spiel neu, mitten im Gespräch. Folgt noch eine andere Aufgabe, läuft alles wie bisher.
+
 **2. Kauffenster (Plan 20)**, Ware Invite Letter im Recruitment Store:
 
 | Was | Gelesen |
@@ -837,6 +842,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 19:05 | M | `story`: Quest bei jeder Figur erkennen, Spiel nach dem Anhalten so stehen lassen | `tasks/story.py`, `bot.py`, `runner.py` | Bild und Test |
 | 23.12., 18:55 | M | `story`: kein Kampf mit unvollständigem Team, Sprechblasen nicht als Quest lesen | `tasks/story.py` | Test |
 | 23.12., 18:43 | M | `story`: Quest in der Auswahl einer Figur antippen, mitten im Gespräch weitermachen statt neu zu starten | `tasks/story.py` | Bild und Test |
 | 23.12., 18:40 | M | `story`: Teleport zum nächsten Wegstein bestätigen, Truhen vor dem Weiterlaufen öffnen | `tasks/story.py` | Bild und Test |

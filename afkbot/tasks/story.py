@@ -71,10 +71,7 @@ class Story:
         if popup := screen.popup():
             self._answer(screen, popup)
             return True
-        if leave := _leave_button(screen):
-            entry = _quest_entry(screen, leave, self.quest)
-            if entry is None:
-                raise Stuck("Bei dieser Figur steht die Quest nicht zur Auswahl")
+        if entry := _quest_entry(screen, self.quest):
             bot.tap(entry, wait=3)
             self._event(f"Quest bei der Figur gewählt: {entry.text}")
             return True
@@ -216,16 +213,15 @@ class Story:
         self.bot.sleep(3)
 
 
-def _leave_button(screen: Screen) -> Line | None:
-    """Spricht man eine Figur an, stehen unten ihre Möglichkeiten, die letzte heißt "Leave"."""
+def _quest_entry(screen: Screen, quest: tuple[str, ...] = ()) -> Line | None:
+    """Die Quest in der Auswahl, die beim Ansprechen einer Figur erscheint.
+
+    Links steht ein Schild wie "Starter Story", darunter in der Mitte der Titel. Der letzte Eintrag
+    führt hinaus und heißt immer anders ("Leave", "Not yet."), den tippt der Bot nie an.
+    """
     if screen.is_overview() or screen.find("Skip", region=SKIP_AREA):
         return None
-    return next((ln for ln in screen.find_all("Leave") if 1300 < ln.y < 1800 and 400 < ln.x < 680), None)
-
-
-def _quest_entry(screen: Screen, leave: Line, quest: tuple[str, ...]) -> Line | None:
-    """Der Eintrag mit dem Namen der Quest, sonst der unter einem Schild wie "Starter Story"."""
-    entries = [ln for ln in screen.lines if 1300 < ln.y < leave.y - 60]
+    entries = [ln for ln in screen.lines if 1250 < ln.y < 1800]
     titles = [ln for ln in entries if ln.left > 200]
     for title in titles:
         if any(matches(title.text, text) for text in quest):
@@ -240,7 +236,7 @@ def _in_story(screen: Screen) -> bool:
     """Mitten in der Story: Gespräch, Auswahl bei einer Figur oder Sieg."""
     if screen.is_overview():
         return False
-    talking = screen.find("Skip", region=SKIP_AREA) or _leave_button(screen)
+    talking = screen.find("Skip", region=SKIP_AREA) or _quest_entry(screen)
     return bool(talking or screen.find("Victory Rewards", contains=True))
 
 
@@ -293,6 +289,7 @@ def run(bot: Bot) -> None:
     try:
         reason = story.play(bot.clock() + config["max_minuten"] * 60, config["max_kaempfe"])
     except Stuck as stop:
+        bot.stay = True
         reason = f"{stop}. Bitte hier selbst weiterspielen, Bild siehe Ordner debug"
         bot.save_debug("story")
     bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")

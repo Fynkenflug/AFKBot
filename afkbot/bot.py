@@ -89,6 +89,7 @@ class Bot:
         self.debug_dir = debug_dir
         self.data_dir = debug_dir.parent
         self.notes: list[str] = []  # Ergebnisse der laufenden Aufgabe für den Bericht
+        self.stay = False  # am Ende des Laufs nicht zur Hauptansicht, hier spielt ein Mensch weiter
         self.done: set[str] = set()  # Aufgaben, die in diesem Lauf schon geklappt haben
         self.sleep = sleep
         self.clock = clock

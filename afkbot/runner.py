@@ -54,6 +54,8 @@ class Run:
             if again:
                 log.info("Zweiter Versuch für: %s", ", ".join(again))
                 self._pass(bot, again, deadline)
+        if bot.stay:
+            return
         try:
             bot.goto_overview()
         except BotError as error:
@@ -75,6 +77,7 @@ class Run:
         attempts = self.results[name].attempts + 1 if name in self.results else 1
         log.info("== %s ==", TASKS[name][0])
         bot.notes.clear()
+        bot.stay = False
         error, picture = "", None
         try:
             TASKS[name][1](bot)
