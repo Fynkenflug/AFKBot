@@ -1,8 +1,8 @@
 """Helden stärker machen: gemeinsam leveln und bessere Ausrüstung anlegen.
 
 Alle Helden teilen sich das Level des schwächsten der fünf Haupthelden
-("Hands of Resonance"). Deshalb wird nur "Level Up All" benutzt und nie ein
-einzelner Held hochgezogen. Aufstiege und exklusive Ausrüstung bleiben
+("Hands of Resonance"). Fortgeschrittene Konten haben dafür "Level Up All".
+Bei neuen levelt der Bot die fünf einzeln und gleichmäßig, die übrigen ziehen mit. Aufstiege und exklusive Ausrüstung bleiben
 Handarbeit, weil die Materialien dafür selten sind.
 """
 
@@ -24,6 +24,10 @@ HALL = (620, 1830)
 HALL_LABELS = ("Artifacts", "Equipment")
 FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
+HERO_LEVEL = re.compile(r"L[vy][l1I]?\W*(\d{1,3})")
+# "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
+HERO_BUTTON = (0.58, 0.9, 0.95, 0.945)
+LEVELS_PER_ROUND = 5
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
 CLASS_AREA = (216, 768, 864, 1536)
 
@@ -58,6 +62,9 @@ def _level_button(screen: Screen) -> Line | None:
 def level_up(bot: Bot) -> None:
     open_hall(bot)
     if bot.wait_until(_level_button, timeout=6) is None:
+        if main_heroes(bot.look()):
+            _level_main_heroes(bot)
+            return
         log.info("'Level Up All' ist gerade nicht verfügbar.")
         bot.save_debug("kein_level_knopf")
         return
@@ -86,6 +93,70 @@ def level_up(bot: Bot) -> None:
             unchanged = 0
             steps += 1
     bot.note(f"{steps} Levelschritte")
+
+
+def main_heroes(screen: Screen) -> list[tuple[int, int, int]]:
+    """Die fünf Haupthelden neuer Konten als (Level, x, y), der schwächste zuerst."""
+    title = screen.find("Hands of Resonance", contains=True)
+    if title is None:
+        return []
+    row = [
+        (int(m[1]), line.x, line.y - 90)
+        for line in screen.lines
+        if title.y + 150 < line.y < title.y + 330 and (m := HERO_LEVEL.search(line.text))
+    ]
+    return sorted(row)
+
+
+def _level_main_heroes(bot: Bot) -> None:
+    """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen."""
+    left = bot.config["helden"]["max_levelschritte"]
+    steps = 0
+    try:
+        while left > steps:
+            heroes = main_heroes(bot.look())
+            if not heroes:
+                raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
+            level, x, y = heroes[0]
+            highest = heroes[-1][0]
+            target = highest if highest > level else level + LEVELS_PER_ROUND
+            wanted = min(target - level, left - steps)
+            bot.tap_point((x, y), "Hands of Resonance", wait=3)
+            done = _level_hero(bot, wanted)
+            steps += done
+            log.info("Held von Level %d um %d Level verbessert", level, done)
+            bot.back(wait=2)
+            if not bot.wait_until(main_heroes, timeout=10):
+                raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
+            if done < wanted:
+                break  # Rohstoffe verbraucht oder höchstes Level erreicht
+    finally:
+        bot.note(f"{steps} Levelschritte")
+
+
+def _level_hero(bot: Bot, wanted: int) -> int:
+    """Tippt auf der Heldenseite so oft auf "Level Up". Gibt zurück, wie oft es gewirkt hat."""
+    done = 0
+    screen = bot.look()
+    while done < wanted:
+        button = screen.find("Level Up", region=HERO_BUTTON)
+        if button is None:
+            break
+        before = {line.key for line in screen.lines}
+        bot.tap(button, wait=1)
+        screen = bot.look()
+        if screen.popup():
+            if bot.handle_popup(screen) is not PopupResult.CLOSED:
+                bot.save_debug("leveln")
+                break
+            screen = bot.look()
+        elif close := screen.find("Tap to", contains=True):
+            bot.tap(close)
+            screen = bot.look()
+        if {line.key for line in screen.lines} == before:
+            break  # nichts passiert, die Rohstoffe reichen nicht
+        done += 1
+    return done
 
 
 def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:

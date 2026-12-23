@@ -25,6 +25,9 @@ CALL_FOR_HELP = "Bitte hier selbst weiterspielen"
 TRACK = (778, 1400)
 TRACK_AREA = (0.6, 0.7, 0.85, 0.82)
 USE = (540, 1226)  # großer runder Knopf zum Reden, Öffnen oder Kämpfen
+JOYSTICK = (540, 1487)
+PLAYER = (540, 915)  # die eigene Figur steht immer in der Mitte
+MAX_APPROACHES = 6
 SKIP_AREA = (0.8, 0.9, 1.0, 1.0)
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
 USE_LABEL = (0.35, 0.665, 0.65, 0.7)
@@ -59,7 +62,7 @@ class Story:
         self.quest: tuple[str, ...] = ()
         self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
         self.talked_out = False  # bei der Figur hier ist alles gesagt
-        self.idle = self.events = self.unknown = 0
+        self.idle = self.events = self.unknown = self.approaches = 0
         self.end = 0.0
         self.fighting = False
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
@@ -180,10 +183,12 @@ class Story:
             return
         self.bot.tap_point(TRACK, "Track", wait=2)
         if self._walk():
-            self.idle = self.chests_here = 0
+            self.idle = self.chests_here = self.approaches = 0
             self.talked_out = False
         after = self.bot.look()
         if not after.is_overview():
+            return
+        if not usable(after) and self._approach_enemy(after):
             return
         if usable(after) and not self.talked_out:
             self.bot.tap_point(USE, "Track", wait=3)
@@ -216,14 +221,34 @@ class Story:
         self.end += self.bot.clock() - start  # die Zeit gehört nicht zur Story
         self.idle = self.events = 0
 
+    def _approach_enemy(self, screen: Screen) -> bool:
+        """Versperrt ein Gegner den Weg, bleibt "Track" zu weit vor ihm stehen.
+
+        Dann geht der Bot mit dem Steuerkreuz ein Stück auf ihn zu, bis der Kampf-Knopf erscheint.
+        """
+        enemy = nearest_enemy(screen)
+        if enemy is None or self.approaches >= MAX_APPROACHES:
+            return False
+        self.approaches += 1
+        dx, dy = enemy[0] - PLAYER[0], enemy[1] - PLAYER[1]
+        length = max(float(np.hypot(dx, dy)), 1.0)
+        x, y = JOYSTICK
+        log.info("Ein Gegner versperrt den Weg, gehe auf ihn zu.")
+        self.bot.device.swipe(x, y, int(x + 130 * dx / length), int(y + 130 * dy / length), 1000)
+        self.bot.sleep(1.5)
+        return True
+
     def _open_chest(self, screen: Screen) -> bool:
-        """Truhen nimmt der Bot mit, bevor er weiterläuft. Ihr Knopf hat als einziger keinen Text."""
+        """Ein Knopf ohne Text gehört zu einer Truhe oder zu einem Gegner. Beides kommt vor dem Weiterlaufen."""
         chest = usable(screen) and not screen.find_all("", region=USE_LABEL, contains=True)
         if not chest or self.chests_here >= MAX_CHESTS:
             return False
         self.chests_here += 1
         self.bot.tap_point(USE, "Track", wait=3)
         after = self.bot.look()
+        if after.find("Battle", region=BATTLE_AREA) and not after.is_overview():
+            log.info("Gegner angesprochen")
+            return True
         if self.chests == 0:
             self.bot.save_debug("story_truhe", after)
         if not after.is_overview() and not after.find("Tap to", "Skip", contains=True) and not after.popup():
@@ -254,7 +279,7 @@ class Story:
         if text and text != self.quest:
             if self.quest:
                 self.steps += 1
-            self.quest, self.events, self.idle = text, 0, 0
+            self.quest, self.events, self.idle, self.approaches = text, 0, 0, 0
             self.said.clear()
             self.talked_out = False
             log.info("Story: %s", " | ".join(text))
@@ -345,6 +370,16 @@ def usable(screen: Screen) -> bool:
     return bool(light[(radius > 30) & (radius < 80)].mean() > 0.7 and light[radius > 88].mean() < 0.5)
 
 
+def nearest_enemy(screen: Screen) -> tuple[int, int] | None:
+    """Wo der nächste Gegner steht. Über Gegnern steht ihr Level, die Figur ist etwas darunter."""
+    found = [
+        (ln.x - 30, ln.y + 130)
+        for ln in screen.lines
+        if 150 < ln.x < 960 and 430 < ln.y < 1100 and re.search(r"Lvl?\W*\d", ln.text)
+    ]
+    return min(found, key=lambda p: np.hypot(p[0] - PLAYER[0], p[1] - PLAYER[1]), default=None)
+
+
 def missing_stage(screen: Screen) -> tuple[int, int] | None:
     """Liest aus "Unlock Conditions" die fehlende AFK Stage als (geschafft, nötig)."""
     for line in screen.lines:
@@ -383,12 +418,18 @@ def change(before: Screen, after: Screen) -> float:
 def quest_text(screen: Screen) -> tuple[str, ...]:
     """Titel und Schritte der verfolgten Quest, rechts unter der Karte.
 
-    Sprechblasen ragen von links in diesen Bereich hinein und zählen nicht dazu.
+    Sprechblasen ragen von links in diesen Bereich hinein und zählen nicht dazu, ebenso wenig die
+    Namen von Gegnern. Unter denen steht ihr Level.
     """
+    levels = [ln.y for ln in screen.lines if re.search(r"Lvl?\W*\d", ln.text)]
     lines = [
         ln
         for ln in screen.lines
-        if ln.left > 600 and ln.x < 1000 and 340 < ln.y < 640 and re.search(r"[a-z]{3}", ln.text)
+        if ln.left > 600
+        and ln.x < 1000
+        and 340 < ln.y < 640
+        and re.search(r"[a-z]{3}", ln.text)
+        and not any(-5 <= y - ln.y < 50 for y in levels)
     ]
     return tuple(ln.text for ln in sorted(lines, key=lambda ln: ln.y) if ln.text != "New")
 

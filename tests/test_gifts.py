@@ -85,3 +85,9 @@ def test_without_gifts_nothing_is_tapped(world, tmp_path):
     world.marks["overview"] = [(1048, 1446, False)]
     assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
     assert world.taps == []
+
+
+def test_afk_progress_is_left_to_the_other_task(world, tmp_path):
+    world.marks["overview"] = [(154, 1778, True)]
+    assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
+    assert world.taps == []

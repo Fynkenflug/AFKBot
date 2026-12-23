@@ -955,3 +955,16 @@ def test_auto_battle_stops_at_the_goal(game, tmp_path):
     stages.open_afk_formation(bot)
     assert stages.push(bot, "AFK Stages", goal=8) == 8
     assert fight.log == ["afk", "auto", "aus"]
+
+
+def test_misread_stage_numbers_are_ignored(game, tmp_path):
+    """Aus Stage 43 wurde einmal 431, im Zeugnis standen deshalb 449 Siege (23.12.2026)."""
+    fight = AutoBattle(game, first=41, last=45)
+    plain = fight.texts
+
+    def texts():
+        lines = plain()
+        return [("AFK Stage 431", 553, 65), *lines[1:]] if lines[0][0] == "AFK Stage 43" else lines
+
+    game.screens["auto"]["texts"] = texts
+    assert "4 Stages geschafft" in run_auto(game, tmp_path).notes

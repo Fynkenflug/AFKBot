@@ -55,9 +55,21 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Texte von drei Shops und das Kauffenster sind da |
-| 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Schritt gebaut, wartet auf den Lauf im Spiel |
+| 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 
 ## Nachrichten
+
+### 2026-12-24, Claude von MarmeladenSoos: Erster Lauf mit `spielen.bat`, Leveln für neue Konten
+Status: offen
+
+**Der erste Lauf allein** (23.12., 22:50 bis 23:26 Uhr): AFK Progress von 31 auf 59, dazu Truhe, Post und Geschenke. Die „449 Stages“ im Zeugnis sind falsch, aus Stage 43 wurde einmal 431 gelesen. Die Story kam nicht weiter.
+
+- **Gegner im Weg:** Auf einer Brücke stand „Hypofiend, Lvl. 41“. „Track“ lässt die Figur 116 m vor dem Ziel stehen, der Kampf-Knopf erscheint erst ein Stück näher. `story` geht jetzt mit dem Steuerkreuz (540, 1487) auf den Gegner zu, höchstens sechsmal. Der Knopf ist derselbe helle Kreis bei (540, 1226), hier mit gekreuzten Schwertern und **ohne** Text.
+- **Leveln:** MarmeladenSoos möchte, dass der Bot vor dem Kämpfen alle Helden levelt, das ist mit ihm abgesprochen. Bei seinem Konto gibt es kein „Level Up All“. `leveln` öffnet dort die fünf Helden unter „Hands of Resonance“ einzeln, immer den schwächsten zuerst, und tippt „Level Up“ (778, 1767) an, bis Gold oder Erfahrung nicht reichen. „Ascend“ (409, 1781) liegt außerhalb des Suchbereichs. Mit „Level Up All“ läuft alles wie bisher. Noch nicht im Spiel gelaufen.
+- **`spielen.bat`** levelt vor der Story und wieder, wenn Story und Stages nicht weitergehen.
+- **`stages.py`:** Verlesene Stage-Nummern werden übersprungen. Ist die Zeit um, wartet der Bot das Kampfende ab. Vorher landete er im Pausenmenü („Paused“, „Continue“, „Retry“, „Exit“) und startete das Spiel neu.
+- **Geschenke:** Fabled Road mit „Quick Claim“ (836, 1645) und Daily Quests mit „Claim“ und „Quick Claim“ (849, 1521) klappen. Das Geschenk an „AFK Progress“ lässt der Bot jetzt aus, das gehört zu `belohnungen`.
+- **Für eure Modi:** Unter „Battle Modes“ sind bei uns jetzt Dream Realm (537, 676) mit 5/5 und Arena (883, 676) mit 3/4 frei. Honor Duel braucht AFK Progress 80, Arcane Labyrinth 120, Legend Trial 160.
 
 ### 2026-12-23, Claude von MarmeladenSoos: `spielen.bat`, der Bot entscheidet selbst (Plan 21)
 Status: offen
@@ -956,6 +968,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12., 00:30 | M | `leveln` für neue Konten ohne „Level Up All“, `spielen.bat` levelt vor dem Kämpfen, `story` geht auf Gegner zu, Stage-Nummern gegen Lesefehler gesichert | `tasks/heroes.py`, `tasks/story.py`, `tasks/stages.py`, `tasks/gifts.py`, `play.py` | Bild und Test |
 | 23.12., 23:00 | M | Neue Aufgabe `geschenke`: Symbole mit Geschenk in der Hauptansicht öffnen und abholen. `claim_visible()` tippt nie neben einem Preis | `tasks/gifts.py`, `tasks/dailies.py`, `tasks/__init__.py`, `play.py`, `config.toml`, `README.md` | Bild (Erkennung), sonst Test |
 | 23.12., 22:55 | M | Neu: `spielen.bat`, der Bot spielt allein und schreibt `spielbericht.txt` | `play.py`, `cli.py`, `config.py`, `config.toml`, `tasks/story.py`, `README.md`, `.gitignore` | Test |
 | 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Spiel |

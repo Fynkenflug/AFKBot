@@ -448,3 +448,38 @@ def test_bright_ground_is_no_button():
     image[:] = 60
     cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
     assert story.usable(Screen(image))
+
+
+def test_enemy_in_the_way_is_approached_and_fought(game, tmp_path):
+    """Auf der Brücke blieb "Track" zu weit vor Hypofiend stehen, der Bot sah keinen Knopf (23.12.2026)."""
+    world = World(game, ["schwerter", "nichts"])
+    plain = world.texts
+    enemy = [("Hypofiend", 857, 620), ("Lvl. 41", 875, 650)]
+    game.screens["overview"]["texts"] = lambda: [*plain(), *(enemy if world.plan[0] == "schwerter" else [])]
+    game.screens["overview"]["actions"][story.TRACK] = lambda: None
+    game.screens["overview"]["actions"][story.USE] = lambda: (
+        setattr(game, "state", "formation") if world.at_goal and world.plan[0] == "schwerter" else None
+    )
+    walks = []
+
+    def swipe(x1, y1, x2, y2, ms):
+        walks.append((x2 - x1, y2 - y1))
+        world.at_goal = len(walks) >= 2
+
+    game.swipe = swipe
+    notes = run(game, tmp_path)
+    assert len(walks) == 2
+    assert walks[0][0] > 100 and walks[0][1] < 0  # nach rechts oben, dort steht er
+    assert world.done == 1
+    assert notes[0].startswith("Story: 1 Schritte, 1 Kämpfe")
+    assert not any("Hypofiend" in note for note in notes)
+
+
+def test_enemy_out_of_reach_does_not_trap_the_bot(game, tmp_path):
+    world = World(game, ["nichts"])
+    plain = world.texts
+    game.screens["overview"]["texts"] = lambda: [*plain(), ("Lvl. 41", 875, 680)]
+    walks = []
+    game.swipe = lambda *args: walks.append(args)
+    assert "Rätsel" in run(game, tmp_path)[-1]
+    assert len(walks) == story.MAX_APPROACHES

@@ -21,6 +21,8 @@ log = logging.getLogger("afkbot")
 
 # Das Schild sitzt oben rechts auf dem Symbol.
 ICON_FROM_BADGE = (-37, 30)
+# Truhe und Sanduhr hinter "AFK Progress" holt die Aufgabe "belohnungen".
+AFK_CORNER = (220, 1740)
 MAX_ICONS = 8
 MAX_TABS = 5
 Point = tuple[int, int]
@@ -75,7 +77,8 @@ def run(bot: Bot) -> None:
     claimed = 0
     for _ in range(MAX_ICONS):
         bot.goto_overview()
-        badge = _next(bot.look(), tried)
+        badges = [b for b in gift_badges(bot.look()) if b[0] > AFK_CORNER[0] or b[1] < AFK_CORNER[1]]
+        badge = next((b for b in badges if not _near(b, tried)), None)
         if badge is None:
             break
         tried.append(badge)

@@ -12,8 +12,8 @@ def script(game, tmp_path, monkeypatch):
     """Ersetzt Story und Stages durch vorbereitete Ergebnisse und merkt sich die Reihenfolge."""
     done = []
 
-    def prepare(story, stages, minutes=5):
-        plans = {"story": list(story), "stages": list(stages)}
+    def prepare(story, stages, levels=(), minutes=5):
+        plans = {"story": list(story), "stages": list(stages), "leveln": list(levels)}
 
         def task(name):
             def action(bot):
@@ -26,13 +26,15 @@ def script(game, tmp_path, monkeypatch):
                     steps, help_needed = outcome if isinstance(outcome, tuple) else (outcome, False)
                     if name == "stages":
                         bot.note(f"{steps} Stages geschafft")
+                    elif name == "leveln":
+                        bot.note(f"{steps} Levelschritte")
                     else:
                         bot.note(f"Story: {steps} Schritte, 1 Kämpfe, 0 Gespräche übersprungen")
                         bot.note(f"Rätsel. {CALL_FOR_HELP}" if help_needed else "Zeit ist um")
 
             return action
 
-        for name in (*play.FIRST, "story", "stages", *play.LAST):
+        for name in (*play.FIRST, "leveln", "story", "stages", *play.LAST):
             monkeypatch.setitem(TASKS, name, (name, task(name)))
 
     def run(minutes=60):
@@ -44,12 +46,16 @@ def script(game, tmp_path, monkeypatch):
 
 def test_decides_by_itself_what_comes_next(script):
     prepare, run, done = script
-    prepare(story=[4, (2, True), (0, True)], stages=[3, 0], minutes=1)
+    prepare(story=[4, (2, True), (0, True), (0, True)], stages=[3, 0, 0], levels=[20, 0, 5, 0], minutes=1)
     text = run()
-    assert done == [*play.FIRST, "story", "story", "stages", "story", "stages", *play.LAST]
+    assert done == [
+        *play.FIRST, "leveln", "story", "story", "stages", "leveln", "story", "stages", "leveln",
+        "story", "stages", "leveln", *play.LAST,
+    ]  # fmt: skip
     assert "Story: 6 Schritte" in text
     assert "AFK Stages: 3" in text
-    assert "gehen beide nicht weiter" in text
+    assert "Level der Haupthelden: 25" in text
+    assert "gehen alle nicht weiter" in text
     assert text.count("- Rätsel") == 1
 
 
@@ -63,14 +69,14 @@ def test_errors_do_not_stop_the_test(script):
     assert "[FEHLER] story" in text
     assert "[GESPERRT] stages" in text
     assert "- Knopf fehlt" in text
-    assert "6 von 7 Aufgaben ohne Hilfe" in text
+    assert "8 von 9 Aufgaben ohne Hilfe" in text
 
 
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
     prepare(story=[9] * 9, stages=[], minutes=15)
-    text = run(minutes=85)
-    assert done == [*play.FIRST, "story"]
+    text = run(minutes=100)
+    assert done == [*play.FIRST, "leveln", "story"]
     assert "Zeit ist um" in text
 
 
@@ -83,13 +89,15 @@ def test_report_is_written_after_ctrl_c(script, tmp_path):
     assert "abgebrochen" in (tmp_path / play.FILE).read_text(encoding="utf-8")
 
 
-def test_nothing_that_costs_resources():
+def test_equipment_and_arena_are_left_out():
     names = {*play.FIRST, *play.LAST, "story", "stages"}
-    assert not names & {"leveln", "ausruestung", "arena"}
+    assert not names & {"ausruestung", "arena"}
 
 
 def test_settings_keep_the_original():
     changed = play.settings(DEFAULTS)
     assert changed["kampf"]["bei_niederlage_aufhoeren"] is True
     assert changed["kampf"]["max_minuten"] == 15
+    assert changed["helden"]["max_levelschritte"] == 150
+    assert DEFAULTS["helden"]["max_levelschritte"] == 50
     assert DEFAULTS["kampf"]["bei_niederlage_aufhoeren"] is False

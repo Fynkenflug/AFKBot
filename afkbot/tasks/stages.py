@@ -125,7 +125,9 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
         screen = bot.look()
         if bot.handle_popup(screen, NETWORK_POPUPS) is not PopupResult.NONE:
             continue
-        if (number := _stage_number(screen)) and number > (last or 0):
+        # Verlesene Nummern wie 431 statt 43 überspringen, es geht immer nur ein Stück weiter.
+        number = _stage_number(screen)
+        if number and (last is None or last < number <= last + 5):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
             if goal is not None and wins() >= goal:
@@ -147,7 +149,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
             _leave_defeat(bot)
             return wins(), Outcome.LOST
         bot.sleep(2)
-    _stop_auto(bot)
+    end_battle(bot)  # sonst hängt der Rückweg am laufenden Kampf
     return wins(), Outcome.STOP
 
 

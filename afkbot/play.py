@@ -2,8 +2,8 @@
 
 Erst holt er ab, was bereitliegt, auch alle Geschenke in der Hauptansicht, dann spielt er die Story.
 Kommt er dort nicht weiter, versucht er die AFK Stages und danach die Story noch einmal. Bringt
-beides nichts mehr, hört er auf und schreibt ein Zeugnis. Dabei sind nur Aufgaben, die keine Rohstoffe verbrauchen. Leveln und Ausrüsten gehören
-deshalb nicht dazu, die Arena erst, wenn sie im Spiel getestet ist.
+beides nichts mehr, hört er auf und schreibt ein Zeugnis. Vor dem Kämpfen levelt er die Helden, das verbraucht Gold und Erfahrung. Ausrüsten
+ist nicht dabei und die Arena erst, wenn sie im Spiel getestet ist.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ log = logging.getLogger("afkbot")
 FILE = "spielbericht.txt"
 STORY_STEPS = r"Story: (\d+) Schritte"
 STORY_FIGHTS = r"(\d+) Kämpfe"
+LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "beschwoeren")
 LAST = ("quests",)
@@ -92,7 +93,8 @@ class Game:
             self.do(name, "jetzt Quests fertig sein können")
 
     def _story_and_stages(self) -> str:
-        why = "sonst nichts mehr offen ist"
+        self.do("leveln", "stärkere Helden weiter kommen")
+        why = "die Helden jetzt gelevelt sind"
         for _ in range(MAX_ROUNDS):
             story = self.do("story", why)
             if story is None:
@@ -104,9 +106,12 @@ class Game:
             stages = self.do("stages", "die Story gerade nicht weitergeht")
             if stages is None:
                 return "Zeit ist um"
-            if not steps and not stages.count(STAGES):
-                return "Story und AFK Stages gehen beide nicht weiter"
-            why = "die Stages vielleicht etwas freigeschaltet haben"
+            levels = self.do("leveln", "es für die Kämpfe nicht gereicht hat")
+            if levels is None:
+                return "Zeit ist um"
+            if not steps and not stages.count(STAGES) and not levels.count(LEVELS):
+                return "Story, AFK Stages und Leveln gehen alle nicht weiter"
+            why = "Stages und Leveln vielleicht geholfen haben"
         return "genug Runden gespielt"
 
 
@@ -125,6 +130,7 @@ def report(game: Game) -> str:
         f"Story: {total(STORY_STEPS)} Schritte",
         f"Kämpfe in der Story: {total(STORY_FIGHTS)}",
         f"AFK Stages: {total(STAGES)}",
+        f"Level der Haupthelden: {total(LEVELS)}",
         f"Aufgehört, weil: {game.end_reason}",
         "",
         "Ablauf:",
@@ -144,6 +150,7 @@ def settings(config: dict) -> dict:
     """Eigene Einstellungen, aber mit kürzeren Kämpfen und ohne fremde Aufstellungen zu kopieren."""
     config = copy.deepcopy(config)
     config["kampf"].update(auto_battle=True, bei_niederlage_aufhoeren=True)
+    config["helden"]["max_levelschritte"] = max(config["helden"]["max_levelschritte"], 150)
     config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 15)
     return config
 
