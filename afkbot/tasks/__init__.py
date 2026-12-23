@@ -6,6 +6,7 @@ from . import (
     dailies,
     dream_realm,
     formation,
+    gifts,
     guild,
     heroes,
     hourglass,
@@ -19,6 +20,7 @@ from . import (
 TASKS = {
     "belohnungen": ("AFK-Belohnungen und kostenlose Instant-AFK abholen", dailies.afk_rewards),
     "sanduhr": ("Kostenlose Sanduhr neben der Truhe benutzen", hourglass.run),
+    "geschenke": ("Geschenke in der Hauptansicht abholen", gifts.run),
     "freunde": ("Freundschaftspunkte senden und empfangen", dailies.friends),
     "post": ("Post einsammeln", dailies.mail),
     "quests": ("Belohnungen der Tagesquests abholen", dailies.quests),

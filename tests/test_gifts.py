@@ -1,0 +1,87 @@
+import cv2
+import numpy as np
+import pytest
+
+from afkbot.tasks import TASKS, gifts
+from afkbot.vision import Screen
+
+ORANGE, PALE = (50, 115, 255), (170, 240, 255)
+
+
+def badge(image, x, y, gift=True):
+    cv2.circle(image, (x, y), 19, ORANGE, -1)
+    if gift:
+        cv2.rectangle(image, (x - 13, y - 6), (x + 13, y), PALE, -1)
+        cv2.rectangle(image, (x - 11, y + 2), (x + 11, y + 12), PALE, -1)
+    else:
+        cv2.line(image, (x, y - 12), (x, y + 4), PALE, 4)
+        cv2.circle(image, (x, y + 11), 2, PALE, -1)
+
+
+@pytest.fixture
+def world(game):
+    """marks: Bildschirm -> Schilder als (x, y, Geschenk?)."""
+    game.marks = {}
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        if not game.popup:
+            for mark in game.marks.get(game.state, ()):
+                badge(image, *mark)
+        return image
+
+    game.screenshot = screenshot
+    return game
+
+
+def run(game, tmp_path):
+    bot = game.bot(tmp_path)
+    TASKS["geschenke"][1](bot)
+    return bot.notes
+
+
+def test_gift_and_exclamation_mark_are_told_apart():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    badge(image, 1048, 1299)
+    badge(image, 1048, 1446, gift=False)
+    badge(image, 90, 1604)
+    assert gifts.gift_badges(Screen(image)) == [(1048, 1299), (90, 1604)]
+
+
+def test_every_gift_is_opened_and_claimed(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True), (1048, 1446, False), (90, 1604, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "cards", (53, 1634): "compass"}
+    world.add("cards", [("Claim", 800, 900)], {(800, 900): lambda: world.add("cards", [("Done", 800, 900)])})
+    world.add("compass", [("Exploration", 540, 200)])
+    world.marks["compass"] = [(500, 400, True)]
+    world.screens["compass"]["actions"] = {(463, 430): "tab"}
+    world.add(
+        "tab", [("Claim All", 540, 1700)], {(540, 1700): lambda: world.add("tab", [("Done", 540, 1700)])}
+    )
+    assert run(world, tmp_path) == ["2 Geschenke gefunden, 2 Mal abgeholt"]
+    assert not [t for t in world.taps if t[0] == "overview" and abs(t[2] - 1476) < 20]
+    assert world.state == "overview"
+
+
+def test_nothing_is_bought(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "offer"}
+    world.add("offer", [("Special Pack", 540, 300), ("€ 4,99", 540, 1500), ("Claim", 540, 1600)])
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 0 Mal abgeholt"]
+    assert [t for t in world.taps if t[0] == "offer"] == []
+    assert list((tmp_path / "debug").glob("*geschenk_offen.png"))
+
+
+def test_question_with_a_price_is_declined(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "cards"}
+    world.add("cards", [("Claim", 800, 900)], {(800, 900): lambda: world.ask("Use 50 Diamonds?", icon=True)})
+    run(world, tmp_path)
+    assert world.confirmed == []
+
+
+def test_without_gifts_nothing_is_tapped(world, tmp_path):
+    world.marks["overview"] = [(1048, 1446, False)]
+    assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
+    assert world.taps == []

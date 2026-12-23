@@ -63,13 +63,13 @@ def test_errors_do_not_stop_the_test(script):
     assert "[FEHLER] story" in text
     assert "[GESPERRT] stages" in text
     assert "- Knopf fehlt" in text
-    assert "5 von 6 Aufgaben ohne Hilfe" in text
+    assert "6 von 7 Aufgaben ohne Hilfe" in text
 
 
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
     prepare(story=[9] * 9, stages=[], minutes=15)
-    text = run(minutes=70)
+    text = run(minutes=85)
     assert done == [*play.FIRST, "story"]
     assert "Zeit ist um" in text
 

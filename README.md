@@ -29,6 +29,7 @@ Abbrechen geht jederzeit mit Strg+C.
 |---|---|
 | `belohnungen` | AFK-Belohnungen und kostenlose Instant-AFK |
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
+| `geschenke` | alle Symbole der Hauptansicht mit einem Geschenk öffnen und abholen, was kostenlos ist (nicht im Standardlauf) |
 | `freunde` | Freundschaftspunkte senden und empfangen |
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials |

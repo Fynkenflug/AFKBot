@@ -20,12 +20,13 @@ CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
 
 
 def claim_visible(bot: Bot, limit: int = 8) -> int:
-    """Tippt auf sichtbare Abholen-Knöpfe, bis keiner mehr übrig ist."""
+    """Tippt auf sichtbare Abholen-Knöpfe, bis keiner mehr übrig ist. Nie neben einem Preis."""
     claimed = 0
     tried: set[tuple[int, int]] = set()
     for _ in range(limit):
         screen = bot.look()
         hits = [h for label in CLAIM_LABELS for h in screen.find_all(label)]
+        hits = [h for h in hits if not bot.price_near(screen, (h.x, h.y))]
         # Ausgegraute Knöpfe bleiben stehen: jede Stelle nur einmal antippen.
         hit = next((h for h in hits if (h.x // 30, h.y // 30) not in tried), None)
         if hit is None:

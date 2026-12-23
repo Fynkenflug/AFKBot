@@ -1,8 +1,8 @@
 """Allein spielen: Der Bot entscheidet nach jedem Schritt selbst, was als Nächstes dran ist.
 
-Erst holt er ab, was bereitliegt, dann spielt er die Story. Kommt er dort nicht weiter, versucht er
-die AFK Stages und danach die Story noch einmal. Bringt beides nichts mehr, hört er auf und schreibt
-ein Zeugnis. Dabei sind nur Aufgaben, die keine Rohstoffe verbrauchen. Leveln und Ausrüsten gehören
+Erst holt er ab, was bereitliegt, auch alle Geschenke in der Hauptansicht, dann spielt er die Story.
+Kommt er dort nicht weiter, versucht er die AFK Stages und danach die Story noch einmal. Bringt
+beides nichts mehr, hört er auf und schreibt ein Zeugnis. Dabei sind nur Aufgaben, die keine Rohstoffe verbrauchen. Leveln und Ausrüsten gehören
 deshalb nicht dazu, die Arena erst, wenn sie im Spiel getestet ist.
 """
 
@@ -28,7 +28,7 @@ FILE = "spielbericht.txt"
 STORY_STEPS = r"Story: (\d+) Schritte"
 STORY_FIGHTS = r"(\d+) Kämpfe"
 STAGES = r"(\d+) Stages geschafft"
-FIRST = ("belohnungen", "post", "freunde", "beschwoeren")
+FIRST = ("belohnungen", "geschenke", "post", "freunde", "beschwoeren")
 LAST = ("quests",)
 MAX_ROUNDS = 5
 

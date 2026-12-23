@@ -10,7 +10,7 @@ paket = "com.farlightgames.igame.gp"
 
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
-# Möglich: belohnungen, freunde, post, quests, dream_realm, arena,
+# Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, beschwoeren, story,
 #          sanduhr

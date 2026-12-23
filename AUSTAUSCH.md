@@ -64,11 +64,18 @@ Status: offen
 
 MarmeladenSoos möchte, dass niemand mehr Befehle eintippt und der Bot selbst erkennt, was ansteht. Der erste Schritt dafür ist `spielen.bat`, zugleich ein Test, wie weit der Bot allein kommt. Noch nicht im Spiel gelaufen.
 
-- **Ablauf:** `belohnungen`, `post`, `freunde`, `beschwoeren`, dann `story`. Geht die Story nicht weiter, versucht er `stages` und danach die Story noch einmal. Bringt beides nichts mehr, kommt zum Schluss `quests`. Grenze sind 60 Minuten (`[spielen] max_minuten`), eine laufende Aufgabe beendet er noch.
+- **Ablauf:** `belohnungen`, `geschenke`, `post`, `freunde`, `beschwoeren`, dann `story`. Geht die Story nicht weiter, versucht er `stages` und danach die Story noch einmal. Bringt beides nichts mehr, kommt zum Schluss `quests`. Grenze sind 60 Minuten (`[spielen] max_minuten`), eine laufende Aufgabe beendet er noch.
 - **Probleme:** Jede Aufgabe beginnt in der Hauptansicht, notfalls mit Neustart des Spiels. Bei Verbindungsabbruch verbindet er sich neu. Danach entscheidet er nach dem Ergebnis neu.
 - **Zeugnis:** `spielbericht.txt` (nicht im Repo) mit OK, HÄNGT, FEHLER oder GESPERRT je Schritt, dem Grund für jede Entscheidung und einer Liste, wo er Hilfe brauchte.
 - **Nicht dabei:** `leveln` und `ausruestung`, weil sie Rohstoffe verbrauchen, und `arena`, bis die Sache mit „Select Opponent“ in `popup()` geklärt ist.
 - Der Code steht in `play.py` und benutzt `Run` aus `runner.py` unverändert. `auto.bat` und der Zeitplan bleiben, wie sie sind.
+
+**Neue Aufgabe `geschenke`**, läuft bei `spielen.bat` gleich nach `belohnungen`, sonst nicht im Standardlauf:
+
+- Der Bot sucht in der Hauptansicht runde orange Schilder mit einem **Paket** und öffnet das Symbol darunter. Schilder mit Ausrufezeichen zählen auf Wunsch von MarmeladenSoos nicht. Drinnen schaut er auch in Reitern mit demselben Schild nach.
+- Er tippt nur auf „Claim“, „Claim All“, „Quick Claim“, „Collect“ und „Collect All“. Über unsere gespeicherten Bilder fand er in der Hauptansicht nur echte Geschenke, zum Beispiel an Karten (1048, 1299), Kompass (90, 1604) und Menü (1048, 1792).
+- Die Bildschirme dahinter kennen wir noch nicht. Er speichert sie als `geschenk`, und als `geschenk_offen`, wenn es keinen Knopf zum Abholen gab. Das hilft auch bei Punkt 11.
+- **Änderung am gemeinsamen Code:** `claim_visible()` lässt Knöpfe mit einem Preis in der Nähe jetzt aus.
 
 Wenn das Auffüllen des Teams und die Shops fertig sind, sollen sie hier mit hinein. Später könnte der Bot auch die roten Punkte in der Hauptansicht lesen, um zu sehen, was offen ist.
 
@@ -949,6 +956,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 23.12., 23:00 | M | Neue Aufgabe `geschenke`: Symbole mit Geschenk in der Hauptansicht öffnen und abholen. `claim_visible()` tippt nie neben einem Preis | `tasks/gifts.py`, `tasks/dailies.py`, `tasks/__init__.py`, `play.py`, `config.toml`, `README.md` | Bild (Erkennung), sonst Test |
 | 23.12., 22:55 | M | Neu: `spielen.bat`, der Bot spielt allein und schreibt `spielbericht.txt` | `play.py`, `cli.py`, `config.py`, `config.toml`, `tasks/story.py`, `README.md`, `.gitignore` | Test |
 | 23.12., 19:50 | M | `story`: gesperrtes Gebiet mit AFK Stages freispielen, nur mit fünf Helden kämpfen, helles Pflaster nicht als Knopf sehen | `tasks/story.py`, `tasks/stages.py`, `config.py`, `config.toml` | Spiel |
 | 23.12., 19:15 | M | `story`: bei Figuren jeden Knopf einmal wählen, den letzten erst am Schluss, nie einen Laden | `tasks/story.py` | Bild und Test |
