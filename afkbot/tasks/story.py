@@ -16,7 +16,7 @@ import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import NotAvailable
-from ..vision import Line, Screen, matches
+from ..vision import Line, Popup, Screen, matches
 from . import stages
 
 log = logging.getLogger("afkbot")
@@ -28,6 +28,7 @@ SKIP_AREA = (0.8, 0.9, 1.0, 1.0)
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
 USE_LABEL = (0.35, 0.665, 0.65, 0.7)
 SKIP_QUESTION = "Are you sure you want to skip this part of the story line"
+INCOMPLETE = "Your formation is incomplete"
 TELEPORT_QUESTION = "Teleport to the Waystone closest to the target"
 REMIND = re.compile(r"^Don't remind for \d+ days\s*", re.I)
 MAX_CHESTS = 5  # Truhen an einer Stelle
@@ -68,21 +69,7 @@ class Story:
     def _talk(self, screen: Screen) -> bool:
         bot = self.bot
         if popup := screen.popup():
-            # Unter der Frage steht eine Zusammenfassung der Story. Darin dürfen Zahlen und Wörter wie
-            # "gold" vorkommen, deshalb zählt nur die Frage selbst. Ein Symbol wäre ein Preis.
-            question = REMIND.sub("", popup.text).split("?")[0]
-            free = not popup.icon and not PRICE.search(popup.text)
-            if free and matches(question, SKIP_QUESTION):
-                bot.tap(popup.confirm, wait=3)
-                self.skips += 1
-                self._event("Gespräch übersprungen")
-            elif free and matches(question, TELEPORT_QUESTION) and popup.text.rstrip().endswith("?"):
-                bot.tap(popup.confirm, wait=8)
-                self._event("Zum nächsten Wegstein teleportiert")
-            elif bot.handle_popup(screen, NETWORK_POPUPS) is PopupResult.COSTS:
-                raise Stuck("Das Spiel fragt nach einer Ausgabe")
-            else:
-                self._event("Rückfrage beantwortet")
+            self._answer(screen, popup)
             return True
         if leave := _leave_button(screen):
             entry = _quest_entry(screen, leave, self.quest)
@@ -101,6 +88,29 @@ class Story:
             bot.tap(close, wait=3)
             return True
         return False
+
+    def _answer(self, screen: Screen, popup: Popup) -> None:
+        bot = self.bot
+        # Unter der Frage steht eine Zusammenfassung der Story. Darin dürfen Zahlen und Wörter wie
+        # "gold" vorkommen, deshalb zählt nur die Frage selbst. Ein Symbol wäre ein Preis.
+        question = REMIND.sub("", popup.text).split("?")[0]
+        free = not popup.icon and not PRICE.search(popup.text)
+        if INCOMPLETE.lower() in popup.text.lower():
+            # Anderswo wird das bestätigt, in der Story ging so ein Kampf verloren (23.12.2026).
+            if popup.cancel:
+                bot.tap(popup.cancel)
+            raise Stuck("Im Team ist noch Platz, bitte Helden aufstellen")
+        if free and matches(question, SKIP_QUESTION):
+            bot.tap(popup.confirm, wait=3)
+            self.skips += 1
+            self._event("Gespräch übersprungen")
+        elif free and matches(question, TELEPORT_QUESTION) and popup.text.rstrip().endswith("?"):
+            bot.tap(popup.confirm, wait=8)
+            self._event("Zum nächsten Wegstein teleportiert")
+        elif bot.handle_popup(screen, NETWORK_POPUPS) is PopupResult.COSTS:
+            raise Stuck("Das Spiel fragt nach einer Ausgabe")
+        else:
+            self._event("Rückfrage beantwortet")
 
     # ---- Kämpfe ----
 
@@ -258,11 +268,14 @@ def change(before: Screen, after: Screen) -> float:
 
 
 def quest_text(screen: Screen) -> tuple[str, ...]:
-    """Titel und Schritte der verfolgten Quest, rechts unter der Karte."""
+    """Titel und Schritte der verfolgten Quest, rechts unter der Karte.
+
+    Sprechblasen ragen von links in diesen Bereich hinein und zählen nicht dazu.
+    """
     lines = [
         ln
         for ln in screen.lines
-        if 640 < ln.x < 1000 and 340 < ln.y < 640 and re.search(r"[a-z]{3}", ln.text)
+        if ln.left > 600 and ln.x < 1000 and 340 < ln.y < 640 and re.search(r"[a-z]{3}", ln.text)
     ]
     return tuple(ln.text for ln in sorted(lines, key=lambda ln: ln.y) if ln.text != "New")
 

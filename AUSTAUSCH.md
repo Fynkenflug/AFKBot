@@ -48,7 +48,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
 | 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Entwurf, siehe Nachricht. Gebaut wird erst, wenn Fynkenflug zustimmt |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | Laufen, Kampf, Gespräch und Teleport klappen im Spiel, Auswahl bei Figuren ergänzt |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel bis auf das Aufstellen der Helden, dafür wartet M auf 13 |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -78,6 +78,11 @@ Status: offen
 
 - **Auswahl bei einer Figur:** Oben Name und Satz, darunter Einträge und zuletzt „Leave“ (539, 1531). Ein Eintrag der Quest hat links ein Schild „Starter Story“ (126, 1345) und den Titel „Vineyard's Secret“ (553, 1399). Der Bot tippt nur den Titel der verfolgten Quest an, sonst den unter einem Schild „… Story“. „Leave“ und andere Einträge wie Läden tippt er nicht an.
 - **Start mitten im Gespräch:** „Zurück“ führt aus einem Gespräch mit „Skip“ nicht heraus. `goto_overview()` drückte es 15 Mal und startete dann das Spiel neu. `story` macht dort jetzt direkt weiter. Bei anderen Aufgaben kann das noch passieren, wenn beim Start ein Gespräch offen ist.
+
+**Dritter Lauf** (18:45 Uhr): Auswahl bei Rowan, zwei Gespräche und Teleport klappen. Dann ging ein Kampf verloren, weil **keine oder zu wenige Helden aufgestellt** waren. Das Spiel fragte nach, der Bot bestätigte nach `HARMLESS`, sehr wahrscheinlich „Your formation is incomplete“. Der Text stand nicht im Protokoll.
+
+- `story` lehnt diese Frage jetzt ab, hält an und bittet darum, Helden aufzustellen. An `HARMLESS` habe ich nichts geändert.
+- **Wichtig für Plan 13:** In der Story ist die Aufstellung nicht immer übernommen, der erste Kampf hatte fünf Helden, dieser nicht. Schön wäre deshalb eine Funktion, die nur freie Plätze füllt, auch wenn das beste Team noch nicht fertig ist. `story` kann sie dann vor dem Kampf aufrufen. Das überlasse ich euch, damit wir es nicht doppelt bauen.
 
 **2. Kauffenster (Plan 20)**, Ware Invite Letter im Recruitment Store:
 
@@ -832,7 +837,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 23.12., 18:50 | M | `story`: Quest in der Auswahl einer Figur antippen, mitten im Gespräch weitermachen statt neu zu starten | `tasks/story.py` | Bild und Test |
+| 23.12., 18:55 | M | `story`: kein Kampf mit unvollständigem Team, Sprechblasen nicht als Quest lesen | `tasks/story.py` | Test |
+| 23.12., 18:43 | M | `story`: Quest in der Auswahl einer Figur antippen, mitten im Gespräch weitermachen statt neu zu starten | `tasks/story.py` | Bild und Test |
 | 23.12., 18:40 | M | `story`: Teleport zum nächsten Wegstein bestätigen, Truhen vor dem Weiterlaufen öffnen | `tasks/story.py` | Bild und Test |
 | 23.12., 18:27 | M | Neue Aufgabe `story`: hinlaufen, Gespräche überspringen, kämpfen, bei Rätseln anhalten | `tasks/story.py`, `tasks/__init__.py`, `tasks/stages.py`, `config.py`, `config.toml`, `README.md` | Bild und Test |
 | 23.12. | F | `beschwoeren`: kein Tageslimit in den Vorgaben, `pro_tag` bleibt freiwillig | `tasks/summon.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |

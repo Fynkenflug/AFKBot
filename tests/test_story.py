@@ -232,3 +232,22 @@ def test_goes_on_in_the_middle_of_the_story(game, tmp_path, start):
     run(game, tmp_path)
     assert world.done == 1
     assert game.starts == 0
+
+
+def test_no_fight_with_an_incomplete_team(game, tmp_path):
+    World(game, ["kampf"])
+    question = "Your formation is incomplete. Start the battle anyway?"
+    game.screens["formation"]["actions"][(633, 1789)] = lambda: game.ask(question)
+    assert "bitte Helden aufstellen" in run(game, tmp_path)[-1]
+    assert game.confirmed == []
+    assert game.state == "formation"
+
+
+def test_speech_bubble_is_not_part_of_the_quest():
+    from afkbot.vision import Line, Screen
+
+    lines = [
+        Line("Vineyard's Secret", 840, 412, 725),
+        Line("Lord Franz, and we'll act accordingly.", 650, 560, 340),
+    ]
+    assert story.quest_text(Screen(np.zeros((1920, 1080, 3), np.uint8), lines)) == ("Vineyard's Secret",)
