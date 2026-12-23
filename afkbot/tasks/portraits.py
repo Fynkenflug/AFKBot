@@ -1,0 +1,143 @@
+"""Merkt sich, wie die eigenen Helden aussehen, und findet sie in der Aufstellung wieder.
+
+In der Aufstellung stehen keine Namen. Die Bilder sind aber dieselben wie in der Resonating
+Hall, nur anders groß (am echten Spiel gemessen am 23.12.2026: Übereinstimmung 0,98, ein fremder
+Held 0,57). Sie bleiben im Ordner heldenbilder auf diesem PC und kommen nicht ins Repo.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from ..bot import Bot
+from ..guide.store import key
+from ..vision import Screen
+
+log = logging.getLogger("afkbot")
+
+FOLDER = "heldenbilder"
+LEVEL = re.compile(r"L[vy][l1I]?\W*\d")
+# Ausschnitt in der Größe der Aufstellung, ohne Rand und ohne die Zeile mit dem Level
+HALF_WIDTH, HALF_HEIGHT = 48, 42
+SAME = 0.92  # derselbe Held in der Halle
+FOUND = 0.85  # derselbe Held in der Aufstellung
+LIST_ROWS = slice(1160, 1720)  # Heldenliste der Aufstellung
+
+
+@dataclass(frozen=True)
+class Row:
+    """Eine Art Heldenreihe in der Halle."""
+
+    columns: tuple[int, ...]
+    above_level: int  # so weit liegt die Bildmitte über der Zeile mit dem Level
+    scale: float  # Größe in der Aufstellung geteilt durch Größe in der Halle
+
+
+HANDS = Row((136, 340, 540, 740, 944), 90, 0.88)
+OTHERS = Row((136, 300, 462, 628, 791, 955), 77, 1.04)
+
+
+@dataclass(frozen=True)
+class Hit:
+    x: int
+    y: int
+    score: float
+
+
+def slots(screen: Screen) -> list[tuple[tuple[int, int], np.ndarray]]:
+    """Mitte und Ausschnitt aller Heldenbilder, die in der Halle zu sehen sind."""
+    hands = screen.find("Hands of Resonance", contains=True)
+    others = screen.find("Resonance Heroes", contains=True)
+    if hands is None:
+        return []  # diesen Aufbau der Halle kennen wir noch nicht
+    end = screen.find("Artifacts", "Equipment")
+    found = {}
+    for line in screen.lines:
+        if not hands.y < line.y < (end.y if end else 1640) or not LEVEL.search(line.text):
+            continue
+        row = OTHERS if others and line.y > others.y else HANDS
+        # Vor dem Level steht manchmal ein Symbol, deshalb auf die gemessene Spalte rücken.
+        x = min(row.columns, key=lambda column: abs(column - line.x))
+        if abs(x - line.x) > 45:
+            continue
+        y = line.y - row.above_level
+        w, h = round(HALF_WIDTH / row.scale), round(HALF_HEIGHT / row.scale)
+        crop = cv2.resize(screen.image[y - h : y + h, x - w : x + w], (2 * HALF_WIDTH, 2 * HALF_HEIGHT))
+        if crop.std() > 10:  # sonst ist dort kein Bild
+            found[(x, y // 30)] = ((x, y), crop)
+    return [found[place] for place in sorted(found, key=lambda p: (p[1], p[0]))]
+
+
+def _best(image: np.ndarray, picture: np.ndarray) -> Hit:
+    """Beste Stelle für picture in image, als Mitte."""
+    best = Hit(0, 0, 0.0)
+    for scale in (0.96, 1.0, 1.04):
+        part = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        h, w = part.shape[:2]
+        if h > image.shape[0] or w > image.shape[1]:
+            continue
+        _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(image, part, cv2.TM_CCOEFF_NORMED))
+        if score > best.score:
+            best = Hit(x + w // 2, y + h // 2, float(score))
+    return best
+
+
+def _known(crop: np.ndarray, pictures: Iterable[np.ndarray]) -> bool:
+    # Den Rand weglassen, damit das Bild etwas verschoben sein darf.
+    return any(_best(crop, picture[6:-6, 6:-6]).score >= SAME for picture in pictures)
+
+
+def load(folder: Path) -> dict[str, np.ndarray]:
+    """Gespeicherte Bilder nach Vergleichsname, siehe guide.store.key."""
+    pictures = {}
+    for path in sorted((folder / FOLDER).glob("*.png")):
+        # imdecode statt imread: imread kann unter Windows keine Umlaute im Pfad.
+        image = cv2.imdecode(np.frombuffer(path.read_bytes() or b"\0", np.uint8), cv2.IMREAD_COLOR)
+        if image is not None and image.shape == (2 * HALF_HEIGHT, 2 * HALF_WIDTH, 3):
+            pictures[path.stem] = image
+    return pictures
+
+
+def save(folder: Path, name: str, picture: np.ndarray) -> None:
+    target = folder / FOLDER
+    target.mkdir(exist_ok=True)
+    (target / f"{key(name)}.png").write_bytes(cv2.imencode(".png", picture)[1].tobytes())
+
+
+def learn(bot: Bot, open_hall: Callable[[], None], read_name: Callable[[], str | None]) -> int:
+    """Öffnet jedes noch unbekannte Heldenbild der Halle einmal und speichert es unter seinem Namen."""
+    open_hall()
+    learned = 0
+    for place, crop in slots(bot.look()):
+        if _known(crop, load(bot.data_dir).values()):
+            continue
+        if not bot.tap_point(place, "Hands of Resonance", wait=4):
+            open_hall()
+            if not bot.tap_point(place, "Hands of Resonance", wait=4):
+                break
+        if name := read_name():
+            save(bot.data_dir, name, crop)
+            learned += 1
+        bot.back(wait=2)
+    return learned
+
+
+def find(image: np.ndarray, pictures: dict[str, np.ndarray]) -> dict[str, Hit]:
+    """Sucht Helden in der Heldenliste der Aufstellung. Schon gewählte sind grün überdeckt und fehlen."""
+    area = image[LIST_ROWS]
+    hits = {name: _best(area, picture) for name, picture in pictures.items()}
+    found: dict[str, Hit] = {}
+    for name, hit in sorted(hits.items(), key=lambda item: -item[1].score):
+        place = Hit(hit.x, hit.y + LIST_ROWS.start, hit.score)
+        # An einer Stelle steht nur ein Held, der ähnlichste gewinnt.
+        taken = any(abs(place.x - o.x) < 60 and abs(place.y - o.y) < 60 for o in found.values())
+        if hit.score >= FOUND and not taken:
+            found[name] = place
+    return found

@@ -22,6 +22,7 @@ from ..guide import store
 from ..guide.web import GuideError
 from ..invest import ASCENSIONS
 from ..vision import Line
+from . import portraits
 from .heroes import HALL_LABELS, first_hero, open_hall
 
 log = logging.getLogger("afkbot")
@@ -195,6 +196,22 @@ def scan(bot: Bot) -> None:
     store.write_json(bot.data_dir / store.ROSTER_FILE, data)
     unsure = sum(h["aufstieg"] is None or h["ex"] is None for h in heroes.values())
     bot.note(f"{len(heroes)} Helden gefunden, bei {unsure} fehlt Aufstieg oder EX-Stufe")
+    _learn_pictures(bot, names)
+
+
+def _learn_pictures(bot: Bot, names: list[str]) -> None:
+    """Merkt sich neue Heldenbilder für die Aufstellung. Der Scan gilt auch, wenn das nicht klappt."""
+
+    def read_name() -> str | None:
+        hero = read_hero(bot, bot.device.screenshot(), names)
+        return hero["name"] if hero else None
+
+    try:
+        if learned := portraits.learn(bot, lambda: open_hall(bot), read_name):
+            bot.note(f"{learned} Heldenbilder gespeichert")
+    except BotError as error:
+        log.warning("Heldenbilder: %s", error)
+        bot.note("Neue Heldenbilder konnte ich nicht speichern")
 
 
 def count_readings(heroes: list[dict], previous: list[dict]) -> list[dict]:

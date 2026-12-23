@@ -119,7 +119,6 @@ def add_kinds(guide: dict, own: list[invest.Hero], path: Path, fetch=None, pause
     kinds = guide.setdefault("arten", {})
     known = {key(name): name for name in guide["helden"]}
     names = [known[key(h.name)] for h in own if key(h.name) in known]
-    names = [n for n in names if guide["helden"][n] in "SAB"]  # nur dort wird sie gebraucht
     todo = [n for n in dict.fromkeys(names) if len(kinds.get(n, "").split()) < 3 and n in guide["links"]]
     for i, name in enumerate(todo):
         if i:

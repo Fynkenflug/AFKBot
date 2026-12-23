@@ -1,0 +1,29 @@
+"""Stellt aus den eigenen Helden das beste Team nach der Rangliste zusammen."""
+
+from __future__ import annotations
+
+from .invest import ASCENSIONS, TEAM_SIZE, Entry
+
+ROLES = ("Tank", "Support")  # Support sind im Spiel die Heiler und Unterstützer
+
+
+def _strength(entry: Entry) -> tuple[int, int, int]:
+    """Zuerst zählt die Rangliste, bei Gleichstand Aufstieg und EX-Stufe."""
+    hero, tier, _ = entry
+    ascension = ASCENSIONS.index(hero.ascension) if hero.ascension else -1
+    return "SABCDEF".find(tier) % 99, -ascension, -(hero.ex or 0)
+
+
+def choose(entries: list[Entry]) -> list[Entry]:
+    """Die fünf besten Helden, darunter ein Tank und ein Unterstützer, wenn es sie gibt."""
+    ranked = sorted(entries, key=_strength)
+    team = []
+    for role in ROLES:
+        if best := next((e for e in ranked if e[2].endswith(role)), None):
+            team.append(best)
+    team += [e for e in ranked if e not in team]
+    return team[:TEAM_SIZE]
+
+
+def missing_roles(team: list[Entry]) -> list[str]:
+    return [role for role in ROLES if not any(e[2].endswith(role) for e in team)]

@@ -52,6 +52,14 @@ def afk_stages(bot: Bot) -> None:
     push(bot, "AFK Stages")
 
 
+def open_afk_formation(bot: Bot) -> None:
+    """Öffnet nur die Aufstellung der nächsten AFK Stage, ohne zu kämpfen."""
+    _open_afk_screen(bot)
+    _enter(bot, (800, 1610))
+    if not _waitready(bot, timeout=25):
+        raise BotError("Die Aufstellung hat sich nicht geöffnet.")
+
+
 def season_stages(bot: Bot) -> None:
     _open_afk_screen(bot)
     _enter(bot, (300, 1610))
