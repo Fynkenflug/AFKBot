@@ -41,6 +41,14 @@ def test_match_name(texts, name):
     assert roster.match_name(lines(*texts), NAMES) == name
 
 
+def test_name_split_by_its_ornaments():
+    """Der Heldenbildschirm von Hewynn wurde als "Hewy" und "nn" gelesen (22.12.2026)."""
+    parts = [Line("Hewy", 266, 107), Line("nn", 635, 116), Line("Affinity", 1335, 116)]
+    assert roster.match_name(parts, ["Hewynn", "Fay"]) == "Hewynn"
+    assert roster.match_name([Line("Hewy", 266, 107), Line("nn", 635, 300)], ["Hewynn"]) is None
+    assert roster.match_name(parts, ["Fay"]) is None
+
+
 @pytest.mark.parametrize(("text", "rank"), [
     ("Mythic+", "Mythic+"), ("Mythic +", "Mythic+"), ("Mvthic", "Mythic"), ("SUPREME+", "Supreme+"),
     ("Suprem", "Supreme"), ("Paragon2", "Paragon 2"), ("Legendary+", "Legendary+"), ("Epic", "Epic"), ("??", None),

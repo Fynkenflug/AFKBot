@@ -42,6 +42,21 @@ def _words(text: str) -> list[str]:
     return [w for w in re.split(r"[^a-z0-9]+", text.lower()) if w and w != "and"]
 
 
+def _split_name(lines: list[Line], names: list[str]) -> str | None:
+    """Setzt Namen zusammen, die durch Schnörkel getrennt gelesen wurden, wie "Hewy" und "nn".
+
+    Die Teile müssen nebeneinander stehen und zusammen genau den Namen ergeben.
+    """
+    whole = {"".join(_words(name)): name for name in names if len(name) >= 5}
+    for left in lines:
+        for right in lines:
+            if left.x < right.x and abs(left.y - right.y) < 40:
+                joined = "".join(_words(left.text) + _words(right.text))
+                if joined in whole:
+                    return whole[joined]
+    return None
+
+
 def match_name(lines: list[Line], names: list[str]) -> str | None:
     """Findet den Heldennamen. Vergleicht ganze Wörter, denn daneben steht oft ein Titel."""
     ordered = sorted(names, key=lambda n: (-len(_words(n)), -len(n)))
@@ -50,6 +65,8 @@ def match_name(lines: list[Line], names: list[str]) -> str | None:
         want = _words(name)
         if any(text[i : i + len(want)] == want for i in range(len(text))):
             return name
+    if name := _split_name(lines, ordered):
+        return name
     # Kleine Lesefehler nur bei längeren Namen verzeihen, sonst droht eine Verwechslung.
     best = (0.0, None)
     for name in ordered:
