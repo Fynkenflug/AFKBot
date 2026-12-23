@@ -1,0 +1,223 @@
+"""Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
+
+Der Bot löst keine Rätsel und wählt keine Antworten. Geht es nicht weiter oder kommt ein
+unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
+Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+
+import cv2
+import numpy as np
+
+from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
+from ..errors import NotAvailable
+from ..vision import Screen, matches
+from . import stages
+
+log = logging.getLogger("afkbot")
+
+TRACK = (778, 1400)
+TRACK_AREA = (0.6, 0.7, 0.85, 0.82)
+USE = (540, 1226)  # großer runder Knopf zum Reden, Öffnen oder Kämpfen
+SKIP_AREA = (0.8, 0.9, 1.0, 1.0)
+BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
+SKIP_QUESTION = "Are you sure you want to skip this part of the story line"
+WORLD = (slice(260, 1100), slice(150, 930))
+MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
+MAX_WALK = 90
+MAX_FIGHT = 150
+MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
+MAX_EVENTS = 8  # so viele Ereignisse, ohne dass sich der Text der Quest ändert
+MAX_UNKNOWN = 12
+
+
+class Stuck(Exception):
+    """Hier muss ein Mensch weiterspielen."""
+
+
+class Story:
+    def __init__(self, bot: Bot) -> None:
+        self.bot = bot
+        self.quest: tuple[str, ...] = ()
+        self.idle = self.events = self.unknown = 0
+        self.fights = self.skips = self.steps = 0
+
+    def play(self, end: float, max_fights: int) -> str:
+        while self.bot.clock() < end:
+            screen = self.bot.look()
+            if self._talk(screen) or self._battle(screen, max_fights):
+                self.unknown = 0
+            elif screen.is_overview():
+                self.unknown = 0
+                self._world(screen)
+            else:
+                self._wait_unknown(screen)
+        return "Zeit ist um"
+
+    # ---- Gespräche und Fenster ----
+
+    def _talk(self, screen: Screen) -> bool:
+        bot = self.bot
+        if popup := screen.popup():
+            # Unter der Frage steht eine Zusammenfassung der Story. Darin dürfen Zahlen und Wörter wie
+            # "gold" vorkommen, deshalb zählt nur die Frage selbst. Ein Symbol wäre ein Preis.
+            question = popup.text.split("?")[0]
+            if matches(question, SKIP_QUESTION) and not popup.icon and not PRICE.search(popup.text):
+                bot.tap(popup.confirm, wait=3)
+                self.skips += 1
+                self._event("Gespräch übersprungen")
+            elif bot.handle_popup(screen, NETWORK_POPUPS) is PopupResult.COSTS:
+                raise Stuck("Das Spiel fragt nach einer Ausgabe")
+            else:
+                self._event("Rückfrage beantwortet")
+            return True
+        if skip := screen.find("Skip", region=SKIP_AREA):
+            bot.tap(skip, wait=2)
+            return True
+        if not screen.is_overview() and (close := screen.find("Tap to", contains=True)):
+            if screen.find("Victory", contains=True):
+                self.fights += 1
+                self._event("Kampf gewonnen")
+            bot.tap(close, wait=3)
+            return True
+        return False
+
+    # ---- Kämpfe ----
+
+    def _battle(self, screen: Screen, max_fights: int) -> bool:
+        if screen.is_overview():
+            return False
+        if stages.in_battle(screen):
+            self.bot.sleep(4)
+            return True
+        if stages.is_defeat(screen):
+            raise Stuck("Kampf verloren, erst die Helden stärken")
+        button = screen.find("Battle", region=BATTLE_AREA)
+        # "Auto Battle" gehört zu den AFK Stages, dort ist der Bot dann falsch.
+        if button is None or screen.find("Auto Battle") or len(screen.find_all("Lvl", contains=True)) < 3:
+            return False
+        if self.fights >= max_fights:
+            raise Stuck(f"Obergrenze von {max_fights} Kämpfen erreicht")
+        log.info("Kampf in der Story")
+        self.bot.tap(button, wait=5)
+        self._event("Kampf gestartet")
+        # Den Kampf selbst muss der Bot nicht erkennen, nur sein Ende.
+        self.bot.wait_until(_fight_over, timeout=MAX_FIGHT)
+        return True
+
+    # ---- Spielwelt ----
+
+    def _world(self, screen: Screen) -> None:
+        self._read_quest(screen)
+        if screen.find("Track", region=TRACK_AREA) is None:
+            raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+        self.bot.tap_point(TRACK, "Track", wait=2)
+        if self._walk():
+            self.idle = 0
+        after = self.bot.look()
+        if not after.is_overview():
+            return
+        if usable(after):
+            self.bot.tap_point(USE, "Track", wait=3)
+            self._event("Knopf am Ziel benutzt")
+            if not self.bot.look().is_overview():
+                self.idle = 0
+                return
+        self.idle += 1
+        if self.idle >= MAX_IDLE:
+            raise Stuck("'Track' bringt uns nicht weiter, vielleicht ein Rätsel")
+
+    def _walk(self) -> bool:
+        """Wartet, bis die Figur steht. Sagt, ob sie überhaupt gelaufen ist."""
+        end = self.bot.clock() + MAX_WALK
+        walked, still = False, 0
+        last = self.bot.look()
+        while self.bot.clock() < end and last.is_overview():
+            self.bot.sleep(1)
+            now = self.bot.look()
+            if change(last, now) > MOVING:
+                walked, still = True, 0
+            else:
+                still += 1
+                if still >= 2:
+                    break
+            last = now
+        return walked
+
+    def _read_quest(self, screen: Screen) -> None:
+        text = quest_text(screen)
+        if text and text != self.quest:
+            if self.quest:
+                self.steps += 1
+            self.quest, self.events, self.idle = text, 0, 0
+            log.info("Story: %s", " | ".join(text))
+
+    # ---- Grenzen ----
+
+    def _event(self, what: str) -> None:
+        log.info(what)
+        self.events += 1
+        if self.events > MAX_EVENTS:
+            raise Stuck("Es passiert viel, aber die Quest geht nicht voran")
+
+    def _wait_unknown(self, screen: Screen) -> None:
+        """Ladebildschirme und Filme gehen von allein weiter, alles andere ist ein Fall für Menschen."""
+        self.unknown += 1
+        if self.unknown >= MAX_UNKNOWN:
+            raise Stuck("Unbekannter Bildschirm")
+        self.bot.sleep(3)
+
+
+def _fight_over(screen: Screen) -> bool:
+    ended = stages.is_defeat(screen) or screen.find("Tap to", contains=True) or screen.popup()
+    return bool(ended) or screen.is_overview()
+
+
+def usable(screen: Screen) -> bool:
+    """Am Ziel erscheint in der Mitte ein heller runder Knopf, manchmal ohne Text."""
+    x, y = USE
+    patch = cv2.cvtColor(screen.image[y - 62 : y + 63, x - 62 : x + 63], cv2.COLOR_BGR2HSV)
+    rows, columns = np.mgrid[-62:63, -62:63]
+    light = (patch[:, :, 1] < 45) & (patch[:, :, 2] > 185)
+    return bool(light[rows**2 + columns**2 <= 62**2].mean() > 0.6)
+
+
+def change(before: Screen, after: Screen) -> float:
+    """Wie stark sich die Spielwelt zwischen zwei Bildern geändert hat."""
+    small = [
+        cv2.resize(cv2.cvtColor(s.image[WORLD], cv2.COLOR_BGR2GRAY), (78, 84), interpolation=cv2.INTER_AREA)
+        for s in (before, after)
+    ]
+    return float(cv2.absdiff(*small).mean())
+
+
+def quest_text(screen: Screen) -> tuple[str, ...]:
+    """Titel und Schritte der verfolgten Quest, rechts unter der Karte."""
+    lines = [
+        ln
+        for ln in screen.lines
+        if 640 < ln.x < 1000 and 340 < ln.y < 640 and re.search(r"[a-z]{3}", ln.text)
+    ]
+    return tuple(ln.text for ln in sorted(lines, key=lambda ln: ln.y) if ln.text != "New")
+
+
+def run(bot: Bot) -> None:
+    config = bot.config["story"]
+    bot.goto_overview()
+    if bot.look().find("Track", region=TRACK_AREA) is None:
+        bot.save_debug("story")
+        raise NotAvailable("Der Knopf 'Track' ist nicht zu sehen, vielleicht ist keine Quest ausgewählt")
+    story = Story(bot)
+    try:
+        reason = story.play(bot.clock() + config["max_minuten"] * 60, config["max_kaempfe"])
+    except Stuck as stop:
+        reason = f"{stop}. Bitte hier selbst weiterspielen, Bild siehe Ordner debug"
+        bot.save_debug("story")
+    bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")
+    if story.quest:
+        bot.note("Stand: " + " | ".join(story.quest))
+    bot.note(reason)

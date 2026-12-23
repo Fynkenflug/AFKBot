@@ -11,6 +11,7 @@ from . import (
     open_quests,
     roster,
     stages,
+    story,
     summon,
 )
 
@@ -31,6 +32,7 @@ TASKS = {
     "helden_scan": ("Eigene Helden für den Guide auslesen", roster.scan),
     "aufstieg_vorschau": ("Nächsten Aufstieg im Spiel ansehen, ohne ihn zu bestätigen", ascend.preview),
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
+    "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),
 }

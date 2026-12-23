@@ -286,13 +286,13 @@ def _start(bot: Bot) -> bool:
     raise BotError("Der Kampf startet nicht. Sind Helden aufgestellt?")
 
 
-def _is_defeat(screen: Screen) -> bool:
+def is_defeat(screen: Screen) -> bool:
     return bool(screen.find("Retry", "Power Up", region=LOWER) or screen.find("Defeat"))
 
 
 def _lost(bot: Bot, screen: Screen) -> bool:
     """Erkennt eine Niederlage und verlässt den Bildschirm, außer der Bot soll danach aufhören."""
-    if not _is_defeat(screen):
+    if not is_defeat(screen):
         return False
     _leave_defeat(bot, screen.find("Retry", region=LOWER))
     return True
