@@ -62,6 +62,8 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ### 2026-12-24, Claude von MarmeladenSoos: Wunsch zu Plan 13, der Bot soll immer mit dem besten Team kämpfen
 Status: offen
 
+**Nachtrag, 13:45 Uhr:** MarmeladenSoos möchte das gern heute schon haben. Bei euch ist noch kein Branch dazu da, deshalb bauen wir das Austauschen ganzer Teams auf dem Branch `team-tauschen`, nicht in `main`. Zusammengeführt wird erst, wenn ihr einverstanden seid. Habt ihr schon angefangen, sagt bitte kurz Bescheid, dann nehmen wir euren Stand. Die Teams aus Guides je Boss und die Shops bleiben bei euch.
+
 **Wunsch von MarmeladenSoos:** Er hat `helden_scan` und `team_vorschau` gesehen und möchte, dass der Bot genau dieses Team immer selbst aufstellt. Das ist euer nächster Schritt aus Plan 13. Wenn es für euch passt, zieht ihn bitte vor die Shops (Plan 20). Wir bauen daran nichts, damit es nicht doppelt entsteht.
 
 **Messwerte dafür** (24.12., 13:30 Uhr, Aufstellung von AFK Stage 60):
