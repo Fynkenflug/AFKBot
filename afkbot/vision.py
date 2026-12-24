@@ -197,9 +197,16 @@ class Screen:
         return {"faint": faint, "icon": int((saturation > 45).sum()) > 120}
 
     def _icon_popup(self) -> Popup | None:
-        for x, y, w, h in green_blobs(self.image):
-            round_button = 110 <= w <= 210 and 0.8 <= w / h <= 1.25
-            if not (round_button and x > 0.45 * WIDTH and 0.4 * HEIGHT < y < 0.9 * HEIGHT):
+        # Eine Rückfrage hat genau einen grünen Knopf. Stehen mehrere nebeneinander, ist es eine
+        # Auswahl wie "Select Opponent" in der Arena, dort startet jeder Knopf einen Kampf.
+        arena = self.find("Select Opponent", contains=True)
+        blobs = [b for b in green_blobs(self.image) if 110 <= b[2] <= 210 and 0.8 <= b[2] / b[3] <= 1.25]
+        for x, y, _, h in blobs:
+            if any(abs(other[1] - y) < 80 and abs(other[0] - x) > 100 for other in blobs):
+                continue
+            if arena and abs(x - 864) > 20:  # echte Rückfragen: 864 oder 865, der Gegner rechts: 903
+                continue
+            if not (x > 0.45 * WIDTH and 0.4 * HEIGHT < y < 0.9 * HEIGHT):
                 continue
             # Über dem Haken liegt eine helle, fast farblose Fläche. Das
             # unterscheidet Popups von anderen grünen Symbolen.

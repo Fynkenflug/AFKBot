@@ -64,6 +64,9 @@ max_kaempfe = 20
 # true: Braucht das nächste Gebiet eine bestimmte AFK Stage, spielt der Bot bis dorthin und
 # macht dann mit der Story weiter. Es gelten die Einstellungen unter [kampf].
 stages_freispielen = true
+# true: Sind vor einem Kampf Plätze frei, stellt der Bot die besten freien Helden dazu. Wer schon
+# steht, bleibt stehen. Dafür braucht er einen helden_scan. false: Er hält an und meldet sich.
+team_auffuellen = true
 
 [tagesquests]
 # Diese Aufgaben darf "tagesquests" für offene Quests starten. Möglich sind auch "gilde",

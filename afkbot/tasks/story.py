@@ -16,8 +16,9 @@ import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import BotError, NotAvailable
+from ..invest import TEAM_SIZE
 from ..vision import Line, Popup, Screen, matches
-from . import stages
+from . import lineup, stages
 
 log = logging.getLogger("afkbot")
 
@@ -45,11 +46,6 @@ MAX_FIGHT = 150
 MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
 MAX_EVENTS = 8  # so viele Ereignisse, ohne dass sich der Text der Quest ändert
 MAX_UNKNOWN = 12
-
-
-# Mitten der Heldenbilder in der Aufstellung. Aufgestellte sind grün überdeckt.
-PORTRAITS = [(x, y) for y in (1290, 1535) for x in (115, 285, 455, 626, 796, 966)]
-TEAM_SIZE = 5
 
 
 class Stuck(Exception):
@@ -161,7 +157,7 @@ class Story:
             return False
         if self.fights >= max_fights:
             raise Stuck(f"Obergrenze von {max_fights} Kämpfen erreicht")
-        _need_full_team(screen)
+        _need_full_team(self.bot, screen)
         log.info("Kampf in der Story")
         self.fighting = True
         self.bot.tap(button, wait=5)
@@ -213,7 +209,7 @@ class Story:
         start = self.bot.clock()
         try:
             stages.open_afk_formation(self.bot)
-            _need_full_team(self.bot.look())
+            _need_full_team(self.bot, self.bot.look())
             stages.push(self.bot, "AFK Stages", goal=goal - have)
         except BotError as error:
             raise Stuck(f"AFK Stages gingen nicht: {error}") from error
@@ -391,19 +387,16 @@ def missing_stage(screen: Screen) -> tuple[int, int] | None:
     return None
 
 
-def placed_heroes(screen: Screen) -> int:
-    """Zählt die aufgestellten Helden an den grün überdeckten Bildern in der Liste."""
-    count = 0
-    for x, y in PORTRAITS:
-        patch = cv2.cvtColor(screen.image[y - 90 : y + 90, x - 65 : x + 65], cv2.COLOR_BGR2HSV)
-        green = (patch[:, :, 0] > 45) & (patch[:, :, 0] < 85) & (patch[:, :, 1] > 70)
-        count += bool(green.mean() > 0.35)  # aufgestellt ab 0,56, sonst höchstens 0,07
-    return count
-
-
-def _need_full_team(screen: Screen) -> None:
-    if (count := placed_heroes(screen)) < TEAM_SIZE:
-        raise Stuck(f"Nur {count} von {TEAM_SIZE} Helden sind aufgestellt, bitte das Team auffüllen")
+def _need_full_team(bot: Bot, screen: Screen) -> None:
+    """Füllt freie Plätze und kämpft nur mit vollem Team."""
+    count, why = lineup.placed_heroes(screen), ""
+    if count < TEAM_SIZE and bot.config["story"]["team_auffuellen"]:
+        try:
+            count = lineup.fill(bot)
+        except BotError as error:
+            why = f" ({error})"
+    if count < TEAM_SIZE or why:
+        raise Stuck(f"Nur {count} von {TEAM_SIZE} Helden sind aufgestellt, bitte das Team auffüllen{why}")
 
 
 def change(before: Screen, after: Screen) -> float:

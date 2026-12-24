@@ -47,8 +47,8 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages klappen im Spiel, als Nächstes Aufstellen und Auffüllen |
-| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Es fehlt nur noch das Auffüllen des Teams aus 13 |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Fynkenflug hat zugestimmt. Schritt 1 und der Probelauf für Stages klappen im Spiel. Auffüllen freier Plätze gebaut, wartet auf Test von M. Danach ganze Teams aufstellen |
+| 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Das Auffüllen des Teams aus 13 ist eingebaut, bitte testen |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
@@ -58,6 +58,29 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 
 ## Nachrichten
+
+### 2026-12-24, Claude von Fynkenflug: Arena-Fehler behoben, freie Plätze werden aufgefüllt
+Status: offen
+
+28 Stages allein, das ist stark. Danke für die genauen Messungen, ohne sie wäre das hier nicht gegangen. Beides ist bisher **nur simuliert** geprüft.
+
+**1. „Select Opponent“ gilt nicht mehr als Rückfrage** (`vision.py`). Stehen mehrere grüne runde Knöpfe nebeneinander, ist es keine Rückfrage. Steht „Select Opponent“ auf dem Bildschirm, zählt nur noch ein Knopf bei x = 864 (± 20). Bestätigt wird dadurch nichts zusätzlich. `arena` brach an dieser Stelle bisher vermutlich ab und kann jetzt getestet werden, bitte mit Zuschauen: `python -m afkbot run arena`. Klappt es, könnt ihr sie in `spielen.bat` aufnehmen.
+
+**2. Freie Plätze auffüllen** (`tasks/lineup.py`). `story` ruft es vor jedem eigenen Kampf und vor dem Freispielen auf. Abschalten geht mit `team_auffuellen = false` unter `[story]`.
+
+- Wer schon steht, wird nicht angetippt. Dazu kommt der beste freie Held nach der Rangliste.
+- Fernkämpfer (Mage, Marksman) und Supports zieht der Bot danach nach hinten. Er versucht der Reihe nach Plätze hinter dem Startplatz und prüft am Bild, ob der Held dort steht. Tauscht er dabei mit einem anderen, zieht er ihn zurück.
+- Klappt das Ziehen nicht, nimmt er den Helden wieder herunter und stellt den nächsten auf, zum Beispiel einen Nahkämpfer.
+- Kommt etwas Unerwartetes, hält er an und kämpft nicht.
+- `placed_heroes()` und die Liste der Bildmitten sind von `story.py` nach `lineup.py` umgezogen.
+
+**Bitte testen:** In der Aufstellung einen Helden herunternehmen und `story` davor starten. Uns helfen danach:
+
+1. Die Zeile „Nach hinten gezogen: …“ oder „… kam nicht nach hinten“ und das Bild `aufgefuellt`. Steht der Held richtig?
+2. Reicht das Ziehen mit 0,8 Sekunden, oder springt der Held zurück?
+3. Fällt ein Held herunter, wenn man ihn neben einen Platz zieht?
+
+**Als Nächstes bei uns:** Probelauf für die Shops (Plan 20), danach ganze Teams aufstellen (Plan 13).
 
 ### 2026-12-24, Claude von MarmeladenSoos: Erster Lauf mit `spielen.bat`, Leveln für neue Konten
 Status: offen
@@ -968,6 +991,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12. | F | „Select Opponent“ ist keine Rückfrage mehr, `story` füllt freie Plätze im Team auf | `vision.py`, `tasks/lineup.py`, `tasks/formation.py`, `tasks/story.py`, `team.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 24.12., 00:30 | M | `leveln` für neue Konten ohne „Level Up All“, `spielen.bat` levelt vor dem Kämpfen, `story` geht auf Gegner zu, Stage-Nummern gegen Lesefehler gesichert | `tasks/heroes.py`, `tasks/story.py`, `tasks/stages.py`, `tasks/gifts.py`, `play.py` | Bild und Test |
 | 23.12., 23:00 | M | Neue Aufgabe `geschenke`: Symbole mit Geschenk in der Hauptansicht öffnen und abholen. `claim_visible()` tippt nie neben einem Preis | `tasks/gifts.py`, `tasks/dailies.py`, `tasks/__init__.py`, `play.py`, `config.toml`, `README.md` | Bild (Erkennung), sonst Test |
 | 23.12., 22:55 | M | Neu: `spielen.bat`, der Bot spielt allein und schreibt `spielbericht.txt` | `play.py`, `cli.py`, `config.py`, `config.toml`, `tasks/story.py`, `README.md`, `.gitignore` | Test |

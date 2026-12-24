@@ -6,7 +6,7 @@ from fake_game import OVERVIEW
 from afkbot.config import DEFAULTS
 from afkbot.errors import NotAvailable
 from afkbot.runner import Run
-from afkbot.tasks import TASKS, story
+from afkbot.tasks import TASKS, lineup, story
 from afkbot.vision import Line
 
 BAR = [
@@ -61,7 +61,7 @@ class World:
                 elif self.at_goal and self.plan and self.plan[0] != "nichts":
                     cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
             if game.state == "formation" and not game.popup:
-                for x, y in story.PORTRAITS[: self.heroes]:
+                for x, y in lineup.PORTRAITS[: self.heroes]:
                     image[y - 90 : y + 90, x - 65 : x + 65] = (110, 160, 90)
             return image
 

@@ -14,14 +14,18 @@ def _strength(entry: Entry) -> tuple[int, int, int]:
     return "SABCDEF".find(tier) % 99, -ascension, -(hero.ex or 0)
 
 
+def ranked(entries: list[Entry]) -> list[Entry]:
+    return sorted(entries, key=_strength)
+
+
 def choose(entries: list[Entry]) -> list[Entry]:
     """Die fünf besten Helden, darunter ein Tank und ein Unterstützer, wenn es sie gibt."""
-    ranked = sorted(entries, key=_strength)
+    best_first = ranked(entries)
     team = []
     for role in ROLES:
-        if best := next((e for e in ranked if e[2].endswith(role)), None):
+        if best := next((e for e in best_first if e[2].endswith(role)), None):
             team.append(best)
-    team += [e for e in ranked if e not in team]
+    team += [e for e in best_first if e not in team]
     return team[:TEAM_SIZE]
 
 

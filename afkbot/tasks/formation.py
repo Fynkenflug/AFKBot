@@ -12,6 +12,7 @@ from ..bot import Bot
 from ..errors import BotError, NotAvailable
 from ..guide.report import make_plan
 from ..guide.store import key
+from ..invest import Entry
 from . import portraits, stages
 
 log = logging.getLogger("afkbot")
@@ -37,7 +38,8 @@ def preview(bot: Bot) -> None:
         bot.note(f"Nicht gefunden: {', '.join(lost)}. Schon aufgestellt, weiter unten oder ohne Bild")
 
 
-def best_team(bot: Bot) -> list[str]:
+def own_heroes(bot: Bot) -> tuple[str, list[Entry]]:
+    """Stand der Rangliste und die Helden aus dem Scan, die darin stehen, bester zuerst."""
     settings = bot.config["guide"]
     try:
         state = guide.load(bot.data_dir, settings["helden"], phase=settings["phase"])
@@ -46,11 +48,17 @@ def best_team(bot: Bot) -> list[str]:
     if not state.roster:
         raise NotAvailable("Es gibt noch keinen Helden-Scan")
     owned = {key(h["name"]) for h in state.roster["helden"]}
-    chosen = team.choose([e for e in make_plan(state.guide, state.heroes) if key(e[0].name) in owned])
+    entries = [e for e in make_plan(state.guide, state.heroes) if key(e[0].name) in owned]
+    return state.guide["stand"], team.ranked(entries)
+
+
+def best_team(bot: Bot) -> list[str]:
+    date, entries = own_heroes(bot)
+    chosen = team.choose(entries)
     if not chosen:
         raise NotAvailable("Keiner der eigenen Helden steht in der Rangliste")
     parts = [f"{hero.name} ({tier}, {kind.split()[-1] if kind else '?'})" for hero, tier, kind in chosen]
-    bot.note(f"Probelauf, bestes Team nach Rangliste vom {state.guide['stand']}: {', '.join(parts)}")
+    bot.note(f"Probelauf, bestes Team nach Rangliste vom {date}: {', '.join(parts)}")
     if missing := team.missing_roles(chosen):
         bot.note(f"Im Team fehlt: {', '.join(missing)}")
     return [hero.name for hero, _, _ in chosen]
