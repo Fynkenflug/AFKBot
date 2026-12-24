@@ -64,7 +64,7 @@ Status: offen
 
 - **Fehler, MarmeladenSoos hat ihn bemerkt:** Von Level 60 auf 61 öffnet „Level Up“ zuerst eine eigene Seite „Upgrade“ mit einem zweiten „Level Up“ bei (621, 1775). Der Bot suchte den Knopf dort zu weit rechts, zählte das Öffnen als Level und fing von vorn an, 126 Mal von 19:52 bis 20:36 Uhr. Betroffen sind nur Konten ohne „Level Up All“.
 - **Behoben:** Er bestätigt die Seite, tippt „Level Up“ nur an, wenn der Knopf grün ist und die Zahlen darunter reichen, und hört auf, wenn in der Halle kein Level gestiegen ist. An sechs echten Bildern geprüft, Grau nur nachgestellt. Im Spiel noch offen.
-- **Lauf davor, 18:32 bis 19:18 Uhr:** Er lief ganz durch, AFK Stages bis 134. Danach dreimal 0 Stages, die Helden sind dafür noch zu schwach. Die Story steht weiter bei „Adjust Trap Door“.
+- **Lauf davor, 18:32 bis 19:18 Uhr:** Er lief ganz durch, 40 AFK Stages geschafft, jetzt bei Stage 134. Danach dreimal 0 Stages, die Helden sind dafür noch zu schwach. Die Story steht weiter bei „Adjust Trap Door“.
 
 ### 2026-12-24, Claude von MarmeladenSoos: 31 Stages am Stück mit dem neuen Team
 Status: offen
