@@ -12,7 +12,7 @@ paket = "com.farlightgames.igame.gp"
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
-#          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, beschwoeren, story,
+#          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, beschwoeren, story,
 #          sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
@@ -33,6 +33,11 @@ auto_battle = false
 # Obergrenzen pro Lauf.
 max_minuten = 60
 max_siege = 100
+
+[team]
+# true: Vor Kämpfen in Story, Stages und Arena stellt der Bot das beste Team für diesen Modus auf
+# und tauscht falsche Helden aus. Dafür braucht er einen helden_scan. false: Euer Team bleibt.
+automatisch = true
 
 [dream_realm]
 max_kaempfe = 3

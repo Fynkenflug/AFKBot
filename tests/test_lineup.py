@@ -138,11 +138,11 @@ def test_unexpected_question_stops_the_filling(game, field, tmp_path):
 
 def test_story_fills_or_stops(game, field, tmp_path):
     world = field(FOUR)
-    bot = game.bot(tmp_path, story={"team_auffuellen": False})
+    bot = game.bot(tmp_path, team={"automatisch": False}, story={"team_auffuellen": False})
     with pytest.raises(story.Stuck, match="Nur 4 von 5"):
         story._need_full_team(bot, bot.look())
     assert world.standing == FOUR
-    bot = game.bot(tmp_path)
+    bot = game.bot(tmp_path, team={"automatisch": False})
     story._need_full_team(bot, bot.look())
     assert len(world.standing) == 5
 

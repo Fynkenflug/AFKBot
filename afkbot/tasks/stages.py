@@ -10,7 +10,9 @@ import numpy as np
 
 from ..bot import CENTER, COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
 from ..errors import BotError
+from ..guide.modes import STAGES
 from ..vision import LOWER, Line, Screen
+from . import lineup
 
 log = logging.getLogger("afkbot")
 
@@ -49,7 +51,13 @@ def _waitready(bot: Bot, timeout: float) -> bool:
 def afk_stages(bot: Bot) -> None:
     _open_afk_screen(bot)
     _enter(bot, (800, 1610))
+    _best_team(bot)
     push(bot, "AFK Stages")
+
+
+def _best_team(bot: Bot) -> None:
+    if _waitready(bot, timeout=25):
+        lineup.prepare(bot, STAGES)
 
 
 def open_afk_formation(bot: Bot) -> None:
@@ -60,9 +68,20 @@ def open_afk_formation(bot: Bot) -> None:
         raise BotError("Die Aufstellung hat sich nicht geöffnet.")
 
 
+def set_up_team(bot: Bot) -> None:
+    """Stellt nur das beste Team in den AFK Stages auf, ohne zu kämpfen."""
+    open_afk_formation(bot)
+    try:
+        if lineup.arrange(bot, STAGES):
+            bot.note("Das beste Team für AFK Stages steht, gekämpft wurde nicht")
+    finally:
+        bot.goto_overview()
+
+
 def season_stages(bot: Bot) -> None:
     _open_afk_screen(bot)
     _enter(bot, (300, 1610))
+    _best_team(bot)
     push(bot, "Saison-Stages")
 
 

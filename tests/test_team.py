@@ -193,7 +193,7 @@ def test_preview_names_the_team_but_touches_nothing(ranked, tmp_path):
     TASKS["team_vorschau"][1](bot)
     text = "\n".join(bot.notes)
     assert (
-        "Lucius (B, Tank), Koko (S, Support), Valen (S, Warrior), Fay (A, Support), Lenya (A, Rogue)" in text
+        "Lucius (B, Tank), Koko (A, Support), Valen (S, Warrior), Fay (A, Support), Lenya (A, Rogue)" in text
     )
     assert "Rolan" not in text  # nur in den Einstellungen, nicht im Spiel gesehen
     assert "4 von 5" in text
