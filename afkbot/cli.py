@@ -177,6 +177,8 @@ def _play(args: argparse.Namespace, config: dict) -> int:
             return auto(config, ROOT, args.aufgaben)
         if args.command == "spielen":
             play_alone(config)
+            if config["guide"]["aktiv"]:
+                update_guide(config, ROOT)  # zeigt auch, wer als Nächstes aufsteigen soll
             return 0
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)

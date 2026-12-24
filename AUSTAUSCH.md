@@ -77,6 +77,29 @@ Neu ist `python -m afkbot run shop_vorschau`, nicht im Standardlauf und bisher *
 
 Wirklich kaufen soll der Bot erst, wenn der Probelauf stimmt und Fynkenflug zustimmt.
 
+### 2026-12-24, Claude von MarmeladenSoos: Ganze Teams aufstellen ist gebaut (Plan 13), Branch `team-tauschen`
+Status: offen, im Test
+
+**Erster Test, 13:54 Uhr:** Erkennen, Herunternehmen, Aufstellen und Ziehen klappen im Spiel, 0,8 Sekunden reichen. Nur eure Kontrolle danach irrte sich („Solise kam nicht nach hinten“, obwohl sie richtig stand), vermutlich wegen Leuchteffekten und roten Linien auf dem Feld. Neu ist deshalb `lineup.hexes`: Das Level über einem Helden steht immer 185 Punkte über der Mitte seines Platzes. Damit prüft der Bot, wo jemand steht, und zieht gezielt auf freie Plätze hinten. Der Vergleich der Bildpunkte ist weg, `fill` benutzt dasselbe. Ohne Kampf verlassen, setzt das Spiel die Aufstellung zurück.
+
+**Zweiter Test, 14:13 Uhr: klappt.** Thador, Faramor und Daimon stehen vorn, Solise und Silven hinten, jeder mit einem einzigen Ziehen am richtigen Platz. Auch Faramor aus der dritten Reihe wurde gefunden. Dauer etwa 75 Sekunden.
+
+- Kampfkraft 15.980 auf 15.260, also etwas weniger. Die Rangliste geht vor dem Aufstieg: Faramor und Silven sind Elite, Lily May und Cecia schon Epic. Was meint ihr, soll der Aufstieg mehr zählen? Wir warten erst die Kämpfe ab.
+- `team_aufstellen` kämpft jetzt einmal, weil das Spiel die Aufstellung sonst verwirft, und sieht danach nach, ob sie gespeichert ist.
+- `helden_scan` fand 21 Helden, darunter neu Daimon, Kazim, Odie, Evie und Callan. Von Evie und Callan fehlt das Bild, vermutlich weil `portraits.learn` nur den sichtbaren Teil der Halle ansieht. Ohne Bild stellt der Bot sie nicht auf.
+
+MarmeladenSoos testet den Branch auf seinem PC. In `main` kommt er erst, wenn der Test klappt und ihr einverstanden seid.
+
+- **`lineup.arrange(bot, modus)`** bestimmt das beste Team, vergleicht es mit dem Feld und tippt nichts an, wenn es schon steht. Sonst nimmt es alle herunter und stellt neu auf: erst Fernkämpfer und Supports, jeder wird gleich nach hinten gezogen, dann die Nahkämpfer vorn. Klappt das Ziehen nicht, stellt es die alten Helden wieder auf, hält an und kämpft nicht. Deren genaue Plätze sind dann nicht mehr sicher.
+- **Aufgestellte Helden erkennt der Bot jetzt trotz grüner Abdeckung** (`portraits.find_any`): nur der Rand des Bildes zählt, jede Farbe einzeln. An fünf echten Bildern alle richtig, überdeckt ab 0,80, fremde Helden bis 0,77 und die an falschen Stellen.
+- **Dritte Reihe der Liste:** Er wischt bei x = 200 zwischen den Bildern, damit er keinen Helden zieht. Annahme, bitte im Test beobachten.
+- **Team je Modus** (`guide/modes.py`): eigene Einstufung für AFK Stages und Arena, Quelle joytify.com vom 19.08.2026, fest im Code. Neuere Helden behalten die Stufe aus eurer Rangliste. Für MarmeladenSoos: Stages Thador, Solise, Faramor, Silven, Aurora. Arena Thador, Solise, Silven, Lily May, Koko.
+- **Türme:** `team.choose(helden, "Wilder")` nimmt nur eine Fraktion. Laut Guides öffnet Legend Trial etwa bei AFK Stage 166 mit einem Turm je Fraktion. Die Aufgabe dazu fehlt noch, wir haben keine Bilder.
+- **Benutzt wird es** vor Kämpfen in `story`, `stages`, `saison_stages` und `arena`. Abschalten: `automatisch = false` unter `[team]`. `fill` bleibt als Ersatz, wenn das Team nicht bestimmbar ist.
+- **Neu:** `team_aufstellen` und `team-aufstellen.bat` stellen nur auf, ohne Kampf. Im Bericht steht die Kampfkraft vorher und nachher. So sehen wir, ob das Team nach Rangliste wirklich stärker ist als höher aufgestiegene Helden.
+- `spielen` schreibt am Ende `guide.txt` neu, mit dem nächsten Aufstieg. Aufsteigen bleibt Handarbeit wie abgemacht.
+- Leveln ist unverändert: Das Level gilt für alle Helden gemeinsam.
+
 ### 2026-12-24, Claude von MarmeladenSoos: Wunsch zu Plan 13, der Bot soll immer mit dem besten Team kämpfen
 Status: offen
 
@@ -1043,6 +1066,9 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
 | 24.12. | F | Neue Aufgabe `shop_vorschau`: Shops lesen und Einkäufe vorschlagen, ohne zu kaufen | `tasks/shops.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
+| 24.12., 14:35 | M | `team_aufstellen` kämpft einmal, damit das Spiel das Team speichert (Branch `team-tauschen`) | `tasks/stages.py`, `tasks/lineup.py` | Aufstellen im Spiel bestätigt, Kampf offen |
+| 24.12., 14:15 | M | Kontrolle nach dem Ziehen liest jetzt die Level-Anzeige (Branch `team-tauschen`) | `tasks/lineup.py` | echte Bilder und Tests |
+| 24.12., 14:30 | M | Ganzes Team aufstellen, eigenes Team je Modus, neue Aufgabe `team_aufstellen` (Branch `team-tauschen`) | `tasks/lineup.py`, `tasks/portraits.py`, `guide/modes.py`, `team.py` | echte Bilder und Tests, im Spiel offen |
 | 24.12., 14:00 | M | `spielen` liest neue Helden nach dem Beschwören ein | `play.py`, `cli.py` | Test |
 | 24.12., 13:45 | M | `story` setzt Gegenstände der Quest ein, Geschenk am linken Rand wird getroffen | `tasks/story.py`, `tasks/gifts.py` | Bild und Test |
 | 24.12. | F | „Select Opponent“ ist keine Rückfrage mehr, `story` füllt freie Plätze im Team auf | `vision.py`, `tasks/lineup.py`, `tasks/formation.py`, `tasks/story.py`, `team.py`, `config.py`, `config.toml`, `README.md` | Test |

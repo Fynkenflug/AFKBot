@@ -37,6 +37,7 @@ TASKS = {
     "aufstieg_vorschau": ("Nächsten Aufstieg im Spiel ansehen, ohne ihn zu bestätigen", ascend.preview),
     "team_vorschau": ("Bestes Team vorschlagen, ohne es aufzustellen", formation.preview),
     "shop_vorschau": ("Shops lesen und Einkäufe vorschlagen, ohne zu kaufen", shops.preview),
+    "team_aufstellen": ("Bestes Team aufstellen und mit einem Kampf speichern", stages.set_up_team),
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),

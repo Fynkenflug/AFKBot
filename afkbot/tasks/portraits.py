@@ -141,3 +141,26 @@ def find(image: np.ndarray, pictures: dict[str, np.ndarray]) -> dict[str, Hit]:
         if hit.score >= FOUND and not taken:
             found[name] = place
     return found
+
+
+def find_any(image: np.ndarray, picture: np.ndarray) -> Hit:
+    """Sucht einen Helden in der Liste, auch wenn sein Bild grün überdeckt ist.
+
+    Der Haken in der Mitte zählt nicht mit, und jede Farbe wird für sich verglichen: Dann stört das
+    Grün darüber kaum. Halbe Größe reicht und geht viel schneller.
+    """
+    area = cv2.resize(image[LIST_ROWS], None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    best = Hit(0, 0, 0.0)
+    for scale in (0.48, 0.5, 0.52):
+        part = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        h, w = part.shape[:2]
+        mask = np.ones((h, w), np.uint8)
+        mask[int(h * 0.16) : int(h * 0.84), int(w * 0.2) : int(w * 0.8)] = 0
+        scores = [
+            np.nan_to_num(cv2.matchTemplate(a, b, cv2.TM_CCOEFF_NORMED, mask=mask), posinf=0, neginf=0)
+            for a, b in zip(cv2.split(area), cv2.split(part), strict=True)
+        ]
+        _, score, _, (x, y) = cv2.minMaxLoc(sum(scores) / 3)
+        if score > best.score:
+            best = Hit(2 * x + w, 2 * y + h + LIST_ROWS.start, float(score))
+    return best

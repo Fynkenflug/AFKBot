@@ -1,0 +1,213 @@
+"""Ganze Teams aufstellen: falsche Helden austauschen, Fernkämpfer nach hinten."""
+
+import cv2
+import numpy as np
+import pytest
+from test_lineup import FRONT, SLOTS, Field
+from test_team import entry, face
+
+from afkbot import team
+from afkbot.errors import BotError, NotAvailable
+from afkbot.guide.modes import ARENA, STAGES, tier_in
+from afkbot.invest import Hero
+from afkbot.tasks import TASKS, arena, lineup, portraits, stages, story
+
+ROLES = {
+    "Lucius": "Tank", "Cecia": "Marksman", "Lenya": "Rogue", "Koko": "Support", "Valen": "Warrior",
+    "Fay": "Support", "Antandra": "Tank", "Bonnie": "Marksman", "Hewynn": "Support", "Shadewing": "Rogue",
+    "Lily May": "Rogue", "Hammie": "Tank", "Faramor": "Rogue", "Silven": "Marksman",
+}  # fmt: skip
+OLD = {"Lucius": FRONT[0], "Cecia": FRONT[1], "Lenya": FRONT[2], "Valen": SLOTS[3], "Fay": SLOTS[4]}
+BEST = ["Antandra", "Koko", "Faramor", "Silven", "Bonnie"]
+BACK = {"Koko", "Silven", "Bonnie"}
+
+
+class LongList(Field):
+    """14 Helden in drei Reihen. Wischen zwischen den Bildern bewegt die Liste."""
+
+    def __init__(self, game, standing):
+        self.row = 0
+        super().__init__(game, standing)
+        game.screens["prep"]["actions"] = {(633, 1789): lambda: pytest.fail("Kampf gestartet!")}
+        for i, place in enumerate(lineup.PORTRAITS):
+            game.screens["prep"]["actions"][place] = lambda i=i: self.tap_card(i)
+
+    def tap_card(self, i):
+        i += self.row * 6
+        if i < len(ROLES):
+            name = list(ROLES)[i]
+            if name in self.standing or len(self.standing) < 5:
+                self.toggle(name)
+
+    def toggle(self, name):
+        if name in self.standing:
+            del self.standing[name]
+        else:
+            self.standing[name] = next(s for s in SLOTS if s not in self.standing.values())
+
+    def swipe(self, x1, y1, x2, y2, ms):
+        if y1 > 1200:
+            assert x1 == x2 == lineup.LIST_GAP
+            self.row = min(max(self.row + (1 if y2 < y1 else -1), 0), 1)
+        else:
+            super().swipe(x1, y1, x2, y2, ms)
+
+    def image(self):
+        image = np.full((1920, 1080, 3), 70, np.uint8)
+        for name, (x, y) in sorted(self.standing.items(), key=lambda item: item[1][1]):
+            image[y - 110 : y + 20, x - 45 : x + 45] = (
+                cv2.resize(face(name)[20:, 10:130], (90, 130)) // 2 + 120
+            )
+        for name, (x, y) in zip(list(ROLES)[self.row * 6 :], lineup.PORTRAITS, strict=False):
+            area = image[y - 90 : y + 90, x - 70 : x + 70]
+            area[:] = face(name)
+            if name in self.standing:
+                area[:] = cv2.addWeighted(area, 0.25, np.full_like(area, (60, 200, 60)), 0.75, 0)
+        return image
+
+
+@pytest.fixture
+def world(game, tmp_path, monkeypatch):
+    for name in ROLES:
+        portraits.save(tmp_path, name, face(name)[48:132, 22:118])
+
+    def build(standing=OLD, best=BEST):
+        ranked = [entry(n, "S", ROLES[n]) for n in best] + [
+            entry(n, "C", r) for n, r in ROLES.items() if n not in best
+        ]
+        monkeypatch.setattr(lineup.formation, "own_heroes", lambda _bot, _mode=STAGES: ("heute", ranked))
+        return LongList(game, standing)
+
+    return build
+
+
+def test_wrong_heroes_are_replaced_and_everyone_stands_right(game, world, tmp_path):
+    field = world()
+    bot = game.bot(tmp_path)
+    assert lineup.arrange(bot) == 5
+    assert set(field.standing) == set(BEST)
+    assert {name for name, place in field.standing.items() if place not in FRONT} == BACK
+    assert len(set(field.standing.values())) == 5
+    assert field.row == 0
+    assert bot.notes[0].startswith("Team für AFK Stages: Antandra, Koko")
+
+
+def test_right_team_is_not_touched(game, world, tmp_path):
+    field = world(dict(zip(BEST, SLOTS, strict=False)))
+    assert lineup.arrange(game.bot(tmp_path)) == 5
+    assert [t for t in game.taps if t[0] == "prep"] == []
+    assert [s for s in field.swipes if s[1] < 1200] == []
+
+
+def test_nothing_changes_if_someone_on_the_field_is_unknown(game, world, tmp_path):
+    field = world()
+    (tmp_path / portraits.FOLDER / "cecia.png").unlink()
+    with pytest.raises(lineup.NotChanged, match="erkannt"):
+        lineup.arrange(game.bot(tmp_path))
+    assert field.standing == OLD
+    assert game.taps == []
+
+
+def test_old_team_comes_back_if_dragging_fails(game, world, tmp_path):
+    field = world()
+    field.draggable = False
+    with pytest.raises(BotError, match="ließ sich nicht richtig aufstellen"):
+        lineup.arrange(game.bot(tmp_path))
+    assert set(field.standing) == set(OLD)
+
+
+def test_story_uses_the_best_team(game, world, tmp_path):
+    field = world()
+    bot = game.bot(tmp_path)
+    story._need_full_team(bot, bot.look())
+    assert set(field.standing) == set(BEST)
+
+
+def test_team_can_be_switched_off(game, world, tmp_path):
+    field = world()
+    lineup.prepare(game.bot(tmp_path, team={"automatisch": False}), STAGES)
+    assert field.standing == OLD
+
+
+def test_without_scan_the_team_stays(game, world, tmp_path, monkeypatch):
+    field = world()
+
+    def missing(*_):
+        raise NotAvailable("Es gibt noch keinen Helden-Scan")
+
+    monkeypatch.setattr(lineup.formation, "own_heroes", missing)
+    lineup.prepare(game.bot(tmp_path), STAGES)
+    assert field.standing == OLD
+
+
+def test_stages_and_arena_ask_for_their_own_team(game, tmp_path, monkeypatch):
+    modes = []
+    monkeypatch.setattr(lineup, "prepare", lambda _bot, mode: modes.append(mode))
+    game.add("prep", [("Records", 300, 1800), ("Battle", 850, 1789)], {(850, 1789): "end"})
+    game.add("end", [("Tap to close", 540, 1800)])
+    game.state = "prep"
+    stages._best_team(game.bot(tmp_path))
+    arena._fight(game.bot(tmp_path))
+    assert modes == [STAGES, ARENA]
+
+
+def test_modes_have_different_teams():
+    """Die Helden von MarmeladenSoos am 24.12.2026."""
+    own = [("Faramor", "A", "Rogue"), ("Silven", "A", "Marksman"), ("Solise", "B", "Support"),
+           ("Aurora", "B", "Mage"), ("Koko", "B", "Support"), ("Thador", "B", "Tank"),
+           ("Bonnie", "B", "Marksman"), ("Lily May", "C", "Rogue")]  # fmt: skip
+
+    def best(mode):
+        return {e[0].name for e in team.choose([entry(n, tier_in(mode, n, t), r) for n, t, r in own])}
+
+    assert best(STAGES) == {"Thador", "Solise", "Faramor", "Silven", "Aurora"}
+    assert "Faramor" not in best(ARENA)
+    assert {"Thador", "Solise", "Silven"} < best(ARENA)
+
+
+def test_new_heroes_keep_their_general_tier():
+    assert tier_in(ARENA, "Taichi & Agumon", "S") == "S"
+    assert tier_in(ARENA, "Faramor", "A") == "B"
+    assert tier_in(STAGES, "Elijah and Lailah", "A") == "S"
+
+
+def test_tower_allows_only_one_faction():
+    light = (Hero("Silven"), "S", "A-Level Lightbearer Marksman")
+    heroes = [light, entry("Solise", "B", "Support")]
+    assert [e[0].name for e in team.choose(heroes, "Wilder")] == ["Solise"]
+
+
+@pytest.mark.parametrize(
+    ("saves", "note"), [(True, "hat das Team gespeichert"), (False, "nicht gespeichert")]
+)
+def test_task_fights_once_so_that_the_game_saves_the_team(game, world, tmp_path, monkeypatch, saves, note):
+    field = world()
+    fights = []
+
+    def fight(_bot):
+        fights.append(set(field.standing))
+        if not saves:
+            field.standing = dict(OLD)
+        return stages.Outcome.WON
+
+    monkeypatch.setattr(stages, "open_afk_formation", lambda _bot: None)
+    monkeypatch.setattr(stages, "_waitready", lambda *_, **__: True)
+    monkeypatch.setattr(stages, "_fight", fight)
+    bot = game.bot(tmp_path)
+    TASKS["team_aufstellen"][1](bot)
+    assert fights == [set(BEST)]
+    assert "gewonnen" in bot.notes[1]
+    assert note in bot.notes[2]
+    assert game.state == "overview"
+
+
+def test_list_is_back_at_the_top_if_someone_further_down_is_unknown(game, world, tmp_path):
+    """Sonst sucht das Auffüllen danach in der falschen Ansicht."""
+    standing = {**OLD, "Faramor": SLOTS[5]}
+    del standing["Fay"]
+    field = world(standing, ["Antandra", "Koko", "Bonnie", "Silven", "Lily May"])
+    (tmp_path / portraits.FOLDER / "faramor.png").unlink()
+    with pytest.raises(lineup.NotChanged, match="erkannt"):
+        lineup.arrange(game.bot(tmp_path))
+    assert field.row == 0
+    assert field.standing == standing

@@ -421,7 +421,15 @@ def missing_stage(screen: Screen) -> tuple[int, int] | None:
 
 
 def _need_full_team(bot: Bot, screen: Screen) -> None:
-    """Füllt freie Plätze und kämpft nur mit vollem Team."""
+    """Stellt das beste Team auf, füllt sonst freie Plätze und kämpft nur mit vollem Team."""
+    if bot.config["team"]["automatisch"]:
+        try:
+            lineup.arrange(bot)
+            return
+        except lineup.NotChanged as error:
+            log.info("Team bleibt wie es ist: %s", error)
+        except BotError as error:
+            raise Stuck(str(error)) from error
     count, why = lineup.placed_heroes(screen), ""
     if count < TEAM_SIZE and bot.config["story"]["team_auffuellen"]:
         try:

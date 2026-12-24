@@ -6,7 +6,9 @@ import logging
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
+from ..guide.modes import ARENA
 from ..vision import HEIGHT, LOWER, WIDTH, Screen, green_blobs
+from . import lineup
 from .dream_realm import no_attempts_left
 
 log = logging.getLogger("afkbot")
@@ -53,6 +55,8 @@ def run(bot: Bot) -> None:
 
 
 def _fight(bot: Bot) -> None:
+    bot.need("Battle", region=LOWER)
+    lineup.prepare(bot, ARENA)
     bot.tap(bot.need("Battle", region=LOWER), wait=3)
     end = bot.clock() + 240
     while bot.clock() < end:
