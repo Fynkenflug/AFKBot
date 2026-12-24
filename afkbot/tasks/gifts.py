@@ -54,7 +54,9 @@ def _next(screen: Screen, tried: list[Point]) -> Point | None:
 
 
 def _icon(badge: Point) -> Point:
-    return max(badge[0] + ICON_FROM_BADGE[0], 20), badge[1] + ICON_FROM_BADGE[1]
+    if badge[0] < 60:  # ganz am linken Rand sitzt das Schild links auf dem Symbol
+        return badge[0] + 39, badge[1] + 45
+    return badge[0] + ICON_FROM_BADGE[0], badge[1] + ICON_FROM_BADGE[1]
 
 
 def _claim_inside(bot: Bot) -> int:

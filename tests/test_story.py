@@ -483,3 +483,57 @@ def test_enemy_out_of_reach_does_not_trap_the_bot(game, tmp_path):
     game.swipe = lambda *args: walks.append(args)
     assert "Rätsel" in run(game, tmp_path)[-1]
     assert len(walks) == story.MAX_APPROACHES
+
+
+def card(image, x, y):
+    cv2.rectangle(image, (x - 63, y - 90), (x + 63, y + 90), (240, 245, 250), -1)
+
+
+def test_item_is_used_and_then_the_quest_goes_on(game, tmp_path):
+    """Set the Circle (0/3): erst auf den Zweig drücken, dann wieder auf "Track" (24.12.2026)."""
+    world = World(game, ["nichts"])
+    circles, used = [0], []
+    plain = world.texts
+    game.screens["overview"]["texts"] = lambda: [
+        *plain()[:-2],
+        (f"Set the Circle ({circles[0]}/3)", 890, 494),
+        plain()[-1],
+    ]
+
+    def use():
+        used.append(1)
+        circles[0] += 1
+
+    game.screens["overview"]["actions"][story.ITEMS[0]] = use
+    shot = game.screenshot
+
+    def screenshot():
+        image = shot()
+        if game.state == "overview" and circles[0] < 3:
+            card(image, *story.ITEMS[0])
+        return image
+
+    game.screenshot = screenshot
+    notes = run(game, tmp_path)
+    assert len(used) == 3
+    assert "Set the Circle (3/3)" in notes[1]
+    # Nach jedem Einsatz kommt "Track" an die Reihe.
+    first = game.taps.index(("overview", *story.ITEMS[0]))
+    assert game.taps[first + 1] == ("overview", *story.TRACK)
+
+
+def test_item_without_effect_does_not_trap_the_bot(game, tmp_path):
+    World(game, ["nichts"])
+    shot = game.screenshot
+
+    def screenshot():
+        image = shot()
+        for place in story.ITEMS[:2]:
+            card(image, *place)
+        return image
+
+    game.screenshot = screenshot
+    assert "Rätsel" in run(game, tmp_path)[-1]
+    taps = [t[1:] for t in game.taps if t[1:] in story.ITEMS]
+    assert set(taps) == set(story.ITEMS[:2])
+    assert len(taps) <= story.MAX_ITEMS

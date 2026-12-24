@@ -91,3 +91,10 @@ def test_afk_progress_is_left_to_the_other_task(world, tmp_path):
     world.marks["overview"] = [(154, 1778, True)]
     assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
     assert world.taps == []
+
+
+def test_badge_on_the_left_edge(world, tmp_path):
+    world.marks["overview"] = [(36, 472, True)]
+    world.screens["overview"]["actions"] |= {(75, 517): "bag"}
+    world.add("bag", [("Claim", 540, 1600)], {(540, 1600): lambda: world.add("bag", [("Done", 540, 1600)])})
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 1 Mal abgeholt"]

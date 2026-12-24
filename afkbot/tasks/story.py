@@ -1,6 +1,6 @@
 """Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
 
-Der Bot löst keine Rätsel. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
+Rätsel löst der Bot nur, wenn man einen Gegenstand einsetzen muss. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
 Reihe nach die anderen Knöpfe. Den letzten zum Gehen nimmt er erst, wenn alles andere gesagt ist. Geht es nicht weiter oder kommt ein
 unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
 Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
@@ -41,6 +41,9 @@ TRADE = re.compile(r"shop|store|trade|\bbuy|purchas|\bpay|\bsell|donat|exchange|
 MAX_CHESTS = 5  # Truhen an einer Stelle
 WORLD = (slice(260, 1100), slice(150, 930))
 MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
+# Hier zeigt das Spiel Gegenstände, die man für die Quest einsetzen muss.
+ITEMS = [(391, 1225), (535, 1225), (678, 1225)]
+MAX_ITEMS = 9
 MAX_WALK = 90
 MAX_FIGHT = 150
 MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
@@ -58,7 +61,7 @@ class Story:
         self.quest: tuple[str, ...] = ()
         self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
         self.talked_out = False  # bei der Figur hier ist alles gesagt
-        self.idle = self.events = self.unknown = self.approaches = 0
+        self.idle = self.events = self.unknown = self.approaches = self.items = 0
         self.end = 0.0
         self.fighting = False
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
@@ -175,16 +178,17 @@ class Story:
             return
         if screen.find("Track", region=TRACK_AREA) is None:
             raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
-        if self._open_chest(screen):
+        if self._open_chest(screen) or (self._use_item(screen) and not self.bot.look().is_overview()):
             return
         self.bot.tap_point(TRACK, "Track", wait=2)
         if self._walk():
             self.idle = self.chests_here = self.approaches = 0
             self.talked_out = False
-        after = self.bot.look()
-        if not after.is_overview():
-            return
-        if not usable(after) and self._approach_enemy(after):
+        self._at_goal(self.bot.look())
+
+    def _at_goal(self, after: Screen) -> None:
+        """Die Figur steht wieder. Entweder ist hier etwas zu tun, oder "Track" hat nichts gebracht."""
+        if not after.is_overview() or (not usable(after) and self._approach_enemy(after)):
             return
         if usable(after) and not self.talked_out:
             self.bot.tap_point(USE, "Track", wait=3)
@@ -216,6 +220,20 @@ class Story:
         self.bot.goto_overview()
         self.end += self.bot.clock() - start  # die Zeit gehört nicht zur Story
         self.idle = self.events = 0
+
+    def _use_item(self, screen: Screen) -> bool:
+        """Setzt einen Gegenstand der Quest ein, zum Beispiel einen Zweig. Danach geht es mit "Track" weiter."""
+        cards = quest_items(screen)
+        if not cards or self.items >= MAX_ITEMS:
+            return False
+        # Hilft der erste nicht, kommt beim nächsten Mal der daneben dran.
+        card = cards[self.items % len(cards)]
+        self.items += 1
+        if self.items == 1:
+            self.bot.save_debug("story_gegenstand", screen)
+        log.info("Setze einen Gegenstand der Quest ein.")
+        self.bot.tap_point(card, "Track", wait=3)
+        return True
 
     def _approach_enemy(self, screen: Screen) -> bool:
         """Versperrt ein Gegner den Weg, bleibt "Track" zu weit vor ihm stehen.
@@ -275,7 +293,7 @@ class Story:
         if text and text != self.quest:
             if self.quest:
                 self.steps += 1
-            self.quest, self.events, self.idle, self.approaches = text, 0, 0, 0
+            self.quest, self.events, self.idle, self.approaches, self.items = text, 0, 0, 0, 0
             self.said.clear()
             self.talked_out = False
             log.info("Story: %s", " | ".join(text))
@@ -364,6 +382,21 @@ def usable(screen: Screen) -> bool:
     radius = np.hypot(rows, columns)
     # Außen herum liegt ein dunkler Ring. Helles Pflaster ist dagegen überall hell.
     return bool(light[(radius > 30) & (radius < 80)].mean() > 0.7 and light[radius > 88].mean() < 0.5)
+
+
+def quest_items(screen: Screen) -> list[tuple[int, int]]:
+    """Karten mit einem Gegenstand. Sie sind hell, um sie herum ist die Spielwelt zu sehen."""
+    hsv = cv2.cvtColor(screen.image, cv2.COLOR_BGR2HSV)
+    light = (hsv[:, :, 1] < 50) & (hsv[:, :, 2] > 215)
+    found = []
+    for x, y in ITEMS:
+        card = light[y - 80 : y + 65, x - 55 : x + 56].mean()
+        top = light[y - 85 : y - 60, x - 55 : x + 56].mean()
+        sides = np.hstack([light[y - 80 : y + 65, x - 76 : x - 68], light[y - 80 : y + 65, x + 69 : x + 75]])
+        below = light[y + 97 : y + 107, x - 55 : x + 56]
+        if card > 0.3 and top > 0.6 and sides.mean() < 0.06 and below.mean() < 0.06:
+            found.append((x, y))
+    return found
 
 
 def nearest_enemy(screen: Screen) -> tuple[int, int] | None:
