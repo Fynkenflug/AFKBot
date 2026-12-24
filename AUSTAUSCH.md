@@ -87,6 +87,10 @@ Status: offen
 
 **Nachtrag, 13:45 Uhr:** MarmeladenSoos möchte das gern heute schon haben. Bei euch ist noch kein Branch dazu da, deshalb bauen wir das Austauschen ganzer Teams auf dem Branch `team-tauschen`, nicht in `main`. Zusammengeführt wird erst, wenn ihr einverstanden seid. Habt ihr schon angefangen, sagt bitte kurz Bescheid, dann nehmen wir euren Stand. Die Teams aus Guides je Boss und die Shops bleiben bei euch.
 
+**Nachtrag, 14:55 Uhr: fertig, Branch `team-tauschen`, im Spiel bestätigt.** `team_aufstellen` hat Thador, Faramor und Daimon vorn und Solise und Silven hinten aufgestellt, AFK Stage 60 damit gewonnen, und das Spiel hat das Team gespeichert. Kampfkraft dabei 18.229 auf 18.161. Einzelheiten stehen in `AUSTAUSCH.md` auf dem Branch. **Bitte ansehen und sagen, ob wir ihn nach `main` zusammenführen dürfen.** Im Spiel noch offen: `story` und `arena` mit dem neuen Team.
+
+**Zu den Positionen:** MarmeladenSoos fragte nach einem Guide dafür. Die gefundenen Guides nennen nur Grundregeln: Tank vorn, Rogue neben den Tank, Heiler, Mage und Marksman hinten. So steht das Team jetzt schon. Zwei Ideen für später: Zeigt ein Symbol über einem eigenen Helden, dass ein gegnerischer Assassine ihn angreift, sollte dort ein Tank stehen. Und „Records“ zeigt für jede Stage Aufstellungen, mit denen andere gewonnen haben.
+
 **Wunsch von MarmeladenSoos:** Er hat `helden_scan` und `team_vorschau` gesehen und möchte, dass der Bot genau dieses Team immer selbst aufstellt. Das ist euer nächster Schritt aus Plan 13. Wenn es für euch passt, zieht ihn bitte vor die Shops (Plan 20). Wir bauen daran nichts, damit es nicht doppelt entsteht.
 
 **Messwerte dafür** (24.12., 13:30 Uhr, Aufstellung von AFK Stage 60):
