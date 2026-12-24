@@ -141,7 +141,7 @@ def _back_to_hall(bot: Bot) -> bool:
         bot.back(wait=2)
         if bot.wait_until(main_heroes, timeout=6):
             return True
-        if bot.look().find("Level Up", region=HERO_BUTTON) is None:
+        if bot.look().find("Level Up", region=HERO_BUTTON, contains=True) is None:
             return False  # nicht mehr auf der Heldenseite, dann lieber nicht weiter zurück
     return False
 
