@@ -1,7 +1,7 @@
 """Stellt in einer Aufstellung das beste Team auf (arrange) oder füllt nur freie Plätze (fill).
 
 Antippen setzt einen Helden sofort aufs Feld, aber immer nach vorn. Fernkämpfer und Unterstützer
-zieht der Bot danach nach hinten und prüft am Bild, ob es geklappt hat. Sonst nimmt er den Helden
+zieht der Bot danach nach hinten und prüft an der Level-Anzeige, ob es geklappt hat. Sonst nimmt er den Helden
 wieder herunter und versucht den nächsten. Das kostet nichts, und den Kampf startet er hier nie.
 """
 
@@ -33,10 +33,13 @@ LIST_GAP = 200  # zwischen zwei Heldenbildern, dort wischt der Bot, ohne einen H
 MAX_PAGES = 12
 BACK_ROLES = ("Support", "Mage", "Marksman")
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
-FIELD = (560, 1060)  # oben und unten, darunter beginnt die Liste
-# Schritte vom vorderen Platz nach hinten, gemessen am Feld von AFK Stage 22 (23.12.2026)
-BACKWARDS = [(68, 250), (-75, 250), (0, 163), (150, 163), (-150, 163), (75, 82), (-75, 82)]
-NEW_HERO = 2500  # so viele geänderte Bildpunkte hat ein neuer Held mindestens
+# Plätze auf dem eigenen Feld, gleich in AFK Stage 22, 47 und 60 (Bilder vom 23. und 24.12.2026)
+FRONT_PLACES = [(195, 728), (335, 728), (485, 728)]
+BACK_PLACES = [(557, 966), (402, 966), (480, 885), (330, 885), (635, 885), (408, 805), (558, 805), (258, 805)]
+HEX_WIDTH = 150
+LEVEL_ABOVE = 185  # so weit steht das Level über der Mitte des Platzes
+# Schritte nach hinten, wenn das Feld einmal anders aussieht
+BACKWARDS = [(68, 240), (-75, 240), (0, 160), (150, 160), (-150, 160), (75, 80), (-75, 80)]
 Point = tuple[int, int]
 
 
@@ -254,13 +257,12 @@ def _formation(bot: Bot) -> Screen:
 def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point]) -> bool:
     """Stellt einen Helden auf. Bei False steht er danach nicht auf dem Feld.
 
-    taken: Plätze hinten, die schon vergeben sind. Kommt der Held nach hinten, steht seiner dabei.
+    taken: Plätze der Helden, die der Bot schon aufgestellt hat. Der neue kommt dazu.
     """
     name = entry[0].name
     first = _formation(bot)
     count = placed_heroes(first, place[1])
-    bot.sleep(0.5)
-    still = _moving(first, _formation(bot))  # was sich ohnehin bewegt, zählt später nicht mit
+    occupied = [*hexes(first), *taken]
     bot.tap(place)
     screen = _formation(bot)
     if not is_placed(screen, place) or placed_heroes(screen, place[1]) != count + 1:
@@ -268,8 +270,13 @@ def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point]) -> bool:
         if is_placed(screen, place):
             _take_down(bot, place)
         return False
-    if not _belongs_back(entry) or _to_the_back(bot, first, still, place, taken):
+    start = _new_hex(bot, occupied)
+    goal = _to_the_back(bot, start, occupied, place) if _belongs_back(entry) else start
+    if goal:
+        taken.append(goal)
+    if goal or not _belongs_back(entry):
         return True
+    bot.save_debug("nicht_hinten")
     log.info("%s kam nicht nach hinten, nehme ihn wieder herunter.", name)
     _take_down(bot, place)
     return False
@@ -284,61 +291,60 @@ def _take_down(bot: Bot, place: Point) -> None:
         raise BotError("Ein Held ließ sich nicht wieder vom Feld nehmen.")
 
 
-def _to_the_back(bot: Bot, before: Screen, still: np.ndarray, place: Point, taken: list[Point]) -> bool:
-    start = new_hero(before, _formation(bot), still)
+def hexes(screen: Screen) -> list[Point]:
+    """Die besetzten Plätze auf dem Feld, auch die der Gegner.
+
+    Über jedem Helden steht sein Level, immer gleich weit über der Mitte seines Platzes. Gemessen an
+    sechs echten Bildern. Links kann die Texterkennung ein Symbol mitlesen, deshalb zählt der rechte
+    Rand. Stehen zwei Helden nebeneinander, liest sie beide Level manchmal als eine Zeile.
+    """
+    found = []
+    for line in screen.lines:
+        levels = len(re.findall(r"L[vy][l1I]?\W*\d", line.text))
+        if 150 < line.y < 900:
+            right = 2 * line.x - line.left
+            found += [(right - 53 - HEX_WIDTH * k, line.y + LEVEL_ABOVE) for k in range(levels)]
+    return found
+
+
+def _near(point: Point, others: list[Point]) -> bool:
+    return any(np.hypot(point[0] - x, point[1] - y) < 45 for x, y in others)
+
+
+def _new_hex(bot: Bot, occupied: list[Point]) -> Point | None:
+    """Der Platz, der gerade dazugekommen ist. Eine Anzeige kann kurz verdeckt sein."""
+    for _ in range(4):
+        new = [place for place in hexes(_formation(bot)) if not _near(place, occupied)]
+        if len(new) == 1:
+            return new[0]
+        bot.sleep(0.7)
+    return None
+
+
+def _back_places(start: Point) -> list[Point]:
+    """Mögliche Plätze hinter start, der hinterste zuerst."""
+    if _near(start, FRONT_PLACES):
+        return BACK_PLACES
+    return [(start[0] + dx, start[1] + dy) for dx, dy in BACKWARDS]
+
+
+def _to_the_back(bot: Bot, start: Point | None, occupied: list[Point], place: Point) -> Point | None:
+    """Zieht einen Helden nach hinten. Gibt zurück, wo er dann steht."""
     if start is None:
-        return False
-    x, y = start
-    for dx, dy in BACKWARDS:
-        goal = (x + dx, y + dy)
-        if not (60 < goal[0] < 1020 and goal[1] < FIELD[1] - 30):
-            continue
-        if any(np.hypot(goal[0] - a, goal[1] - b) < 50 for a, b in taken):
-            continue
-        bot.device.swipe(x, y, *goal, 800)
-        bot.sleep(1.5)
-        screen = _formation(bot)
-        if not is_placed(screen, place):
-            return False  # beim Ziehen vom Feld gefallen
-        now = new_hero(before, screen, still)
-        moved = _changed_at(before, screen, still, goal)
-        front = _changed_at(before, screen, still, start)
-        if now and moved and not front:
-            log.info("Nach hinten gezogen: (%d, %d) -> (%d, %d)", x, y, *goal)
-            taken.append(goal)
-            return True
-        if moved and front:  # der Platz war belegt und beide haben getauscht
-            bot.device.swipe(*goal, x, y, 800)
-            bot.sleep(1.5)
-            if _changed_at(before, _formation(bot), still, goal):
-                raise BotError("Beim Aufstellen sind zwei Helden vertauscht, bitte das Team prüfen.")
-    return False
-
-
-def _moving(before: Screen, after: Screen) -> np.ndarray:
-    """Geänderte Bildpunkte auf dem Feld als Maske."""
-    top, bottom = FIELD
-    diff = cv2.absdiff(before.image[top:bottom], after.image[top:bottom]).max(axis=2)
-    mask = (diff > 40).astype(np.uint8)
-    return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-
-
-def _new(before: Screen, after: Screen, still: np.ndarray) -> np.ndarray:
-    return _moving(before, after) & ~cv2.dilate(still, np.ones((15, 15), np.uint8)) & 1
-
-
-def new_hero(before: Screen, after: Screen, still: np.ndarray) -> Point | None:
-    """Wo ein neuer Held steht: die Füße der größten Änderung auf dem Feld."""
-    count, _, stats, _ = cv2.connectedComponentsWithStats(_new(before, after, still))
-    boxes = [box for box in stats[1:count].tolist() if box[4] >= NEW_HERO]
-    if not boxes:
+        log.info("Der neue Held ist auf dem Feld nicht zu finden.")
         return None
-    x, y, w, h, _ = max(boxes, key=lambda box: box[4])
-    return x + w // 2, FIELD[0] + y + h - 20
-
-
-def _changed_at(before: Screen, after: Screen, still: np.ndarray, feet: Point) -> bool:
-    x, y = feet[0], feet[1] - FIELD[0]
-    # Nur die Beine: Dahinter stehende Helden ragen mit dem Kopf in den Platz davor.
-    part = _new(before, after, still)[max(0, y - 45) : y + 15, max(0, x - 35) : x + 35]
-    return bool(part.size and part.mean() > 0.4)
+    for goal in _back_places(start):
+        if _near(goal, occupied) or not (60 < goal[0] < 1020 and goal[1] < 1030):
+            continue
+        bot.device.swipe(*start, *goal, 800)
+        bot.sleep(1.5)
+        if not is_placed(_formation(bot), place):
+            return None  # beim Ziehen vom Feld gefallen
+        now = _new_hex(bot, occupied)
+        log.info("Gezogen: %s -> %s, steht jetzt bei %s", start, goal, now)
+        if now is None:
+            return None
+        if now[1] > start[1] + 50:
+            return now
+        start = now
+    return None

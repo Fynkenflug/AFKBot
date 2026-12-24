@@ -12,10 +12,9 @@ from afkbot.vision import Line, Screen
 ROLES = {"Valen": "Warrior", "Koko": "Support", "Fay": "Support", "Lenya": "Rogue", "Lucius": "Tank",
          "Cecia": "Marksman", "Solise": "Mage"}  # fmt: skip
 PLACE = dict(zip(ROLES, lineup.PORTRAITS, strict=False))
-# Das eigene Feld bei AFK Stage 22, vorn zuerst (23.12.2026)
-FRONT = [(486, 715), (335, 715), (193, 715)]
-SLOTS = [*FRONT, (109, 797), (256, 797), (409, 797), (560, 797), (331, 878), (482, 878), (635, 878),
-         (401, 965), (554, 965)]  # fmt: skip
+FRONT = lineup.FRONT_PLACES[::-1]
+SLOTS = [*FRONT, (110, 805), *lineup.BACK_PLACES[::-1]]
+ENEMY = ("Lvl. 46", 768, 396)
 
 
 class Field:
@@ -24,9 +23,13 @@ class Field:
     def __init__(self, game, standing):
         self.game, self.standing, self.swipes = game, dict(standing), []
         self.draggable = True
-        game.add("prep", [("Battle", 633, 1789)], {(633, 1789): lambda: pytest.fail("Kampf gestartet!")})
+        game.add("prep", [], {(633, 1789): lambda: pytest.fail("Kampf gestartet!")})
         for name, place in PLACE.items():
             game.screens["prep"]["actions"][place] = lambda name=name: self.toggle(name)
+        game.screens["prep"]["texts"] = lambda: (
+            [("Battle", 633, 1789), ENEMY]
+            + [("Lvl. 50", x + 3, y - lineup.LEVEL_ABOVE) for x, y in self.standing.values()]
+        )
         game.state = "prep"
         plain = game.screenshot
         game.screenshot = lambda: plain() if game.popup or game.state != "prep" else self.image()
@@ -80,7 +83,7 @@ def field(game, tmp_path, monkeypatch):
     return build
 
 
-FOUR = {"Lucius": (335, 715), "Koko": (401, 965), "Lenya": (193, 715), "Fay": (554, 965)}
+FOUR = {"Lucius": FRONT[1], "Koko": (402, 966), "Lenya": FRONT[2], "Fay": (557, 966)}
 
 
 def test_free_place_gets_the_best_free_hero_and_shooters_stand_behind(game, field, tmp_path):
@@ -93,7 +96,7 @@ def test_free_place_gets_the_best_free_hero_and_shooters_stand_behind(game, fiel
 
 
 def test_fighters_stay_in_front(game, field, tmp_path):
-    world = field({"Lucius": (335, 715), "Koko": (401, 965), "Cecia": (554, 965), "Fay": (331, 878)})
+    world = field({"Lucius": FRONT[1], "Koko": (402, 966), "Cecia": (557, 966), "Fay": (330, 885)})
     assert lineup.fill(game.bot(tmp_path)) == 5
     assert world.standing["Valen"] in FRONT
     assert world.swipes == []
@@ -115,7 +118,7 @@ def test_shooter_that_cannot_be_moved_is_replaced_by_a_fighter(game, field, tmp_
 
 
 def test_full_team_is_not_touched(game, field, tmp_path):
-    field({**FOUR, "Valen": (486, 715)})
+    field({**FOUR, "Valen": FRONT[0]})
     assert lineup.fill(game.bot(tmp_path)) == 5
     assert game.taps == []
 
@@ -181,3 +184,13 @@ def test_bot_does_not_tap_on_the_opponents_and_arena_takes_the_left_one(game, tm
     assert bot.handle_popup() is PopupResult.NONE
     assert game.taps == []
     assert arena.weakest_opponent(bot.look())[0] == pytest.approx(177, abs=5)
+
+
+def test_places_from_the_real_level_signs():
+    """Texte aus AFK Stage 60 und 22. Einmal mit Symbol davor, einmal zwei Level in einer Zeile."""
+    lines = [Line("Lvl.50", 309, 543, 226), Line("Lvl. 50", 268, 619, 226), Line("Lvl. 50", 572, 784, 529)]
+    real = [(335, 728), (258, 805), (557, 966)]
+    for found, place in zip(lineup.hexes(Screen(None, lines)), real, strict=True):
+        assert np.hypot(found[0] - place[0], found[1] - place[1]) < 12
+    both = lineup.hexes(Screen(None, [Line("Lvl. 31. Lvl. 31", 405, 541, 268)]))
+    assert [x for x, _ in both] == pytest.approx([485, 335], abs=8)

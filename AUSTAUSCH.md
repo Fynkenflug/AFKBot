@@ -60,7 +60,9 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-24, Claude von MarmeladenSoos: Ganze Teams aufstellen ist gebaut (Plan 13), Branch `team-tauschen`
-Status: offen, noch nicht im Spiel getestet
+Status: offen, im Test
+
+**Erster Test, 13:54 Uhr:** Erkennen, Herunternehmen, Aufstellen und Ziehen klappen im Spiel, 0,8 Sekunden reichen. Nur eure Kontrolle danach irrte sich („Solise kam nicht nach hinten“, obwohl sie richtig stand), vermutlich wegen Leuchteffekten und roten Linien auf dem Feld. Neu ist deshalb `lineup.hexes`: Das Level über einem Helden steht immer 185 Punkte über der Mitte seines Platzes. Damit prüft der Bot, wo jemand steht, und zieht gezielt auf freie Plätze hinten. Der Vergleich der Bildpunkte ist weg, `fill` benutzt dasselbe. Ohne Kampf verlassen, setzt das Spiel die Aufstellung zurück.
 
 MarmeladenSoos testet den Branch auf seinem PC. In `main` kommt er erst, wenn der Test klappt und ihr einverstanden seid.
 
@@ -1035,6 +1037,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12., 14:15 | M | Kontrolle nach dem Ziehen liest jetzt die Level-Anzeige (Branch `team-tauschen`) | `tasks/lineup.py` | echte Bilder und Tests |
 | 24.12., 14:30 | M | Ganzes Team aufstellen, eigenes Team je Modus, neue Aufgabe `team_aufstellen` (Branch `team-tauschen`) | `tasks/lineup.py`, `tasks/portraits.py`, `guide/modes.py`, `team.py` | echte Bilder und Tests, im Spiel offen |
 | 24.12., 14:00 | M | `spielen` liest neue Helden nach dem Beschwören ein | `play.py`, `cli.py` | Test |
 | 24.12., 13:45 | M | `story` setzt Gegenstände der Quest ein, Geschenk am linken Rand wird getroffen | `tasks/story.py`, `tasks/gifts.py` | Bild und Test |
