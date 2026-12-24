@@ -17,8 +17,9 @@ import numpy as np
 from .. import team
 from ..bot import Bot
 from ..errors import BotError
+from ..guide import teams
 from ..guide.modes import STAGES
-from ..guide.store import key
+from ..guide.store import key, load_kinds
 from ..invest import TEAM_SIZE, Entry
 from ..vision import Screen
 from . import formation, portraits
@@ -160,7 +161,7 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     pictures = portraits.load(bot.data_dir)
     if not pictures:
         raise NotChanged("noch keine Heldenbilder, bitte helden_scan starten")
-    heroes, goal, before, seen, power = _plan(bot, mode, faction, pictures)
+    heroes, goal, before, seen, power, why = _plan(bot, mode, faction, pictures)
     names = [entry[0].name for entry in goal]
     if set(before) == {key(name) for name in names}:
         log.info("Das beste Team für %s steht schon.", mode)
@@ -180,13 +181,14 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     heroes.top()
     bot.save_debug("team_neu")
     bot.note(f"Team für {mode}: {', '.join(names)} (Kampfkraft {power} -> {_power(bot.look())})")
+    bot.note(f"Quelle: {why}")
     return TEAM_SIZE
 
 
 def is_best(bot: Bot, mode: str = STAGES) -> bool:
     """Sieht nur nach, ob das beste Team schon steht."""
     try:
-        _, goal, before, _, _ = _plan(bot, mode, "", portraits.load(bot.data_dir))
+        _, goal, before, *_ = _plan(bot, mode, "", portraits.load(bot.data_dir))
     except NotChanged:
         return False
     return set(before) == {key(entry[0].name) for entry in goal}
@@ -199,14 +201,17 @@ def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
         ranked = [e for e in ranked if key(e[0].name) in pictures]
         screen = _formation(bot)
         heroes = HeroList(bot, pictures)
-        seen = heroes.survey({key(e[0].name) for e in team.choose(ranked, faction)})
+        kinds = load_kinds(bot.data_dir)
+        first, _ = teams.choose(mode, ranked, kinds, faction)
+        seen = heroes.survey({key(e[0].name) for e in first})
     except BotError as error:
         raise NotChanged(str(error)) from error
-    goal = team.choose([e for e in ranked if key(e[0].name) in seen], faction)
+    goal, why = teams.choose(mode, [e for e in ranked if key(e[0].name) in seen], kinds, faction)
+    log.info("Team für %s nach %s", mode, why)
     if len(goal) < TEAM_SIZE:
         raise NotChanged(f"nur {len(goal)} passende Helden gefunden")
     before = [name for name, card in seen.items() if card.placed]
-    return heroes, goal, before, seen, _power(screen)
+    return heroes, goal, before, seen, _power(screen), why
 
 
 def _restore(bot: Bot, heroes: HeroList, before: list[str], seen: dict[str, Card]) -> None:

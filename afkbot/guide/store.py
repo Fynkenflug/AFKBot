@@ -114,6 +114,11 @@ def refresh(path: Path, fetch=None, now=time.time) -> tuple[dict, str]:
     return fresh, ""
 
 
+def load_kinds(root: Path) -> dict[str, str]:
+    """Gespeicherte Seltenheit, Fraktion und Klasse je Held, ohne etwas zu laden."""
+    return _load(root / RANKING_FILE).get("arten") or {}
+
+
 def add_kinds(guide: dict, own: list[invest.Hero], path: Path, fetch=None, pause=time.sleep) -> None:
     """Lädt Seltenheit und Fraktion der eigenen Helden. Das ändert sich nie, also nur einmal."""
     kinds = guide.setdefault("arten", {})

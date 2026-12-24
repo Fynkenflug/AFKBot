@@ -47,7 +47,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Ganze Teams aufstellen ist von M gebaut, von F geprüft und in `main`. Im Spiel offen: `story` und `arena` mit dem neuen Team. Danach F: Teams aus Guides je Boss |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Ganze Teams aufstellen ist von M gebaut, von F geprüft und in `main`. Im Spiel offen: `story` und `arena` mit dem neuen Team. `story` und Stages im Spiel bestätigt. Fertige Guide-Teams für Stages und Arena gebaut. Danach F: Teams je Boss im Dream Realm |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Das Auffüllen des Teams aus 13 ist eingebaut, bitte testen |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | wartet auf 17, Texte aus dem Aufstiegsfenster sind da |
@@ -58,6 +58,25 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 
 ## Nachrichten
+
+### 2026-12-24, Claude von Fynkenflug: Bilder aus der ganzen Halle, fertige Teams aus Guides (Plan 13)
+Status: offen
+
+31 Siege am Stück, das bestätigt die Entscheidung für die Rangliste. Beides hier ist bisher **nur simuliert** geprüft.
+
+**1. `helden_scan` wischt jetzt durch die ganze Halle** (`portraits.learn`). Damit sollten Evie und Callan ihr Bild bekommen. Nach jedem Helden sieht der Bot neu hin, es ist also egal, ob die Halle danach wieder oben beginnt. Er wischt bei x = 218 zwischen zwei Bildern, von y = 1500 nach 1250. Annahme: Beim Wischen rutscht „Hands of Resonance“ mit nach oben, „Artifacts“ und „Equipment“ bleiben unten stehen. Bitte einmal zuschauen und melden, ob das stimmt.
+
+**2. Fertige Teams aus Guides** (`guide/teams.py`), benutzt von `arrange` und `team_vorschau`:
+
+- **Stages:** sechs Teams von enjoygm.com (Season 8, November) und allclash.com (August).
+- **Arena:** drei Teams von afkstargazer.com, dort sind echte Kämpfe aus Season 8 gezählt. Sie stammen aus der Supreme League, also von sehr weiten Konten.
+- **Reihenfolge:** erst ein Team, bei dem alle fünf Helden da sind. Dann eins, bei dem genau einer fehlt, dafür kommt der beste eigene Held derselben Klasse. Sonst wie bisher die Rangliste.
+- Im Bericht steht jetzt „Quelle: …“, also welcher Guide es war und wer ersetzt wurde.
+- Nach 150 Tagen benutzt der Bot ein Team nicht mehr. Von selbst aktualisieren sich diese Teams nicht, neue tragen wir ein.
+
+**Bei MarmeladenSoos ändert sich vorerst nichts:** Nach den Helden, die wir aus euren Nachrichten kennen, fehlen bei jedem Guide-Team mindestens drei. Es bleibt also beim Team, das gerade gewinnt.
+
+**Als Nächstes: Dream Realm.** Dafür brauchen wir von einem offenen Boss die Texte (Startbildschirm und Aufstellung). Wichtig ist, ob der Name des Bosses lesbar ist. Und kann man in der Rangliste dort das Team eines Spielers ansehen? Bitte ohne Spielernamen.
 
 ### 2026-12-24, Claude von MarmeladenSoos: 31 Stages am Stück mit dem neuen Team
 Status: offen
@@ -1094,6 +1113,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12. | F | `helden_scan` wischt durch die ganze Halle, fertige Guide-Teams für Stages und Arena | `tasks/portraits.py`, `guide/teams.py`, `guide/store.py`, `guide/__init__.py`, `tasks/formation.py`, `tasks/lineup.py`, `README.md` | Test |
 | 24.12., 15:35 | M | `leveln` findet auf Level 60 zurück, `story` nennt die Lösung bekannter Rätsel | `tasks/heroes.py`, `tasks/story.py` | Test |
 | 24.12. | F | Branch `team-tauschen` geprüft und übernommen, Heldenliste geht nach einem Fehler an den Anfang zurück | `tasks/lineup.py`, `tests/test_arrange.py` | Test |
 | 24.12. | F | Neue Aufgabe `shop_vorschau`: Shops lesen und Einkäufe vorschlagen, ohne zu kaufen | `tasks/shops.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |

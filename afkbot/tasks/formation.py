@@ -10,9 +10,10 @@ import logging
 from .. import guide, team
 from ..bot import Bot
 from ..errors import BotError, NotAvailable
+from ..guide import teams
 from ..guide.modes import ARENA, STAGES, for_mode
 from ..guide.report import make_plan
-from ..guide.store import key
+from ..guide.store import key, load_kinds
 from ..invest import Entry
 from . import portraits
 
@@ -58,11 +59,12 @@ def own_heroes(bot: Bot, mode: str = STAGES) -> tuple[str, list[Entry]]:
 
 def best_team(bot: Bot, mode: str) -> list[str]:
     date, entries = own_heroes(bot, mode)
-    chosen = team.choose(entries)
+    chosen, why = teams.choose(mode, entries, load_kinds(bot.data_dir))
     if not chosen:
         raise NotAvailable("Keiner der eigenen Helden steht in der Rangliste")
     parts = [f"{hero.name} ({tier}, {kind.split()[-1] if kind else '?'})" for hero, tier, kind in chosen]
-    bot.note(f"Probelauf, bestes Team für {mode} nach Rangliste vom {date}: {', '.join(parts)}")
+    bot.note(f"Probelauf, bestes Team für {mode}: {', '.join(parts)}")
+    bot.note(f"Quelle: {why} (Rangliste vom {date})")
     if missing := team.missing_roles(chosen):
         bot.note(f"Im Team fehlt: {', '.join(missing)}")
     return [hero.name for hero, _, _ in chosen]

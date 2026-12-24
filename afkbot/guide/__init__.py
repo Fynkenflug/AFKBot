@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import invest
-from . import advisor, store
+from . import advisor, store, teams
 from .report import make_plan, report
 from .web import GuideError
 
@@ -39,7 +39,9 @@ def load(root: Path, own: list[str], fetch=None, pause=time.sleep, phase: str = 
     heroes = store.merge_heroes(roster, entries)
     path = root / store.RANKING_FILE
     guide, warning = store.refresh(path, fetch)
-    store.add_kinds(guide, heroes, path, fetch, pause)
+    owned = [h["name"] for h in roster.get("helden", [])]
+    extra = [invest.Hero(name) for name in teams.almost_complete(owned)]
+    store.add_kinds(guide, heroes + extra, path, fetch, pause)
     now = datetime.now()
     advice = advisor.advise(guide, make_plan(guide, heroes), heroes, roster, entries, phase, now)
     if heroes:

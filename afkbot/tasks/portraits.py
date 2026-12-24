@@ -22,12 +22,18 @@ from ..vision import Screen
 
 log = logging.getLogger("afkbot")
 
+HALL_LABELS = ("Artifacts", "Equipment")
+
 FOLDER = "heldenbilder"
 LEVEL = re.compile(r"L[vy][l1I]?\W*\d")
 # Ausschnitt in der Größe der Aufstellung, ohne Rand und ohne die Zeile mit dem Level
 HALF_WIDTH, HALF_HEIGHT = 48, 42
 SAME = 0.92  # derselbe Held in der Halle
 FOUND = 0.85  # derselbe Held in der Aufstellung
+SCROLLED_TOP = 850  # weiter oben kann ein Bild nach dem Wischen angeschnitten sein
+HALL_SWIPE = (218, 1500, 218, 1250, 900)  # zwischen zwei Heldenbildern, gut eine Reihe
+MAX_STEPS = 80
+MAX_SWIPES = 12  # hintereinander, ohne neuen Helden
 LIST_ROWS = slice(1160, 1720)  # Heldenliste der Aufstellung
 
 
@@ -51,18 +57,20 @@ class Hit:
     score: float
 
 
-def slots(screen: Screen) -> list[tuple[tuple[int, int], np.ndarray]]:
+def slots(screen: Screen, scrolled: bool = False) -> list[tuple[tuple[int, int], np.ndarray]]:
     """Mitte und Ausschnitt aller Heldenbilder, die in der Halle zu sehen sind."""
     hands = screen.find("Hands of Resonance", contains=True)
     others = screen.find("Resonance Heroes", contains=True)
-    if hands is None:
+    if hands is None and not scrolled:
         return []  # diesen Aufbau der Halle kennen wir noch nicht
+    top = hands.y if hands else SCROLLED_TOP
     end = screen.find("Artifacts", "Equipment")
     found = {}
     for line in screen.lines:
-        if not hands.y < line.y < (end.y if end else 1640) or not LEVEL.search(line.text):
+        if not top < line.y < (end.y if end else 1640) or not LEVEL.search(line.text):
             continue
-        row = OTHERS if others and line.y > others.y else HANDS
+        # Ohne beide Überschriften ist die Reihe mit den Haupthelden schon oben hinausgewischt.
+        row = OTHERS if (line.y > others.y if others else hands is None) else HANDS
         # Vor dem Level steht manchmal ein Symbol, deshalb auf die gemessene Spalte rücken.
         x = min(row.columns, key=lambda column: abs(column - line.x))
         if abs(x - line.x) > 45:
@@ -112,21 +120,46 @@ def save(folder: Path, name: str, picture: np.ndarray) -> None:
 
 
 def learn(bot: Bot, open_hall: Callable[[], None], read_name: Callable[[], str | None]) -> int:
-    """Öffnet jedes noch unbekannte Heldenbild der Halle einmal und speichert es unter seinem Namen."""
+    """Öffnet jedes noch unbekannte Heldenbild der Halle einmal und speichert es unter seinem Namen.
+
+    Nach jedem Helden sieht der Bot neu hin. So ist es egal, ob die Halle danach wieder oben beginnt.
+    """
     open_hall()
-    learned = 0
-    for place, crop in slots(bot.look()):
-        if _known(crop, load(bot.data_dir).values()):
-            continue
-        if not bot.tap_point(place, "Hands of Resonance", wait=4):
-            open_hall()
-            if not bot.tap_point(place, "Hands of Resonance", wait=4):
+    learned, scrolled, lost, swipes = 0, False, 0, 0
+    seen = list(load(bot.data_dir).values())
+    for _ in range(MAX_STEPS):
+        screen = bot.look()
+        if not screen.find(*HALL_LABELS):
+            lost += 1
+            if lost > 3:
                 break
+            open_hall()
+            scrolled = False
+            continue
+        new = next(((place, crop) for place, crop in slots(screen, scrolled) if not _known(crop, seen)), None)
+        if new is None:
+            bot.device.swipe(*HALL_SWIPE)
+            bot.sleep(1.5)
+            swipes += 1
+            if swipes > MAX_SWIPES or not _moved(screen, bot.look()):
+                break  # unten angekommen
+            scrolled = True
+            continue
+        place, crop = new
+        swipes = 0
+        if not bot.tap_point(place, *HALL_LABELS, wait=4):
+            continue
+        seen.append(crop)  # auch ohne lesbaren Namen nicht noch einmal öffnen
         if name := read_name():
             save(bot.data_dir, name, crop)
             learned += 1
         bot.back(wait=2)
     return learned
+
+
+def _moved(before: Screen, after: Screen) -> bool:
+    area = (slice(750, 1620), slice(40, 1040))
+    return float(cv2.absdiff(before.image[area], after.image[area]).mean()) > 4
 
 
 def find(image: np.ndarray, pictures: dict[str, np.ndarray]) -> dict[str, Hit]:

@@ -196,8 +196,8 @@ def test_task_fights_once_so_that_the_game_saves_the_team(game, world, tmp_path,
     bot = game.bot(tmp_path)
     TASKS["team_aufstellen"][1](bot)
     assert fights == [set(BEST)]
-    assert "gewonnen" in bot.notes[1]
-    assert note in bot.notes[2]
+    assert "gewonnen" in bot.notes[2]
+    assert note in bot.notes[3]
     assert game.state == "overview"
 
 
