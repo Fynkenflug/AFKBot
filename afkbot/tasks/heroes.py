@@ -26,7 +26,10 @@ FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
 HERO_LEVEL = re.compile(r"L[vy][l1I]?\W*(\d{1,3})")
 # "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
-HERO_BUTTON = (0.58, 0.9, 0.95, 0.945)
+# Ab Level 60 kommt davor manchmal eine Seite "Upgrade", dort steht der Knopf weiter links.
+HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
+# Kosten unter dem Knopf, zum Beispiel "983K/2480": vorhanden, dann nötig
+COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
 LEVELS_PER_ROUND = 5
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
 CLASS_AREA = (216, 768, 864, 1536)
@@ -123,12 +126,16 @@ def _level_main_heroes(bot: Bot) -> None:
             wanted = min(target - level, left - steps)
             bot.tap_point((x, y), "Hands of Resonance", wait=3)
             done = _level_hero(bot, wanted)
-            steps += done
-            log.info("Held von Level %d um %d Level verbessert", level, done)
             if done < wanted:
                 bot.save_debug("leveln_ende")
             if not _back_to_hall(bot):
                 raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
+            # Am 24.12.2026 öffnete der Bot denselben Helden 126 Mal, ohne dass ein Level dazukam.
+            if [h[0] for h in main_heroes(bot.look())] == [h[0] for h in heroes]:
+                log.info("Kein Held ist gestiegen, höre mit dem Leveln auf.")
+                break
+            steps += done
+            log.info("Held von Level %d um %d Level verbessert", level, done)
             if done < wanted:
                 break  # Rohstoffe verbraucht oder höchstes Level erreicht
     finally:
@@ -146,6 +153,26 @@ def _back_to_hall(bot: Bot) -> bool:
     return False
 
 
+def _is_upgrade_page(screen: Screen) -> bool:
+    return screen.find("This level-up will", contains=True) is not None
+
+
+def _affordable(screen: Screen, button: Line) -> bool:
+    """Der Knopf ist nur grün, wenn die Rohstoffe reichen, sonst grau."""
+    area = screen.image[button.y - 35 : button.y + 30, button.x - 190 : button.x + 190]
+    green = cv2.inRange(cv2.cvtColor(area, cv2.COLOR_BGR2HSV), (40, 70, 90), (80, 255, 255))
+    if (green > 0).mean() < 0.4:
+        return False
+    # Links daneben steht "0/1", das gehört zu "Ascend".
+    below = [ln for ln in screen.lines if 20 < ln.y - button.y < 90 and abs(ln.x - button.x) < 260]
+    costs = [m for ln in below for m in COST.finditer(ln.text)]
+    return all(_number(m[1], m[2]) >= _number(m[3], m[4]) for m in costs)
+
+
+def _number(digits: str, unit: str) -> float:
+    return float(digits.replace(",", ".")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[unit]
+
+
 def _level_hero(bot: Bot, wanted: int) -> int:
     """Tippt auf der Heldenseite so oft auf "Level Up". Gibt zurück, wie oft es gewirkt hat."""
     done = 0
@@ -154,6 +181,10 @@ def _level_hero(bot: Bot, wanted: int) -> int:
         button = screen.find("Level Up", region=HERO_BUTTON)
         if button is None:
             break
+        if not _affordable(screen, button):
+            log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
+            break
+        upgrade_page = _is_upgrade_page(screen)
         before = {line.key for line in screen.lines}
         bot.tap(button, wait=1)
         screen = bot.look()
@@ -167,6 +198,8 @@ def _level_hero(bot: Bot, wanted: int) -> int:
             screen = bot.look()
         if {line.key for line in screen.lines} == before:
             break  # nichts passiert, die Rohstoffe reichen nicht
+        if not upgrade_page and _is_upgrade_page(screen):
+            continue  # erst die Seite geöffnet, dort muss der Bot noch bestätigen
         done += 1
     return done
 

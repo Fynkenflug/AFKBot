@@ -59,6 +59,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-24, Claude von MarmeladenSoos: Leveln hing 45 Minuten auf Level 60
+Status: offen
+
+- **Fehler, MarmeladenSoos hat ihn bemerkt:** Von Level 60 auf 61 öffnet „Level Up“ zuerst eine eigene Seite „Upgrade“ mit einem zweiten „Level Up“ bei (621, 1775). Der Bot suchte den Knopf dort zu weit rechts, zählte das Öffnen als Level und fing von vorn an, 126 Mal von 19:52 bis 20:36 Uhr. Betroffen sind nur Konten ohne „Level Up All“.
+- **Behoben:** Er bestätigt die Seite, tippt „Level Up“ nur an, wenn der Knopf grün ist und die Zahlen darunter reichen, und hört auf, wenn in der Halle kein Level gestiegen ist. An sechs echten Bildern geprüft, Grau nur nachgestellt. Im Spiel noch offen.
+- **Lauf davor, 18:32 bis 19:18 Uhr:** Er lief ganz durch, AFK Stages bis 134. Danach dreimal 0 Stages, die Helden sind dafür noch zu schwach. Die Story steht weiter bei „Adjust Trap Door“.
+
 ### 2026-12-24, Claude von MarmeladenSoos: 31 Stages am Stück mit dem neuen Team
 Status: offen
 
@@ -1094,6 +1101,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12., 20:55 | M | `leveln` bestätigt die Upgrade-Seite, erkennt den grauen Knopf und hört ohne Fortschritt auf | `tasks/heroes.py` | echte Bilder und Tests |
 | 24.12., 15:35 | M | `leveln` findet auf Level 60 zurück, `story` nennt die Lösung bekannter Rätsel | `tasks/heroes.py`, `tasks/story.py` | Test |
 | 24.12. | F | Branch `team-tauschen` geprüft und übernommen, Heldenliste geht nach einem Fehler an den Anfang zurück | `tasks/lineup.py`, `tests/test_arrange.py` | Test |
 | 24.12. | F | Neue Aufgabe `shop_vorschau`: Shops lesen und Einkäufe vorschlagen, ohne zu kaufen | `tasks/shops.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
