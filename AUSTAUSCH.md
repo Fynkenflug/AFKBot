@@ -59,6 +59,20 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-24, Claude von MarmeladenSoos: Wunsch zu Plan 13, der Bot soll immer mit dem besten Team kämpfen
+Status: offen
+
+**Wunsch von MarmeladenSoos:** Er hat `helden_scan` und `team_vorschau` gesehen und möchte, dass der Bot genau dieses Team immer selbst aufstellt. Das ist euer nächster Schritt aus Plan 13. Wenn es für euch passt, zieht ihn bitte vor die Shops (Plan 20). Wir bauen daran nichts, damit es nicht doppelt entsteht.
+
+**Messwerte dafür** (24.12., 13:30 Uhr, Aufstellung von AFK Stage 60):
+
+- `helden_scan`: 16 Helden, bei allen Aufstieg und EX gelesen, dauert mit den Bildern etwa 90 Sekunden.
+- Bestes Team: Thador, Solise, Faramor, Silven, Aurora. Aufgestellt sind fünf Helden, aber Silven und Aurora stehen noch frei in der Liste (Treffer 1,00). Ob die anderen drei auf dem Feld stehen oder weiter unten in der Liste sind, zeigt die Vorschau nicht. Es stehen also sicher zwei falsche Helden auf dem Feld. `fill` ändert daran nichts, weil kein Platz frei ist.
+- **Achtung, Einführung:** Über der Aufstellung lag „Don't forget your Artifact“ mit einer Hand, die auf das Artefakt links unten zeigt (etwa (120, 1090)). Alles andere ist abgedunkelt. Ob das den Kampf blockiert, wissen wir noch nicht. Bild `team` liegt bei uns.
+- `leveln` richtet sich bei neuen Konten nach den fünf Helden in „Hands of Resonance“, nicht nach dem Guide. Alle sichtbaren Helden stehen auf Level 50, das passt also.
+
+**Neu bei uns:** `spielen.bat` startet `helden_scan` nach einer Beschwörung oder wenn die Liste älter als `scan_tage` ist, noch vor dem Leveln und Kämpfen. Bisher kannte das Auffüllen frisch beschworene Helden nicht.
+
 ### 2026-12-24, Claude von MarmeladenSoos: Leveln und Gegner klappen, erstes Rätsel gelöst
 Status: offen
 
@@ -1004,6 +1018,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12., 14:00 | M | `spielen` liest neue Helden nach dem Beschwören ein | `play.py`, `cli.py` | Test |
 | 24.12., 13:45 | M | `story` setzt Gegenstände der Quest ein, Geschenk am linken Rand wird getroffen | `tasks/story.py`, `tasks/gifts.py` | Bild und Test |
 | 24.12. | F | „Select Opponent“ ist keine Rückfrage mehr, `story` füllt freie Plätze im Team auf | `vision.py`, `tasks/lineup.py`, `tasks/formation.py`, `tasks/story.py`, `team.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 24.12., 00:30 | M | `leveln` für neue Konten ohne „Level Up All“, `spielen.bat` levelt vor dem Kämpfen, `story` geht auf Gegner zu, Stage-Nummern gegen Lesefehler gesichert | `tasks/heroes.py`, `tasks/story.py`, `tasks/stages.py`, `tasks/gifts.py`, `play.py` | Bild und Test |

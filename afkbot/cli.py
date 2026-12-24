@@ -58,6 +58,7 @@ def play_alone(config: dict) -> None:
             lambda: Bot(player.connect(), reader, config, ROOT / "debug"),
             ROOT,
             config["spielen"]["max_minuten"],
+            scan_days=config["guide"]["scan_tage"],
         )
     finally:
         keep_awake(False)

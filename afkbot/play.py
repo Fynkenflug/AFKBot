@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
-from .tasks import TASKS
+from .tasks import TASKS, roster
 from .tasks.story import CALL_FOR_HELP
 
 log = logging.getLogger("afkbot")
@@ -27,6 +27,7 @@ log = logging.getLogger("afkbot")
 FILE = "spielbericht.txt"
 STORY_STEPS = r"Story: (\d+) Schritte"
 STORY_FIGHTS = r"(\d+) Kämpfe"
+SUMMONS = r"(\d+) Mal mit Einladungen beschworen"
 LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "beschwoeren")
@@ -63,6 +64,7 @@ class Game:
     connect: Callable[[], Bot]
     max_seconds: float
     clock: Callable[[], float] = time.monotonic
+    scan_due: bool = False  # der letzte helden_scan ist zu alt oder fehlt
     steps: list[Step] = field(default_factory=list)
     end_reason: str = "Test abgebrochen"
 
@@ -88,6 +90,11 @@ class Game:
     def play(self) -> None:
         for name in FIRST:
             self.do(name, "das jeden Tag bereitliegt")
+        # Das Team nach dem Guide kennt nur Helden aus dem Scan.
+        if any(step.count(SUMMONS) for step in self.steps):
+            self.do("helden_scan", "nach dem Beschwören neue Helden da sein können")
+        elif self.scan_due:
+            self.do("helden_scan", "die Heldenliste fürs Team fehlt oder alt ist")
         self.end_reason = self._story_and_stages()
         for name in LAST:
             self.do(name, "jetzt Quests fertig sein können")
@@ -155,8 +162,10 @@ def settings(config: dict) -> dict:
     return config
 
 
-def run(connect: Callable[[], Bot], root: Path, max_minutes: float, clock=time.monotonic) -> Path:
-    game = Game(connect, max_minutes * 60, clock)
+def run(
+    connect: Callable[[], Bot], root: Path, max_minutes: float, clock=time.monotonic, scan_days: int = 7
+) -> Path:
+    game = Game(connect, max_minutes * 60, clock, scan_due=not roster.is_fresh(root, scan_days))
     path = root / FILE
     try:
         game.play()

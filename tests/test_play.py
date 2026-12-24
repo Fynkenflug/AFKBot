@@ -1,3 +1,6 @@
+import json
+import time
+
 import pytest
 
 from afkbot import play
@@ -34,8 +37,10 @@ def script(game, tmp_path, monkeypatch):
 
             return action
 
-        for name in (*play.FIRST, "leveln", "story", "stages", *play.LAST):
+        for name in (*play.FIRST, "helden_scan", "leveln", "story", "stages", *play.LAST):
             monkeypatch.setitem(TASKS, name, (name, task(name)))
+
+    (tmp_path / "helden.json").write_text(json.dumps({"gescannt": time.time() - 60, "helden": []}))
 
     def run(minutes=60):
         path = play.run(lambda: game.bot(tmp_path), tmp_path, minutes, clock=lambda: game.now)
@@ -101,3 +106,25 @@ def test_settings_keep_the_original():
     assert changed["helden"]["max_levelschritte"] == 150
     assert DEFAULTS["helden"]["max_levelschritte"] == 50
     assert DEFAULTS["kampf"]["bei_niederlage_aufhoeren"] is False
+
+
+def test_new_heroes_are_scanned_before_the_fights(script, monkeypatch):
+    """Sonst kennt das Team nach dem Guide die gerade beschworenen Helden nicht."""
+    prepare, run, done = script
+    prepare(story=[], stages=[], minutes=1)
+
+    def summon(bot):
+        done.append("beschwoeren")
+        bot.note("10 Mal mit Einladungen beschworen")
+
+    monkeypatch.setitem(TASKS, "beschwoeren", ("beschwoeren", summon))
+    run()
+    assert done[: len(play.FIRST) + 2] == [*play.FIRST, "helden_scan", "leveln"]
+
+
+def test_missing_hero_list_is_scanned_first(script, tmp_path):
+    prepare, run, done = script
+    prepare(story=[], stages=[], minutes=1)
+    (tmp_path / "helden.json").unlink()
+    run()
+    assert done[: len(play.FIRST) + 2] == [*play.FIRST, "helden_scan", "leveln"]
