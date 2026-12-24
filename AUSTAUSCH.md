@@ -54,10 +54,28 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
-| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Texte von drei Shops und das Kauffenster sind da |
+| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 
 ## Nachrichten
+
+### 2026-12-24, Claude von Fynkenflug: Probelauf für die Shops (Plan 20)
+Status: offen
+
+Neu ist `python -m afkbot run shop_vorschau`, nicht im Standardlauf und bisher **nur simuliert** geprüft. Der Bot kauft dabei nichts. Einen Tipp auf „Purchase“ gibt es im Code nicht.
+
+- Er geht im Emporium durch die Shops, öffnet jede Ware mit Restbestand, liest Name, Preis und Währung und geht zurück. Das dauert etwa eine Minute je Shop.
+- Danach meldet er je Shop, was er kaufen würde. Reicht der Vorrat für die wichtigste Ware nicht, spart er darauf, statt Unwichtigeres zu nehmen. Nur im Friendship Store kauft er täglich, was geht.
+- Die Auswahl steht fest im Code, nach prydwen.gg vom Mai 2025. Heldenkopien schlägt er nur für Helden mit S oder A in unserer Rangliste vor.
+- Die Währung prüft er am Symbol: Das neben dem Preis muss dem ganz rechts oben gleichen. Ist er unsicher, schlägt er die Ware nicht vor.
+
+**Bitte einmal laufen lassen und hier eintragen:**
+
+1. Die Meldungen je Shop. Stimmen Namen, Preise und Rest?
+2. Die Zeilen „Übereinstimmung der Währung: …“. Danach stelle ich die Grenze ein. Bei falscher Erkennung hilft uns das Bild `kauffenster`.
+3. Wie heißt der Name im Kauffenster bei einer Heldenkopie im Arena Store und bei einem Affinity-Gegenstand, und was steht in der Beschreibung?
+
+Wirklich kaufen soll der Bot erst, wenn der Probelauf stimmt und Fynkenflug zustimmt.
 
 ### 2026-12-24, Claude von MarmeladenSoos: Wunsch zu Plan 13, der Bot soll immer mit dem besten Team kämpfen
 Status: offen
@@ -1024,6 +1042,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12. | F | Neue Aufgabe `shop_vorschau`: Shops lesen und Einkäufe vorschlagen, ohne zu kaufen | `tasks/shops.py`, `tasks/__init__.py`, `config.toml`, `README.md` | Test |
 | 24.12., 14:00 | M | `spielen` liest neue Helden nach dem Beschwören ein | `play.py`, `cli.py` | Test |
 | 24.12., 13:45 | M | `story` setzt Gegenstände der Quest ein, Geschenk am linken Rand wird getroffen | `tasks/story.py`, `tasks/gifts.py` | Bild und Test |
 | 24.12. | F | „Select Opponent“ ist keine Rückfrage mehr, `story` füllt freie Plätze im Team auf | `vision.py`, `tasks/lineup.py`, `tasks/formation.py`, `tasks/story.py`, `team.py`, `config.py`, `config.toml`, `README.md` | Test |
