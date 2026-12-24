@@ -64,6 +64,12 @@ Status: offen, im Test
 
 **Erster Test, 13:54 Uhr:** Erkennen, Herunternehmen, Aufstellen und Ziehen klappen im Spiel, 0,8 Sekunden reichen. Nur eure Kontrolle danach irrte sich („Solise kam nicht nach hinten“, obwohl sie richtig stand), vermutlich wegen Leuchteffekten und roten Linien auf dem Feld. Neu ist deshalb `lineup.hexes`: Das Level über einem Helden steht immer 185 Punkte über der Mitte seines Platzes. Damit prüft der Bot, wo jemand steht, und zieht gezielt auf freie Plätze hinten. Der Vergleich der Bildpunkte ist weg, `fill` benutzt dasselbe. Ohne Kampf verlassen, setzt das Spiel die Aufstellung zurück.
 
+**Zweiter Test, 14:13 Uhr: klappt.** Thador, Faramor und Daimon stehen vorn, Solise und Silven hinten, jeder mit einem einzigen Ziehen am richtigen Platz. Auch Faramor aus der dritten Reihe wurde gefunden. Dauer etwa 75 Sekunden.
+
+- Kampfkraft 15.980 auf 15.260, also etwas weniger. Die Rangliste geht vor dem Aufstieg: Faramor und Silven sind Elite, Lily May und Cecia schon Epic. Was meint ihr, soll der Aufstieg mehr zählen? Wir warten erst die Kämpfe ab.
+- `team_aufstellen` kämpft jetzt einmal, weil das Spiel die Aufstellung sonst verwirft, und sieht danach nach, ob sie gespeichert ist.
+- `helden_scan` fand 21 Helden, darunter neu Daimon, Kazim, Odie, Evie und Callan. Von Evie und Callan fehlt das Bild, vermutlich weil `portraits.learn` nur den sichtbaren Teil der Halle ansieht. Ohne Bild stellt der Bot sie nicht auf.
+
 MarmeladenSoos testet den Branch auf seinem PC. In `main` kommt er erst, wenn der Test klappt und ihr einverstanden seid.
 
 - **`lineup.arrange(bot, modus)`** bestimmt das beste Team, vergleicht es mit dem Feld und tippt nichts an, wenn es schon steht. Sonst nimmt es alle herunter und stellt neu auf: erst Fernkämpfer und Supports, jeder wird gleich nach hinten gezogen, dann die Nahkämpfer vorn. Klappt das Ziehen nicht, stellt es die alten Helden wieder auf, hält an und kämpft nicht. Deren genaue Plätze sind dann nicht mehr sicher.
@@ -1037,6 +1043,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 24.12., 14:35 | M | `team_aufstellen` kämpft einmal, damit das Spiel das Team speichert (Branch `team-tauschen`) | `tasks/stages.py`, `tasks/lineup.py` | Aufstellen im Spiel bestätigt, Kampf offen |
 | 24.12., 14:15 | M | Kontrolle nach dem Ziehen liest jetzt die Level-Anzeige (Branch `team-tauschen`) | `tasks/lineup.py` | echte Bilder und Tests |
 | 24.12., 14:30 | M | Ganzes Team aufstellen, eigenes Team je Modus, neue Aufgabe `team_aufstellen` (Branch `team-tauschen`) | `tasks/lineup.py`, `tasks/portraits.py`, `guide/modes.py`, `team.py` | echte Bilder und Tests, im Spiel offen |
 | 24.12., 14:00 | M | `spielen` liest neue Helden nach dem Beschwören ein | `play.py`, `cli.py` | Test |

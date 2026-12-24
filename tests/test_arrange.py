@@ -177,9 +177,25 @@ def test_tower_allows_only_one_faction():
     assert [e[0].name for e in team.choose(heroes, "Wilder")] == ["Solise"]
 
 
-def test_task_sets_up_the_team_without_fighting(game, world, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("saves", "note"), [(True, "hat das Team gespeichert"), (False, "nicht gespeichert")]
+)
+def test_task_fights_once_so_that_the_game_saves_the_team(game, world, tmp_path, monkeypatch, saves, note):
     field = world()
+    fights = []
+
+    def fight(_bot):
+        fights.append(set(field.standing))
+        if not saves:
+            field.standing = dict(OLD)
+        return stages.Outcome.WON
+
     monkeypatch.setattr(stages, "open_afk_formation", lambda _bot: None)
-    TASKS["team_aufstellen"][1](game.bot(tmp_path))
-    assert set(field.standing) == set(BEST)
+    monkeypatch.setattr(stages, "_waitready", lambda *_, **__: True)
+    monkeypatch.setattr(stages, "_fight", fight)
+    bot = game.bot(tmp_path)
+    TASKS["team_aufstellen"][1](bot)
+    assert fights == [set(BEST)]
+    assert "gewonnen" in bot.notes[1]
+    assert note in bot.notes[2]
     assert game.state == "overview"

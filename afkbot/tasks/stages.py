@@ -69,11 +69,16 @@ def open_afk_formation(bot: Bot) -> None:
 
 
 def set_up_team(bot: Bot) -> None:
-    """Stellt nur das beste Team in den AFK Stages auf, ohne zu kämpfen."""
+    """Stellt das beste Team in den AFK Stages auf und kämpft einmal, erst dann speichert es das Spiel."""
     open_afk_formation(bot)
     try:
-        if lineup.arrange(bot, STAGES):
-            bot.note("Das beste Team für AFK Stages steht, gekämpft wurde nicht")
+        lineup.arrange(bot, STAGES)
+        outcome = _fight(bot)
+        result = {Outcome.WON: "gewonnen", Outcome.LOST: "verloren"}.get(outcome, "beendet")
+        bot.note(f"Einmal mit dem besten Team gekämpft: {result}")
+        if _waitready(bot, timeout=15):
+            saved = lineup.is_best(bot, STAGES)
+            bot.note("Das Spiel hat das Team gespeichert" if saved else "Das Team wurde nicht gespeichert")
     finally:
         bot.goto_overview()
 

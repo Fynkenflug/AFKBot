@@ -181,6 +181,15 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     return TEAM_SIZE
 
 
+def is_best(bot: Bot, mode: str = STAGES) -> bool:
+    """Sieht nur nach, ob das beste Team schon steht."""
+    try:
+        _, goal, before, _, _ = _plan(bot, mode, "", portraits.load(bot.data_dir))
+    except NotChanged:
+        return False
+    return set(before) == {key(entry[0].name) for entry in goal}
+
+
 def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
     """Bestimmt das beste Team und wer gerade steht. Hier tippt der Bot noch keinen Helden an."""
     try:
