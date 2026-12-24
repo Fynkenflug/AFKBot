@@ -537,3 +537,9 @@ def test_item_without_effect_does_not_trap_the_bot(game, tmp_path):
     taps = [t[1:] for t in game.taps if t[1:] in story.ITEMS]
     assert set(taps) == set(story.ITEMS[:2])
     assert len(taps) <= story.MAX_ITEMS
+
+
+def test_known_puzzle_comes_with_its_solution():
+    text = story.solution(("Starter Story", "Golden Banquet", "Adjust Trap Door (0/1)"))
+    assert "oben der Kopf, in der Mitte die Hand und unten das Schwert" in text
+    assert story.solution(("Starter Story", "Set the Circle (0/3)")) == ""

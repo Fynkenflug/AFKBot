@@ -125,13 +125,25 @@ def _level_main_heroes(bot: Bot) -> None:
             done = _level_hero(bot, wanted)
             steps += done
             log.info("Held von Level %d um %d Level verbessert", level, done)
-            bot.back(wait=2)
-            if not bot.wait_until(main_heroes, timeout=10):
+            if done < wanted:
+                bot.save_debug("leveln_ende")
+            if not _back_to_hall(bot):
                 raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
             if done < wanted:
                 break  # Rohstoffe verbraucht oder höchstes Level erreicht
     finally:
         bot.note(f"{steps} Levelschritte")
+
+
+def _back_to_hall(bot: Bot) -> bool:
+    """Auf Level 60 blieb nach einmal "Zurück" die Heldenseite offen (24.12.2026)."""
+    for _ in range(3):
+        bot.back(wait=2)
+        if bot.wait_until(main_heroes, timeout=6):
+            return True
+        if bot.look().find("Level Up", region=HERO_BUTTON) is None:
+            return False  # nicht mehr auf der Heldenseite, dann lieber nicht weiter zurück
+    return False
 
 
 def _level_hero(bot: Bot, wanted: int) -> int:

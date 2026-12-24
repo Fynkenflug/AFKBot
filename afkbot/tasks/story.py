@@ -44,6 +44,11 @@ MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
 # Hier zeigt das Spiel Gegenstände, die man für die Quest einsetzen muss.
 ITEMS = [(391, 1225), (535, 1225), (678, 1225)]
 MAX_ITEMS = 9
+# Rätsel, die der Bot nicht selbst löst. Quelle: afk-journey.fandom.com/wiki/Golden_Banquet
+SOLUTIONS = {
+    "trap door": "Die drei Hebel ziehen, bis an der Wand oben der Kopf, in der Mitte die Hand und "
+    "unten das Schwert zu sehen ist",
+}
 MAX_WALK = 90
 MAX_FIGHT = 150
 MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
@@ -198,7 +203,7 @@ class Story:
                 return
         self.idle += 1
         if self.idle >= MAX_IDLE:
-            raise Stuck("'Track' bringt uns nicht weiter, vielleicht ein Rätsel")
+            raise Stuck(f"'Track' bringt uns nicht weiter, vielleicht ein Rätsel{solution(self.quest)}")
 
     def _unlock_area(self, screen: Screen) -> None:
         """Das nächste Gebiet ist gesperrt. Fehlen dafür AFK Stages, kämpft der Bot sie frei."""
@@ -312,6 +317,12 @@ class Story:
         if self.unknown >= MAX_UNKNOWN:
             raise Stuck("Unbekannter Bildschirm")
         self.bot.sleep(3)
+
+
+def solution(quest: tuple[str, ...]) -> str:
+    """Wie ein bekanntes Rätsel zu lösen ist, sonst nichts."""
+    text = " ".join(quest).lower()
+    return next((f". Lösung: {how}" for name, how in SOLUTIONS.items() if name in text), "")
 
 
 def _quest_entry(screen: Screen, quest: tuple[str, ...] = ()) -> Line | None:

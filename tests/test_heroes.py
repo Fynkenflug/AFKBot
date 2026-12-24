@@ -72,3 +72,18 @@ def test_offer_to_buy_resources_is_declined(game, tmp_path):
     assert run(game, tmp_path) == ["0 Levelschritte"]
     assert game.confirmed == []
     assert hall.levels == [20] * 5
+
+
+def test_first_back_only_closes_something_on_the_hero_page(game, tmp_path):
+    """Auf Level 60 blieb die Heldenseite nach dem ersten "Zurück" offen (24.12.2026)."""
+    Hall(game, [60] * 5, gold=9, cap=60)
+    leave, presses = game.back, []
+
+    def back():
+        presses.append(game.state)
+        if presses.count("hero") != 1:
+            leave()
+
+    game.back = back
+    assert run(game, tmp_path) == ["0 Levelschritte"]
+    assert presses[:2] == ["hero", "hero"]
