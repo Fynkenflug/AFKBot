@@ -18,7 +18,7 @@ import numpy as np
 from ..bot import PRICE, Bot, PopupResult
 from ..errors import BotError
 from ..vision import Popup, Screen, matches
-from . import stages
+from . import lineup, stages
 from .story import (
     BATTLE_AREA,
     JOYSTICK,
@@ -550,7 +550,8 @@ class Hunt:
         if self.fights == 0:
             bot.save_debug("truhe_gegner", screen)
         # Kommt die Figur einem Gegner zu nahe, geht das Kampffeld von selbst auf (25.12.2026).
-        if screen.is_overview() and not bot.tap_point(USE, "Battle Modes", wait=3):
+        tapped = not screen.is_overview() or bot.tap_point(USE, "Battle Modes", wait=3)
+        if not tapped and bot.look().is_overview():
             return False
         end, self.waiting = bot.clock() + 2 * MAX_FIGHT, 0
         while bot.clock() < end and self.waiting < MAX_WAITING and not self.lost:
@@ -591,13 +592,16 @@ class Hunt:
             return False
         button = screen.find("Battle", region=BATTLE_AREA)
         try:
-            need_full_team(self.bot, screen)
-        except Stuck as stop:
+            # Steht schon ein volles Team, kämpft er sofort. Umstellen dauert hier nur lange.
+            if lineup.few_slots(screen) or lineup.placed_heroes(screen) < lineup.TEAM_SIZE:
+                need_full_team(self.bot, screen)
+        except (Stuck, BotError) as stop:
             log.info("%s", stop)
             self.lost = True
             return True
         self.bot.tap(button, wait=5)
-        self.bot.wait_until(fight_over, timeout=MAX_FIGHT)
+        # In "Solo Crucible" gibt es drei Runden, dazwischen kann die Aufstellung wiederkommen.
+        self.bot.wait_until(lambda s: fight_over(s) or formation_shown(s), timeout=MAX_FIGHT)
         return True
 
     def _open(self) -> bool:

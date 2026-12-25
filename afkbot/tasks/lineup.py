@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import cv2
@@ -20,7 +21,7 @@ from ..errors import BotError
 from ..guide.modes import STAGES
 from ..guide.store import key
 from ..invest import TEAM_SIZE, Entry
-from ..vision import Screen
+from ..vision import WIDTH, Screen
 from . import formation, portraits
 
 log = logging.getLogger("afkbot")
@@ -31,6 +32,7 @@ FIRST_ROW, ROW_HEIGHT = 1290, 245
 PORTRAITS = [(x, y) for y in (FIRST_ROW, FIRST_ROW + ROW_HEIGHT) for x in COLUMNS]
 LIST_GAP = 200  # zwischen zwei Heldenbildern, dort wischt der Bot, ohne einen Helden zu ziehen
 MAX_PAGES = 12
+MAX_CHOICES = 4  # so viele Helden sucht er, wenn nur wenige kämpfen dürfen
 BACK_ROLES = ("Support", "Mage", "Marksman")
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
 # Plätze auf dem eigenen Feld, gleich in AFK Stage 22, 47 und 60 (Bilder vom 23. und 24.12.2026)
@@ -58,6 +60,42 @@ def placed_heroes(screen: Screen, row: int = FIRST_ROW) -> int:
     """Zählt die grün überdeckten Bilder in der Liste. row: Mitte irgendeiner sichtbaren Reihe."""
     rows = [y for k in range(-2, 3) if 1250 <= (y := row + k * ROW_HEIGHT) <= 1640]
     return sum(is_placed(screen, (x, y)) for y in rows for x in COLUMNS)
+
+
+def slots(screen: Screen) -> tuple[int, int] | None:
+    """Manchmal dürfen nur wenige Helden kämpfen, in "Solo Crucible" nur einer.
+
+    Oft stehen über der Heldenliste kleine Männchen in einem hellen Reiter, eins je erlaubtem Helden:
+    grün heißt aufgestellt, grau noch frei (Hinweis von MarmeladenSoos, 25.12.2026). Zurück kommt
+    (aufgestellt, erlaubt). Ohne Reiter gibt es keine besondere Grenze.
+    """
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image[1112:1152], cv2.COLOR_BGR2HSV))
+    light = (saturation < 40) & (value > 200)
+    edge = light[1:6].all(axis=0)  # oberhalb der Köpfe
+    if not edge[540]:
+        return None
+    left = right = 540
+    while left > 0 and edge[left - 1]:
+        left -= 1
+    while right < WIDTH - 1 and edge[right + 1]:
+        right += 1
+    figures = (~light[:, left : right + 1]).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(figures)
+    green = (hue > 65) & (hue < 95) & (saturation > 90)
+    found = [
+        bool(green[:, left : right + 1][labels == i].mean() > 0.5)
+        for i in range(1, count)
+        if 26 <= stats[i][2] <= 36 and stats[i][3] >= 26
+    ]
+    # Gemessen: ein Männchen 57 Punkte breit, fünf 209. Andere helle Flächen passen dazu nicht.
+    fits = abs(right - left - (57 + 38 * (len(found) - 1))) < 15
+    return (sum(found), len(found)) if found and fits else None
+
+
+def few_slots(screen: Screen) -> bool:
+    """Dürfen hier weniger als fünf Helden kämpfen?"""
+    state = slots(screen)
+    return state is not None and state[1] < TEAM_SIZE
 
 
 def is_given(screen: Screen, place: Point) -> bool:
@@ -296,6 +334,45 @@ def fill(bot: Bot) -> int:
         bot.note(f"Team aufgefüllt mit {', '.join(added)}")
         bot.save_debug("aufgefuellt")
     return count
+
+
+def fill_slots(bot: Bot) -> None:
+    """Stellt so viele Helden auf, wie die Männchen erlauben, Schadenshelden zuerst."""
+    state = slots(_formation(bot))
+    if state is None or state[0] >= state[1]:
+        return
+    log.info("Hier dürfen nur %d Helden kämpfen.", state[1])
+    for name, place in _slot_choices(bot):
+        screen = _formation(bot)
+        if is_placed(screen, place):
+            continue
+        bot.tap(place)
+        now = slots(_formation(bot))
+        if now is None or now[0] > state[0]:
+            log.info("Aufgestellt: %s", name)
+            state = now or (state[1], state[1])
+        if state[0] >= state[1]:
+            return
+    raise BotError(f"Nur {state[0]} von {state[1]} Helden ließen sich aufstellen.")
+
+
+def _slot_choices(bot: Bot) -> Iterator[tuple[str, Point]]:
+    """Die besten eigenen Helden. Ohne Rangliste oder Bilder die ersten der Liste, das sind die stärksten."""
+    try:
+        ranked = formation.own_heroes(bot)[1]
+        # Allein nützt ein Tank oder Unterstützer wenig.
+        ranked = sorted(ranked, key=lambda e: bool(e[2]) and e[2].split()[-1] in team.ROLES)
+        heroes = HeroList(bot, portraits.load(bot.data_dir))
+        names = {key(e[0].name): e[0].name for e in ranked[:MAX_CHOICES]}
+        seen = heroes.survey(set(names), 0)
+        for name in names:
+            if name in seen:
+                yield names[name], heroes.show(name, seen[name])
+        heroes.top()
+    except (BotError, NotChanged) as error:
+        log.info("Kein Held nach Rangliste möglich: %s", error)
+    for number, place in enumerate(PORTRAITS, 1):
+        yield f"Held {number} der Liste", place
 
 
 def _formation(bot: Bot) -> Screen:

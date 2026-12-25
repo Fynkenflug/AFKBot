@@ -359,6 +359,15 @@ def test_battlefield_that_opens_on_the_way_is_fought(game, tmp_path, monkeypatch
     assert notes[:2] == ["1 Truhen geöffnet, 0 nicht", "1 Gegner davor besiegt"]
 
 
+def test_full_team_fights_at_once(game, tmp_path, monkeypatch):
+    """Steht das Team schon, wird nicht umgestellt. Das dauerte über eine Minute (25.12.2026)."""
+    monkeypatch.setattr(chests, "need_full_team", lambda *_: pytest.fail("Team umgestellt"))
+    monkeypatch.setattr(chests.lineup, "placed_heroes", lambda _screen: 5)
+    world = Map(game, [(800, 1000)], guards={(800, 1000): "kampf"})
+    run(game, tmp_path)
+    assert world.opened == [(800, 1000)]
+
+
 def test_same_chest_is_known_by_its_place(game, tmp_path):
     hunt = chests.Hunt(game.bot(tmp_path))
     ground = np.random.default_rng(2).integers(0, 255, (2, 1920, 1080, 3), np.uint8)

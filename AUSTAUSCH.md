@@ -89,6 +89,7 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
   - Braune Truhen mit Level und Kette („0/1“) lässt er weiter aus, davon fehlen Bilder.
   - Für beide Aufgaben heißen `need_full_team` und `fight_over` in `story.py` jetzt ohne Unterstrich.
 - **Fünfter Versuch (20:53 Uhr): 6 Truhen geöffnet, 8 Gegner besiegt.** Dann blieb er hängen: Vor stärkeren Gegnern geht das Kampffeld von selbst auf, sobald die Figur zu nahe kommt. Er hielt es für die Karte (gleicher Pfeil unten links) und schloss es fünfmal. Jetzt kämpft er dort. Außerdem erkennt er eine schon versuchte Truhe auch an ihrem Platz wieder, und bei bewegtem Wasser oder Feuer wartet er nicht mehr minutenlang.
+- **Sechster Versuch (21:30 Uhr): „Solo Crucible“.** Dort darf nur ein Held kämpfen. Der Bot wollte fünf aufstellen und hing fest. MarmeladenSoos hat gezeigt, woran man das sieht: Über der Heldenliste stehen kleine Männchen, eins je erlaubtem Helden, grün heißt aufgestellt, grau noch frei. `lineup.slots()` zählt sie, `lineup.fill_slots()` stellt genau so viele auf, Schadenshelden zuerst. Das gilt auch in der Story. Bei den Truhen stellt er ein volles Team nicht mehr um.
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
@@ -1180,6 +1181,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 21:50 | M | Kämpfe mit begrenzter Heldenzahl („Solo Crucible“) in `truhen` und `story` | `tasks/lineup.py`, `tasks/story.py`, `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 21:35 | M | `truhen` kämpft auf dem Kampffeld, das beim Hinlaufen aufgeht | `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:45 | M | `truhen` besiegt Gegner vor der Truhe und läuft danach noch einmal hin | `tasks/chests.py`, `tasks/story.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:35 | M | `truhen` schneller und sicherer: Karte, Truhen und Schuh besser erkennen, letzte Schritte selbst gehen, Knöpfe von Figuren unterscheiden | `tasks/chests.py`, `bot.py` | Bilder und Tests, im Spiel noch offen |

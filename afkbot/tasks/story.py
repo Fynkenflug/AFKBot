@@ -518,6 +518,12 @@ def unlock_time(screen: Screen) -> str:
 
 def need_full_team(bot: Bot, screen: Screen) -> None:
     """Stellt das beste Team auf, füllt sonst freie Plätze und kämpft nur mit vollem Team."""
+    if lineup.few_slots(screen):
+        try:
+            lineup.fill_slots(bot)
+        except BotError as error:
+            raise Stuck(str(error)) from error
+        return
     if bot.config["team"]["automatisch"]:
         try:
             lineup.arrange(bot)
