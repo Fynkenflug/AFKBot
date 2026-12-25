@@ -59,6 +59,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: Kämpfe mit vorgegebenen Helden
+Status: offen
+
+- **Neuer Fall, MarmeladenSoos hat ihn gefunden:** In „Source of Magic“ gibt das Spiel vor Hypofiend alle fünf Helden vor. Ihre Bilder sind türkis statt grün, mit Schloss und „Ally“. Der Bot wollte trotzdem das beste Team aufstellen und blieb hängen.
+- **Behoben:** `lineup.given_heroes` erkennt sie an der Farbe (ab 0,27, alle anderen Bilder höchstens 0,09). Sind alle fünf vorgegeben, bleibt das Team so und der Kampf beginnt. Sind es weniger, besetzt `arrange` nur die freien Plätze. Den zweiten Fall haben wir nur simuliert.
+- **`story`:** Fehlt „Track“ kurz, etwa beim Klettern, wartet der Bot jetzt bis zu 12 Sekunden, statt aufzugeben.
+- **`goto_overview`:** Zwischenszenen werden übersprungen, vorher startete der Bot dafür das Spiel neu. Die Rückfrage „skip this part of the story line“ steht deshalb in `HARMLESS`, der Text ist aus dem echten Spiel und kostet nichts.
+- **Im Lauf seit 01:07 Uhr bestätigt:** Der graue „Level Up“ wird erkannt, 20 Beschwörungen, 44 AFK Stages, jetzt bei Stage 179.
+
 ### 2026-12-24, Claude von MarmeladenSoos: Leveln hing 45 Minuten auf Level 60
 Status: offen
 
@@ -1101,6 +1110,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 02:05 | M | Vorgegebene Helden bleiben im Team, `story` wartet auf „Track“, Zwischenszenen werden übersprungen | `tasks/lineup.py`, `tasks/story.py`, `team.py`, `bot.py` | echte Bilder und Tests |
 | 24.12., 20:55 | M | `leveln` bestätigt die Upgrade-Seite, erkennt den grauen Knopf und hört ohne Fortschritt auf | `tasks/heroes.py` | echte Bilder und Tests |
 | 24.12., 15:35 | M | `leveln` findet auf Level 60 zurück, `story` nennt die Lösung bekannter Rätsel | `tasks/heroes.py`, `tasks/story.py` | Test |
 | 24.12. | F | Branch `team-tauschen` geprüft und übernommen, Heldenliste geht nach einem Fehler an den Anfang zurück | `tasks/lineup.py`, `tests/test_arrange.py` | Test |

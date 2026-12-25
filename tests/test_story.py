@@ -543,3 +543,29 @@ def test_known_puzzle_comes_with_its_solution():
     text = story.solution(("Starter Story", "Golden Banquet", "Adjust Trap Door (0/1)"))
     assert "oben der Kopf, in der Mitte die Hand und unten das Schwert" in text
     assert story.solution(("Starter Story", "Set the Circle (0/3)")) == ""
+
+
+def fade_track(game, world, seconds):
+    """Nach dem ersten Schritt ist "Track" eine Weile ausgeblendet."""
+    since = []
+
+    def texts():
+        if world.done == 1:
+            since.append(game.now)
+            if game.now < since[0] + seconds:
+                return world.texts()[:-1]
+        return world.texts()
+
+    game.screens["overview"]["texts"] = texts
+
+
+def test_waits_while_track_is_faded_out(game, tmp_path):
+    """Beim Klettern war der Knopf kurz ausgeblendet, der Bot gab sofort auf (25.12.2026)."""
+    world = World(game, ["talk", "talk", "nichts"])
+    fade_track(game, world, 6)
+    assert run(game, tmp_path)[0].startswith("Story: 2 Schritte")
+
+
+def test_stops_if_track_never_comes_back(game, tmp_path):
+    fade_track(game, World(game, ["talk", "talk"]), 9999)
+    assert "'Track' ist nicht zu sehen" in run(game, tmp_path)[-1]

@@ -45,6 +45,7 @@ HARMLESS = (
     "Skip this battle",
     "Use a free Instant AFK attempt",
     "Keep challenging this stage",
+    "Are you sure you want to skip this part of the story line",
 )
 # Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5" und
 # "Free attempt +2 in 03:44:59" (Sanduhr im echten Spiel, 22.12.2026).
@@ -277,7 +278,11 @@ class Bot:
         raise BotError("Das Spiel ist nach 5 Minuten noch nicht bereit.")
 
     def _close(self, screen: Screen) -> bool:
-        hit = screen.find("Tap to close", contains=True) or screen.find("Close", region=(0, 0.4, 1, 1))
+        hit = (
+            screen.find("Tap to close", contains=True)
+            or screen.find("Close", region=(0, 0.4, 1, 1))
+            or screen.find("Skip", region=(0.8, 0.9, 1, 1))  # Zwischenszene der Story
+        )
         if hit:
             self.tap(hit)
         return hit is not None

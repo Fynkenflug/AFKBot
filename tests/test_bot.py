@@ -968,3 +968,18 @@ def test_misread_stage_numbers_are_ignored(game, tmp_path):
 
     game.screens["auto"]["texts"] = texts
     assert "4 Stages geschafft" in run_auto(game, tmp_path).notes
+
+
+def test_cutscene_is_skipped_on_the_way_back(game, tmp_path):
+    """Nach einem Kampf lief eine Zwischenszene, der Bot startete das Spiel neu (25.12.2026)."""
+    question = "Are you sure you want to skip this part of the story line?"
+    game.add(
+        "scene",
+        [("Skip", 997, 1851)],
+        {(997, 1851): lambda: game.ask(question, then=lambda: setattr(game, "state", "overview"))},
+    )
+    plain = game.back
+    game.back = lambda: None if game.state == "scene" else plain()
+    game.state = "scene"
+    game.bot(tmp_path, ablauf={"neustart_erlaubt": False}).goto_overview()
+    assert game.state == "overview"

@@ -182,7 +182,10 @@ class Story:
             self._unlock_area(screen)
             return
         if screen.find("Track", region=TRACK_AREA) is None:
-            raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+            # Beim Klettern oder gleich nach einem Gespräch ist er kurz ausgeblendet (25.12.2026).
+            if not self.bot.wait_until(_ready, timeout=12):
+                raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+            return
         if self._open_chest(screen) or (self._use_item(screen) and not self.bot.look().is_overview()):
             return
         self.bot.tap_point(TRACK, "Track", wait=2)
@@ -319,6 +322,10 @@ class Story:
         self.bot.sleep(3)
 
 
+def _ready(screen: Screen) -> bool:
+    return not screen.is_overview() or screen.find("Track", region=TRACK_AREA) is not None
+
+
 def solution(quest: tuple[str, ...]) -> str:
     """Wie ein bekanntes Rätsel zu lösen ist, sonst nichts."""
     text = " ".join(quest).lower()
@@ -441,7 +448,7 @@ def _need_full_team(bot: Bot, screen: Screen) -> None:
             log.info("Team bleibt wie es ist: %s", error)
         except BotError as error:
             raise Stuck(str(error)) from error
-    count, why = lineup.placed_heroes(screen), ""
+    count, why = lineup.placed_heroes(screen) + lineup.given_heroes(screen), ""
     if count < TEAM_SIZE and bot.config["story"]["team_auffuellen"]:
         try:
             count = lineup.fill(bot)

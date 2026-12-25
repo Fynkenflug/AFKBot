@@ -211,3 +211,47 @@ def test_list_is_back_at_the_top_if_someone_further_down_is_unknown(game, world,
         lineup.arrange(game.bot(tmp_path))
     assert field.row == 0
     assert field.standing == standing
+
+
+class Given(LongList):
+    """Die ersten count Helden gibt das Spiel vor: türkis, mit Schloss (25.12.2026)."""
+
+    def __init__(self, game, standing, count):
+        self.count = count
+        super().__init__(game, standing)
+        for i, place in enumerate(lineup.PORTRAITS[:count]):
+            game.screens["prep"]["actions"][place] = lambda i=i: pytest.fail(
+                f"Vorgegebener Held {i} angetippt"
+            )
+
+    def image(self):
+        image = super().image()
+        if self.row == 0:
+            for x, y in lineup.PORTRAITS[: self.count]:
+                area = image[y - 90 : y + 90, x - 70 : x + 70]
+                area[:] = cv2.addWeighted(area, 0.25, np.full_like(area, (140, 140, 40)), 0.75, 0)
+        return image
+
+
+def test_team_given_by_the_game_is_kept(game, world, tmp_path):
+    world()
+    Given(game, {}, 5)
+    bot = game.bot(tmp_path)
+    story._need_full_team(bot, bot.look())
+    assert game.taps == []
+    assert bot.notes == ["Das Spiel hat das Team vorgegeben"]
+
+
+def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):
+    world()
+    Given(game, {}, 5)
+    bot = game.bot(tmp_path, team={"automatisch": False})
+    story._need_full_team(bot, bot.look())
+    assert game.taps == []
+
+
+def test_only_free_places_are_filled_beside_given_heroes(game, world, tmp_path):
+    world()
+    field = Given(game, {}, 2)
+    lineup.arrange(game.bot(tmp_path))
+    assert set(field.standing) == set(BEST[:3])
