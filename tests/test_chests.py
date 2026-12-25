@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from fake_game import OVERVIEW
 
+from afkbot.errors import BotError
 from afkbot.tasks import TASKS, chests, story
 from afkbot.vision import Line, Screen
 
@@ -28,7 +29,7 @@ class Map:
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
         self.ground = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
         actions = {chests.MINIMAP: self.open_map, story.USE: self.use}
-        game.add("overview", [*OVERVIEW], actions)
+        game.add("overview", [*OVERVIEW, ("1st", 227, 125), ("Purchase", 227, 152)], actions)
         game.add("map", [])
         game.screens["map"]["texts"] = self.texts
         game.add("reward", [("Tap to close", 540, 1770)], {(540, 1770): "overview"})
@@ -193,3 +194,12 @@ def test_spiral_visits_every_field_once_in_single_steps():
     fields = chests.spiral(2)
     assert len(fields) == len(set(fields)) == 25
     assert all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(fields, fields[1:], strict=False))
+
+
+def test_price_next_to_the_minimap_still_stops_the_bot(game, tmp_path):
+    """Nur "1st Purchase" weit links darf bleiben (25.12.2026), ein Preis bei der Karte nicht."""
+    Map(game, [(800, 1000)])
+    game.screens["overview"]["texts"].append(("€ 4,99", 800, 250))
+    with pytest.raises(BotError):
+        run(game, tmp_path)
+    assert not [t for t in game.taps if abs(t[1] - chests.MINIMAP[0]) < 60 and t[2] < 300]

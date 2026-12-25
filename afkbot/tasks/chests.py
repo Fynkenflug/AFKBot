@@ -23,6 +23,8 @@ log = logging.getLogger("afkbot")
 
 Point = tuple[int, int]
 MINIMAP = (905, 170)
+# Oben links steht in der Hauptansicht "1st Purchase" auf gleicher Höhe, 680 Punkte entfernt.
+MINIMAP_SIDEWAYS = 400
 ON_MAP = "Exploration Progress"
 TITLE = (0, 0, 0.45, 0.06)
 MIDDLE = (540, 900)
@@ -194,7 +196,7 @@ class Hunt:
     def _open_map(self) -> None:
         bot = self.bot
         bot.goto_overview()
-        bot.tap_point(MINIMAP, "Battle Modes", wait=2.5)
+        bot.tap_point(MINIMAP, "Battle Modes", wait=2.5, sideways=MINIMAP_SIDEWAYS)
         if bot.wait_for(ON_MAP, contains=True, timeout=10) is None:
             bot.save_debug("truhen_karte")
             raise BotError("Die Karte hat sich nicht geöffnet")

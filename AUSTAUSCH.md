@@ -73,6 +73,7 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
 - Goldene Truhe, dann der Schuh. Braune Truhen mit Level sind Gegner und zählen nicht.
 - Jede Truhe versucht er nur einmal, nach drei Fehlversuchen hintereinander hört er auf. Teleport zum Wegstein bestätigt er, alles mit Preis lehnt er ab.
 - Truhe, Schuh und Regler findet er auf den vier echten Bildern. Das Wischen und Laufen kennen bisher nur die Tests.
+- **Erster Versuch im Spiel (19:45 Uhr):** Er tippte die Karte nicht an, weil oben links „1st Purchase“ auf gleicher Höhe steht und als Preisschild zählte. Nur bei diesem einen Tipp zählt ein Preis jetzt bis 400 Punkte seitlich, sonst bleibt der Schutz, wie er ist (`tap_point(..., sideways=400)`).
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
@@ -1164,6 +1165,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 20:00 | M | `truhen` öffnet die Karte trotz „1st Purchase“ oben links | `bot.py`, `tasks/chests.py` | Tests |
 | 25.12., 19:55 | M | Neue Aufgabe `truhen`: Karte absuchen, mit dem Schuh hinlaufen, öffnen | `tasks/chests.py`, `config`, `truhen.bat`, `README.md` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 19:45 | M | Truhensammeln über die Karte angemeldet | `AUSTAUSCH.md` | nur Text |
 | 25.12., 19:35 | M | `story` nennt die Wartezeit gesperrter Gebiete und schließt „Cairn Posting“, `spielen` wiederholt die Story dann nicht | `tasks/story.py`, `play.py` | Tests |

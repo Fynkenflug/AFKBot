@@ -127,13 +127,18 @@ class Bot:
         self.sleep(wait)
 
     @staticmethod
-    def price_near(screen: Screen, point: tuple[int, int]) -> bool:
+    def price_near(screen: Screen, point: tuple[int, int], sideways: int = WIDTH) -> bool:
+        """Ein Preisschild zählt auf gleicher Höhe in der ganzen Breite, außer sideways ist kleiner."""
         return any(
-            PRICE.search(ln.text) and abs(ln.y - point[1]) < PRICE_DISTANCE
+            PRICE.search(ln.text)
+            and abs(ln.y - point[1]) < PRICE_DISTANCE
+            and abs(ln.x - point[0]) <= sideways
             for ln in (*screen.lines, *screen.faint)
         )
 
-    def tap_point(self, point: tuple[int, int], *expected: str, wait: float = 1.5) -> bool:
+    def tap_point(
+        self, point: tuple[int, int], *expected: str, wait: float = 1.5, sideways: int = WIDTH
+    ) -> bool:
         """Tippt auf einen festen Punkt, aber nur auf dem erwarteten Bildschirm.
 
         Ohne einen der erwarteten Texte oder mit einem Preisschild in der Nähe passiert nichts.
@@ -143,7 +148,7 @@ class Bot:
         if expected and screen.find(*expected, contains=True) is None:
             log.info("Unerwarteter Bildschirm, tippe nicht auf %s.", point)
             return False
-        if self.price_near(screen, point):
+        if self.price_near(screen, point, sideways):
             log.warning("Preisschild in der Nähe, tippe nicht auf %s.", point)
             return False
         self.tap(point, wait)
