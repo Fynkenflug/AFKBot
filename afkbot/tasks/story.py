@@ -172,13 +172,13 @@ class Story:
             return False
         if self.fights >= max_fights:
             raise Stuck(f"Obergrenze von {max_fights} Kämpfen erreicht")
-        _need_full_team(self.bot, screen)
+        need_full_team(self.bot, screen)
         log.info("Kampf in der Story")
         self.fighting = True
         self.bot.tap(button, wait=5)
         self._event("Kampf gestartet")
         # Den Kampf selbst muss der Bot nicht erkennen, nur sein Ende.
-        self.bot.wait_until(_fight_over, timeout=MAX_FIGHT)
+        self.bot.wait_until(fight_over, timeout=MAX_FIGHT)
         return True
 
     # ---- Spielwelt ----
@@ -268,7 +268,7 @@ class Story:
         start = self.bot.clock()
         try:
             stages.open_afk_formation(self.bot)
-            _need_full_team(self.bot, self.bot.look())
+            need_full_team(self.bot, self.bot.look())
             stages.push(self.bot, "AFK Stages", goal=goal - have)
         except BotError as error:
             raise Stuck(f"AFK Stages gingen nicht: {error}") from error
@@ -446,7 +446,7 @@ def _in_story(screen: Screen) -> bool:
     return bool(talking or screen.find("Victory Rewards", contains=True))
 
 
-def _fight_over(screen: Screen) -> bool:
+def fight_over(screen: Screen) -> bool:
     ended = stages.is_defeat(screen) or screen.find("Tap to", contains=True) or screen.popup()
     return bool(ended) or screen.is_overview()
 
@@ -516,7 +516,7 @@ def unlock_time(screen: Screen) -> str:
     return found[0][1].strip() if found else ""
 
 
-def _need_full_team(bot: Bot, screen: Screen) -> None:
+def need_full_team(bot: Bot, screen: Screen) -> None:
     """Stellt das beste Team auf, füllt sonst freie Plätze und kämpft nur mit vollem Team."""
     if bot.config["team"]["automatisch"]:
         try:

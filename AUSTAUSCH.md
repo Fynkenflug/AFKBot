@@ -82,6 +82,12 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
   - Einmal blieb die Figur ein Stück vor zwei Truhen stehen. Dann geht er mit dem Steuerkreuz nach der kleinen Karte weiter.
   - Den Knopf der Figur „Yalena“ (Karten und Flasche, ohne Text) hielt er für eine Truhe. Jetzt prüft er das Zeichen auf dem Knopf. `story` prüft das noch nicht.
   - Dazu ist er schneller: Beim Suchen und Laufen macht er nur Bilder ohne Texterkennung (`bot.glance()`).
+- **Vierter Versuch (20:29 Uhr):** Karte, Schuh und Laufen klappten jetzt zügig. Vor beiden Truhen standen aber Gegner („Lvl. 20“), und die Truhe geht erst auf, wenn sie besiegt sind. Das macht er jetzt selbst:
+  - Er geht zum Gegner und tippt auf den Knopf mit dem orangen Schwert („One-Shot“, schwache Gegner fallen sofort). Kommt stattdessen die Aufstellung, kämpft er wie in der Story mit dem besten Team.
+  - Danach läuft er noch einmal zur selben Truhe. Nach einer Niederlage oder fünf Kämpfen lässt er sie aus.
+  - Auf der kleinen Karte zählt nur noch eine Truhe direkt neben der Figur, sonst lief er zur falschen.
+  - Braune Truhen mit Level und Kette („0/1“) lässt er weiter aus, davon fehlen Bilder.
+  - Für beide Aufgaben heißen `need_full_team` und `fight_over` in `story.py` jetzt ohne Unterstrich.
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
@@ -1173,6 +1179,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 20:45 | M | `truhen` besiegt Gegner vor der Truhe und läuft danach noch einmal hin | `tasks/chests.py`, `tasks/story.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:35 | M | `truhen` schneller und sicherer: Karte, Truhen und Schuh besser erkennen, letzte Schritte selbst gehen, Knöpfe von Figuren unterscheiden | `tasks/chests.py`, `bot.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:00 | M | `truhen` öffnet die Karte trotz „1st Purchase“ oben links | `bot.py`, `tasks/chests.py` | Tests |
 | 25.12., 19:55 | M | Neue Aufgabe `truhen`: Karte absuchen, mit dem Schuh hinlaufen, öffnen | `tasks/chests.py`, `config`, `truhen.bat`, `README.md` | Bilder und Tests, im Spiel noch offen |

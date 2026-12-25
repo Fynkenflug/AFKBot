@@ -119,7 +119,7 @@ def test_old_team_comes_back_if_dragging_fails(game, world, tmp_path):
 def test_story_uses_the_best_team(game, world, tmp_path):
     field = world()
     bot = game.bot(tmp_path)
-    story._need_full_team(bot, bot.look())
+    story.need_full_team(bot, bot.look())
     assert set(field.standing) == set(BEST)
 
 
@@ -240,7 +240,7 @@ def test_team_given_by_the_game_is_kept(game, world, tmp_path):
     world()
     Given(game, {}, 5)
     bot = game.bot(tmp_path)
-    story._need_full_team(bot, bot.look())
+    story.need_full_team(bot, bot.look())
     assert game.taps == []
     assert bot.notes == ["Das Spiel hat das Team vorgegeben"]
 
@@ -258,7 +258,7 @@ def test_fights_with_the_old_team_if_the_best_does_not_fit(game, world, tmp_path
     field = world()
     field.draggable = False
     bot = game.bot(tmp_path)
-    story._need_full_team(bot, bot.look())
+    story.need_full_team(bot, bot.look())
     assert set(field.standing) == set(OLD)
 
 
@@ -266,7 +266,7 @@ def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):
     world()
     Given(game, {}, 5)
     bot = game.bot(tmp_path, team={"automatisch": False})
-    story._need_full_team(bot, bot.look())
+    story.need_full_team(bot, bot.look())
     assert game.taps == []
 
 

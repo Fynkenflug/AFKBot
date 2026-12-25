@@ -17,7 +17,22 @@ import numpy as np
 from ..bot import PRICE, Bot, PopupResult
 from ..errors import BotError
 from ..vision import Popup, Screen, matches
-from .story import JOYSTICK, MOVING, TELEPORT_QUESTION, USE, USE_LABEL, change, usable
+from . import stages
+from .story import (
+    BATTLE_AREA,
+    JOYSTICK,
+    MAX_FIGHT,
+    MOVING,
+    PLAYER,
+    TELEPORT_QUESTION,
+    USE,
+    USE_LABEL,
+    Stuck,
+    change,
+    fight_over,
+    need_full_team,
+    usable,
+)
 
 log = logging.getLogger("afkbot")
 
@@ -47,6 +62,10 @@ MAX_FAILURES = 5
 # Auf der kleinen Karte oben rechts steht die Figur in der Mitte. Truhen sind dort gut 18 Punkte breit.
 MINI_ME, MINI_RADIUS = (915, 170), 120
 MAX_PUSHES = 8
+# Näher als so liegt die Truhe unter dem Pfeil der Figur. Was weiter weg ist, gehört zu einer anderen.
+MINI_NEAR = 55
+MAX_FIGHTS = 5  # Kämpfe für eine Truhe
+MAX_WAITING = 10  # so oft hintereinander ein unbekannter Bildschirm im Kampf
 BUTTON_GAP = 142  # Abstand zwischen Lupe und Schuh
 
 
@@ -138,6 +157,29 @@ def chest_icon(screen: Screen) -> bool:
     per_row = dark.sum(axis=1)
     gap = per_row[58:74].min() <= 2
     return bool(gap and per_row[30:58].max() > 40 and per_row[74:100].max() > 40)
+
+
+def enemy_button(screen: Screen) -> bool:
+    """Vor einem Gegner steht auf dem Knopf ein oranges Schwert ("One-Shot") oder darunter "Battle"."""
+    if not screen.is_overview() or not usable(screen):
+        return False
+    if screen.find("Battle", region=USE_LABEL):
+        return True
+    x, y = USE
+    patch = cv2.cvtColor(screen.image[y - 45 : y + 46, x - 45 : x + 46], cv2.COLOR_BGR2HSV)
+    orange = (patch[:, :, 0] > 5) & (patch[:, :, 0] < 22) & (patch[:, :, 1] > 130) & (patch[:, :, 2] > 170)
+    return bool(orange.mean() > 0.1)
+
+
+def enemy_way(screen: Screen) -> Point | None:
+    """Richtung zum nächsten Gegner. Über seinem Kopf steht "Lvl. 20"."""
+    ways = [
+        (ln.x - PLAYER[0], ln.y + 70 - PLAYER[1])
+        for ln in screen.lines
+        if re.match(r"L[vV][lI1]\W*\d", ln.text.strip()) and 100 < ln.x < 960 and 480 < ln.y < 1300
+    ]
+    ways = [w for w in ways if np.hypot(*w) < 450]
+    return min(ways, key=lambda w: np.hypot(*w), default=None)
 
 
 def can_open(screen: Screen) -> bool:
@@ -235,7 +277,8 @@ class Hunt:
         self.bot = bot
         self.end = bot.clock() + bot.config["truhen"]["max_minuten"] * 60
         self.tried: list[list] = []  # Karte um jede versuchte Truhe und die Zahl der Versuche
-        self.opened = self.failures = 0
+        self.opened = self.failures = self.fights = 0
+        self.lost = self._again = False
 
     def run(self) -> str:
         limit = self.bot.config["truhen"]["anzahl"]
@@ -248,11 +291,14 @@ class Hunt:
                     if self.bot.clock() >= self.end
                     else "Keine weitere Truhe in der Nähe gefunden"
                 )
+            fights = self.fights
             if self._fetch(*found):
                 self.opened += 1
                 self.failures = 0
                 if limit and self.opened >= limit:
                     return "Eingestellte Anzahl erreicht"
+            elif self.fights > fights and self._again:
+                log.info("Der Weg ist jetzt frei, laufe noch einmal zur Truhe.")
             else:
                 self.failures += 1
                 self.bot.save_debug("truhe_nicht_erreicht")
@@ -350,9 +396,10 @@ class Hunt:
         x, y = chest
         entry = self._known(view, chest)
         if entry is None:
-            entry = [_gray(view)[y - PATCH : y + PATCH, x - PATCH : x + PATCH], 0]
+            entry = [_gray(view)[y - PATCH : y + PATCH, x - PATCH : x + PATCH], 0, 0]
             self.tried.append(entry)
         entry[1] += 1
+        self.lost = self._again = False
         bot.tap(chest, wait=1)
         for _ in range(3):
             screen = bot.look()
@@ -365,7 +412,17 @@ class Hunt:
             return False
         log.info("Laufe zur Truhe %s.", chest)
         bot.tap(button, wait=1)
-        return (self._arrive() or self._approach()) and self._open()
+        fights = self.fights
+        if (self._arrive() or self._approach()) and self._open():
+            return True
+        # Ein gewonnener Kampf zählt nicht als Fehlversuch. Danach kommt dieselbe Truhe noch einmal dran.
+        entry[2] += self.fights - fights
+        self._again = self.fights > fights and not self.lost and entry[2] < MAX_FIGHTS
+        if self._again:
+            entry[1] -= 1
+        elif self.lost:
+            entry[1] = MAX_TRIES
+        return False
 
     def _arrive(self) -> bool:
         """Wartet, bis die Figur steht. Sagt, ob der Knopf zum Öffnen da ist.
@@ -390,6 +447,8 @@ class Hunt:
                 still = 0
             elif can_open(screen):
                 return True
+            elif screen.is_overview() and (enemy_button(screen) or enemy_way(screen)):
+                return False  # erst kommt der Gegner dran
             elif still >= MAX_STANDING and (screen.is_overview() or on_map(screen)):
                 return False
         return False
@@ -404,24 +463,91 @@ class Hunt:
         return self.bot.handle_popup(screen) is not PopupResult.COSTS
 
     def _approach(self) -> bool:
-        """Bleibt die Figur vor der Truhe stehen, geht es mit dem Steuerkreuz nach der kleinen Karte weiter."""
+        """Die letzten Schritte: erst die Gegner davor besiegen, dann nach der kleinen Karte zur Truhe."""
         bot = self.bot
-        x, y = JOYSTICK
         for push in range(MAX_PUSHES):
             screen = bot.look()
             if can_open(screen):
                 return True
-            way = minimap_chest(screen)
-            if way is None or not screen.is_overview():
+            if enemy_button(screen):
+                return self._fight(screen) and can_open(bot.look())
+            if not screen.is_overview():
+                return False
+            if way := enemy_way(screen):
+                # Ruht sich die Gruppe aus, kommt der Knopf erst nach einem kleinen Schritt.
+                duration = 200 + 5 * float(np.hypot(*way))
+            elif (way := minimap_chest(screen)) and np.hypot(*way) < MINI_NEAR:
+                duration = 30 * float(np.hypot(*way))
+            else:
                 return False
             if push == 0:
                 log.info("Die Truhe ist in der Nähe, gehe selbst hin.")
                 bot.save_debug("truhe_in_der_naehe", screen)
-            far = max(float(np.hypot(*way)), 1.0)
-            duration = int(np.clip(30 * far, 300, 1200))
-            bot.device.swipe(x, y, int(x + 130 * way[0] / far), int(y + 130 * way[1] / far), duration)
-            bot.sleep(0.5)
+            self._push(way, duration)
         return can_open(bot.look())
+
+    def _push(self, way: Point, duration: float) -> None:
+        x, y = JOYSTICK
+        far = max(float(np.hypot(*way)), 1.0)
+        end = int(x + 130 * way[0] / far), int(y + 130 * way[1] / far)
+        self.bot.device.swipe(x, y, *end, int(np.clip(duration, 300, 1200)))
+        self.bot.sleep(0.5)
+
+    def _fight(self, screen: Screen) -> bool:
+        """Besiegt den Gegner vor der Truhe. Schwache fallen sofort, sonst kommt ein normaler Kampf."""
+        bot = self.bot
+        log.info("Ein Gegner bewacht die Truhe, kämpfe.")
+        if self.fights == 0:
+            bot.save_debug("truhe_gegner", screen)
+        if not bot.tap_point(USE, "Battle Modes", wait=3):
+            return False
+        end, self.waiting = bot.clock() + 2 * MAX_FIGHT, 0
+        while bot.clock() < end and self.waiting < MAX_WAITING and not self.lost:
+            screen = bot.look()
+            if popup := screen.popup():
+                if not self._answer(screen, popup):
+                    return False
+            elif screen.is_overview():
+                if enemy_button(screen):
+                    log.info("Der Gegner steht noch da.")
+                    return False
+                self.fights += 1
+                log.info("Gegner besiegt")
+                return True
+            else:
+                self._battle(screen)
+        if not self.lost:
+            bot.save_debug("truhe_kampf")
+        return False
+
+    def _battle(self, screen: Screen) -> None:
+        """Ein Schritt im Kampf, von der Aufstellung bis zur Belohnung."""
+        bot = self.bot
+        if stages.is_defeat(screen):
+            log.info("Kampf verloren, lasse diese Truhe aus.")
+            self.lost = True
+        elif close := screen.find("Tap to", contains=True):
+            bot.tap(close, wait=2)
+        elif stages.in_battle(screen):
+            bot.sleep(3)
+        elif not self._start_battle(screen):
+            self.waiting += 1
+            bot.sleep(1)
+
+    def _start_battle(self, screen: Screen) -> bool:
+        """Auf dem Bildschirm mit der Aufstellung: bestes Team hinstellen und kämpfen."""
+        button = screen.find("Battle", region=BATTLE_AREA)
+        if button is None or screen.find("Auto Battle") or len(screen.find_all("Lvl", contains=True)) < 3:
+            return False
+        try:
+            need_full_team(self.bot, screen)
+        except Stuck as stop:
+            log.info("%s", stop)
+            self.lost = True
+            return True
+        self.bot.tap(button, wait=5)
+        self.bot.wait_until(fight_over, timeout=MAX_FIGHT)
+        return True
 
     def _open(self) -> bool:
         bot = self.bot
@@ -445,5 +571,7 @@ def run(bot: Bot) -> None:
     finally:
         hunt.leave_map()
         bot.note(f"{hunt.opened} Truhen geöffnet, {max(0, len(hunt.tried) - hunt.opened)} nicht")
+        if hunt.fights:
+            bot.note(f"{hunt.fights} Gegner davor besiegt")
     bot.goto_overview()
     bot.note(reason)

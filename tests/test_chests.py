@@ -7,6 +7,7 @@ from afkbot.errors import BotError
 from afkbot.tasks import TASKS, chests, story
 from afkbot.vision import Line, Screen
 
+FORMATION = [("Lvl. 28", 485, 260), ("Lvl. 31", 345, 543), ("Lvl. 31", 567, 621), ("Battle", 633, 1789)]
 GOLD, WHITE = (45, 180, 248), (232, 236, 240)
 
 
@@ -17,11 +18,13 @@ def draw_chest(image, x, y):
     cv2.circle(image, (x, y + 2), 6, (70, 90, 60), -1)
 
 
-def draw_button(image, chest=True):
+def draw_button(image, chest=True, sword=False):
     x, y = story.USE
     cv2.circle(image, (x, y), 82, (225, 230, 232), -1)
     dark = (70, 75, 85)
-    if chest:
+    if sword:
+        cv2.rectangle(image, (x - 25, y - 30), (x + 25, y + 30), (40, 130, 235), -1)
+    elif chest:
         cv2.rectangle(image, (x - 38, y - 28), (x + 38, y + 3), dark, -1)
         cv2.rectangle(image, (x - 30, y + 10), (x + 30, y + 37), dark, -1)
     else:
@@ -34,22 +37,44 @@ class Map:
 
     SIZE = (2400, 2600)
 
-    def __init__(self, game, places, me=(700, 900), blocked=(), short=()):
+    def __init__(self, game, places, me=(700, 900), blocked=(), short=(), guards=()):
         self.game, self.places, self.me = game, list(places), me
         self.blocked, self.short = blocked, list(short)  # short: bleibt ein Stück davor stehen
         self.pushes = 0
-        self.opened, self.shoes = [], []
+        self.guards = dict(guards)  # Truhe -> "sofort", "kampf" oder "stark"
+        self.awake = False  # der Knopf kommt erst nach einem Schritt
+        self.opened, self.shoes, self.extra = [], [], []
         self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
         self.ground = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
+        game.add("fight", FORMATION, {(633, 1789): self.fight})
+        game.add(
+            "won", [("Victory Rewards", 536, 1240), ("Tap to close", 540, 1770)], {(540, 1770): self.next}
+        )
+        game.add("defeat", [("DEFEAT", 540, 300), ("Retry", 749, 1826)])
         actions = {chests.MINIMAP: self.open_map, story.USE: self.use}
-        game.add("overview", [*OVERVIEW, ("1st", 227, 125), ("Purchase", 227, 152)], actions)
+        game.add("overview", [], actions)
+        game.screens["overview"]["texts"] = self.world_texts
         game.add("map", [])
         game.screens["map"]["texts"] = self.texts
         game.add("reward", [("Tap to close", 540, 1770)], {(540, 1770): "overview"})
         self.plain, self.tap = game.screenshot, game.tap
         game.screenshot, game.tap, game.swipe = self.screenshot, self.touch, self.swipe
+
+    def world_texts(self):
+        level = [("Lvl. 20", 540, 760)] if self.guarded() else []
+        return [*OVERVIEW, ("1st", 227, 125), ("Purchase", 227, 152), *self.extra, *level]
+
+    def guarded(self):
+        return self.target in self.guards and self.game.now >= self.walk_until
+
+    def fight(self):
+        self.game.state = "defeat" if self.guards[self.target] == "stark" else "won"
+
+    def next(self):
+        del self.guards[self.target]
+        self.target, self.game.state = None, "overview"  # die Figur steht noch nicht an der Truhe
 
     def open_map(self):
         self.game.state, self.chosen = "map", None
@@ -75,34 +100,42 @@ class Map:
 
     def screenshot(self):
         image, game = self.plain(), self.game
-        if game.popup:
-            return image
-        if game.state == "overview":
-            if game.now < self.walk_until:
-                image[300:1000, 200:900] = int(game.now * 77) % 200 + 20
-            elif self.target and self.target not in (*self.blocked, *self.short):
-                draw_button(image)
-            if self.target in self.short:
-                x, y = chests.MINI_ME
-                cv2.rectangle(image, (x - 8, y - 50), (x + 8, y - 36), GOLD, -1)
-        elif game.state == "map":
-            x, y = self.view
-            image[:] = self.ground[y : y + 1920, x : x + 1080]
-            cv2.rectangle(image, (19, 1723), (188, 1866), WHITE, -1)
-            cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
-            cv2.line(image, (1019, self.knob), (1019, 1170), WHITE, 9)
-            cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
-            for place in self.places if self.zoomed() else ():
-                draw_chest(image, *self.shown(place))
-            if self.chosen:
-                for side in (-71, 71):
-                    cv2.circle(image, (self.chosen[0] + side, self.chosen[1] - 128), 57, WHITE, -1)
+        if game.state == "overview" and not game.popup:
+            self.draw_world(image)
+        elif game.state == "map" and not game.popup:
+            self.draw_map(image)
         return image
+
+    def draw_world(self, image):
+        ready = self.target and self.target not in (*self.blocked, *self.short)
+        if self.game.now < self.walk_until:
+            image[300:1000, 200:900] = int(self.game.now * 77) % 200 + 20
+        elif self.guarded():
+            if self.awake:
+                draw_button(image, sword=True)
+        elif ready:
+            draw_button(image)
+        if self.target in self.short:
+            x, y = chests.MINI_ME
+            cv2.rectangle(image, (x - 8, y - 50), (x + 8, y - 36), GOLD, -1)
+
+    def draw_map(self, image):
+        x, y = self.view
+        image[:] = self.ground[y : y + 1920, x : x + 1080]
+        cv2.rectangle(image, (19, 1723), (188, 1866), WHITE, -1)
+        cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
+        cv2.line(image, (1019, self.knob), (1019, 1170), WHITE, 9)
+        cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
+        for place in self.places if self.zoomed() else ():
+            draw_chest(image, *self.shown(place))
+        for side in (-71, 71) if self.chosen else ():
+            cv2.circle(image, (self.chosen[0] + side, self.chosen[1] - 128), 57, WHITE, -1)
 
     def swipe(self, x1, y1, x2, y2, _ms):
         if self.game.state != "map":
             assert (x1, y1) == story.JOYSTICK and y2 < y1  # die Truhe liegt oben
             self.pushes += 1
+            self.awake = True
             if self.pushes == 2:
                 self.short.clear()
             return
@@ -127,6 +160,12 @@ class Map:
             self.chosen = (x, y)
 
     def use(self):
+        if self.guarded():
+            if self.guards[self.target] == "sofort":
+                self.next()
+            else:
+                self.game.state = "fight"
+            return
         if self.target and self.target not in self.blocked:
             self.places.remove(self.target)
             self.opened.append(self.target)
@@ -256,8 +295,8 @@ def test_spiral_visits_every_field_once_in_single_steps():
 
 def test_price_next_to_the_minimap_still_stops_the_bot(game, tmp_path):
     """Nur "1st Purchase" weit links darf bleiben (25.12.2026), ein Preis bei der Karte nicht."""
-    Map(game, [(800, 1000)])
-    game.screens["overview"]["texts"].append(("€ 4,99", 800, 250))
+    world = Map(game, [(800, 1000)])
+    world.extra.append(("€ 4,99", 800, 250))
     with pytest.raises(BotError):
         run(game, tmp_path)
     assert not [t for t in game.taps if abs(t[1] - chests.MINIMAP[0]) < 60 and t[2] < 300]
@@ -271,3 +310,31 @@ def test_button_of_a_person_is_no_chest():
         overview = Screen(image, [Line(t, x, y, x - 50) for t, x, y in OVERVIEW])
         assert story.usable(overview)
         assert chests.can_open(overview) is chest
+
+
+@pytest.mark.parametrize("kind", ["sofort", "kampf"])
+def test_enemy_in_front_of_a_chest_is_beaten_first(game, tmp_path, monkeypatch, kind):
+    """Vor der Truhe standen Gegner mit "Lvl. 20" und ein Knopf mit orangem Schwert (25.12.2026)."""
+    teams = []
+    monkeypatch.setattr(chests, "need_full_team", lambda *_: teams.append(1))
+    world = Map(game, [(800, 1000)], guards={(800, 1000): kind})
+    notes = run(game, tmp_path)
+    assert world.opened == [(800, 1000)]
+    assert notes[:2] == ["1 Truhen geöffnet, 0 nicht", "1 Gegner davor besiegt"]
+    assert len(teams) == (kind == "kampf")
+
+
+def test_chest_is_left_out_after_a_defeat(game, tmp_path, monkeypatch):
+    monkeypatch.setattr(chests, "need_full_team", lambda *_: None)
+    world = Map(game, [(800, 1000), (1000, 1300)], guards={(800, 1000): "stark"})
+    notes = run(game, tmp_path)
+    assert world.shoes.count((800, 1000)) == 1
+    assert world.opened == [(1000, 1300)]
+    assert notes[0] == "1 Truhen geöffnet, 1 nicht"
+
+
+def test_chest_far_away_on_the_minimap_is_another_one():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    x, y = chests.MINI_ME
+    cv2.rectangle(image, (x + 82, y - 6), (x + 98, y + 8), GOLD, -1)
+    assert np.hypot(*chests.minimap_chest(Screen(image))) > chests.MINI_NEAR
