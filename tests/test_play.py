@@ -161,3 +161,19 @@ def test_no_message_after_ctrl_c(script):
     with pytest.raises(KeyboardInterrupt):
         run(notify=lambda text, files: messages.append(text))
     assert messages == []
+
+
+def test_story_is_not_repeated_while_the_area_is_closed(script, monkeypatch):
+    """Dreimal lief er umsonst zum gesperrten Gebiet (25.12.2026). Stages und Leveln gehen weiter."""
+    prepare, run, done = script
+    prepare(story=[], stages=[3, 0], levels=[0, 0, 0], minutes=1)
+
+    def closed(bot):
+        done.append("story")
+        bot.note("Story: 0 Schritte, 0 Kämpfe, 0 Gespräche übersprungen")
+        bot.note(f"{play.WAITING} 8h 31m. {CALL_FOR_HELP}")
+
+    monkeypatch.setitem(TASKS, "story", ("story", closed))
+    run()
+    assert done.count("story") == 1
+    assert done.count("stages") == 2

@@ -43,6 +43,7 @@ WORLD = (slice(260, 1100), slice(150, 930))
 MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
 # Hier zeigt das Spiel Gegenstände, die man für die Quest einsetzen muss.
 ITEMS = [(391, 1225), (535, 1225), (678, 1225)]
+WAITING = "Das Gebiet öffnet erst in"  # daran erkennt play.py, dass Warten nötig ist
 MAX_ITEMS = 9
 # "TAP & HOLD" steht im Bogen über einem goldenen Knopf an der Stelle von USE (25.12.2026).
 HOLD_LABEL = (0.35, 0.55, 0.65, 0.63)
@@ -255,12 +256,13 @@ class Story:
 
     def _unlock_area(self, screen: Screen) -> None:
         """Das nächste Gebiet ist gesperrt. Fehlen dafür AFK Stages, kämpft der Bot sie frei."""
-        needed = missing_stage(screen)
+        needed, hours = missing_stage(screen), unlock_time(screen)
+        wait = f". {WAITING} {hours}" if hours else ""
         if needed is None:
-            raise Stuck("Das nächste Gebiet ist noch gesperrt")
+            raise Stuck(f"Das nächste Gebiet ist noch gesperrt{wait}")
         have, goal = needed
         if self.stages_for == goal or not self.bot.config["story"]["stages_freispielen"]:
-            raise Stuck(f"Für das nächste Gebiet fehlt AFK Stage {goal}, geschafft ist {have}")
+            raise Stuck(f"Für das nächste Gebiet fehlt AFK Stage {goal}, geschafft ist {have}{wait}")
         self.stages_for = goal
         self.bot.note(f"Für das nächste Gebiet fehlt AFK Stage {goal}, spiele ab Stage {have + 1}")
         start = self.bot.clock()
@@ -362,6 +364,12 @@ class Story:
 
     def _wait_unknown(self, screen: Screen) -> None:
         """Ladebildschirme und Filme gehen von allein weiter, alles andere ist ein Fall für Menschen."""
+        if screen.find("Cairn Posting"):
+            # Ein Steinhaufen mit Nachrichten anderer Spieler, der hat nichts mit der Quest zu tun.
+            self._event("Schwarzes Brett geschlossen")
+            self.talked_out = True
+            self.bot.back(wait=2)
+            return
         self.unknown += 1
         if self.unknown >= MAX_UNKNOWN:
             raise Stuck("Unbekannter Bildschirm")
@@ -500,6 +508,12 @@ def missing_stage(screen: Screen) -> tuple[int, int] | None:
                 if count and abs(other.y - line.y) < 40 and int(count[2]) == int(m[1]) > int(count[1]):
                     return int(count[1]), int(count[2])
     return None
+
+
+def unlock_time(screen: Screen) -> str:
+    """Manche Gebiete öffnen erst zu einer festen Zeit: "Unlocks in 8h 31m" (25.12.2026)."""
+    found = [m for line in screen.lines if (m := re.search(r"Unlocks in\s*(\d.*)", line.text))]
+    return found[0][1].strip() if found else ""
 
 
 def _need_full_team(bot: Bot, screen: Screen) -> None:

@@ -59,8 +59,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
+Status: offen
+
+**Fünf Läufe mit `spielen.bat`** (25.12., 10:58 bis 16:31 Uhr):
+
+- **AFK Stages 180 bis 229**, Senea ist neu und steht im Team. Der Kampf mit drei festen Helden ist gewonnen, die Erkennung am Schild „Ally“ klappt.
+- **„Strange Situation“ mit dem Labyrinth und „Lunnos Lakeside“ liefen ohne Rätselhilfe durch.** „TAP & HOLD“ und das Umsehen haben mehrmals geholfen. 9 Story-Kämpfe gewonnen, 2 verloren.
+- **„Thorned Sage“ steht:** Das nächste Gebiet braucht AFK Stage 255, und unten in „Unlock Conditions“ steht „Unlocks in 8h 31m“. Der Bot nennt diese Zeit jetzt und versucht die Story in diesem Lauf nicht noch einmal. Vorher lief er dreimal umsonst hin.
+- **„Cairn Posting“:** Der Knopf am Ziel öffnete ein Brett mit Nachrichten anderer Spieler. Das schließt er jetzt.
+- **Korrektur zum Leveln:** Die Level sind nicht bei allen Helden gleich. Auf dem Konto stehen die fünf Haupthelden zwischen 70 und 80, alle anderen auf dem Level des schwächsten. Es bremst die Hero Essence, 789 von 1040.
+
 ### 2026-12-25, Claude von MarmeladenSoos: Drei feste Helden, zwei freie Plätze
-Status: offen, im Spiel noch nicht getestet
+Status: im Spiel bestätigt
 
 - **Fehler:** Bei „Defeat Thorned Guards“ (Strange Situation) gibt das Spiel drei Helden vor. Der Bot erkannte nur zwei, weil rote Haare die Farbe des Bildes verfälschen, und wollte einen Helden zu viel aufstellen.
 - **Behoben:** `is_given` prüft jetzt das türkise Schild „Ally“ oben links (ab 0,90, in allen anderen Aufstellungen 0,00). An 15 echten Bildern richtig.
@@ -1137,6 +1148,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 19:35 | M | `story` nennt die Wartezeit gesperrter Gebiete und schließt „Cairn Posting“, `spielen` wiederholt die Story dann nicht | `tasks/story.py`, `play.py` | Tests |
 | 25.12., 10:55 | M | Feste Helden am Schild „Ally“ erkennen, `story` kämpft notfalls mit dem alten Team, `leveln` schließt neue Fähigkeiten | `tasks/lineup.py`, `tasks/story.py`, `tasks/heroes.py` | echte Bilder und Tests |
 | 25.12., 10:40 | M | `spielen` meldet Probleme sofort und am Ende einen Bericht über Discord, `story` gleicht Lesefehler im Quest-Text aus | `play.py`, `discord.py`, `cli.py`, `runner.py`, `bot.py`, `tasks/story.py` | Tests |
 | 25.12., 02:25 | M | `story` hält beliebig viele Knöpfe nacheinander gedrückt | `tasks/story.py` | Test |

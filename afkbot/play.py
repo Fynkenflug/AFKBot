@@ -22,7 +22,7 @@ from pathlib import Path
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
 from .tasks import TASKS, roster
-from .tasks.story import CALL_FOR_HELP, quest_key
+from .tasks.story import CALL_FOR_HELP, WAITING, quest_key
 
 log = logging.getLogger("afkbot")
 
@@ -134,14 +134,18 @@ class Game:
     def _story_and_stages(self) -> str:
         self.do("leveln", "stärkere Helden weiter kommen")
         why = "die Helden jetzt gelevelt sind"
+        waiting = False  # das nächste Gebiet öffnet erst in ein paar Stunden
         for _ in range(MAX_ROUNDS):
-            story = self.do("story", why)
-            if story is None:
-                return "Zeit ist um"
-            steps = story.count(STORY_STEPS)
-            if story.grade == "OK" and steps:
-                why = "die Story gut vorangeht"
-                continue
+            steps = 0
+            if not waiting:
+                story = self.do("story", why)
+                if story is None:
+                    return "Zeit ist um"
+                steps = story.count(STORY_STEPS)
+                if story.grade == "OK" and steps:
+                    why = "die Story gut vorangeht"
+                    continue
+                waiting = WAITING in story.problem
             stages = self.do("stages", "die Story gerade nicht weitergeht")
             if stages is None:
                 return "Zeit ist um"

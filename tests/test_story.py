@@ -1,3 +1,5 @@
+import sys
+
 import cv2
 import numpy as np
 import pytest
@@ -684,3 +686,29 @@ def test_picture_is_kept_for_the_call_for_help(game, tmp_path):
     bot = game.bot(tmp_path)
     story.run(bot)
     assert bot.picture.name.endswith("_story.png")
+
+
+def test_waiting_time_of_an_area_is_reported(game, tmp_path, monkeypatch):
+    """Thorned Sage: Stage 255 fehlt, und das Gebiet öffnet erst in 8 Stunden (25.12.2026)."""
+    monkeypatch.setattr(sys.modules[__name__], "CONDITIONS", [*CONDITIONS, ("Unlocks in 8h 31m", 342, 980)])
+    locked(game, monkeypatch, wins=3)
+    assert f"{story.WAITING} 8h 31m. Bitte hier" in run(game, tmp_path)[-1]
+
+
+def test_message_board_is_closed(game, tmp_path):
+    """Am Ziel öffnete der Knopf "Cairn Posting" mit Nachrichten anderer Spieler (25.12.2026)."""
+    World(game, ["nichts"])
+    game.add("board", [("Cairn Posting", 232, 70), ("Create", 634, 1793)], {(634, 1793): "falsch"})
+    game.state = "overview"
+    use = game.screens["overview"]["actions"]
+    use[story.TRACK] = lambda: setattr(game, "state", "board") if not game.backs else None
+    leave = game.back
+
+    def back():
+        game.backs += 1
+        leave()
+
+    game.backs, game.back = 0, back
+    notes = run(game, tmp_path)
+    assert "Unbekannter Bildschirm" not in notes[-1]
+    assert game.backs == 1
