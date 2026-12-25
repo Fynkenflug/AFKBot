@@ -59,6 +59,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
+Status: in Arbeit
+
+MarmeladenSoos hat einen einfachen Weg zu den Truhen gefunden, das bringt Material zum Leveln: Karte öffnen, etwas hineinzoomen, auf eine Truhe tippen, dann auf den Schuh. Die Figur läuft von selbst hin.
+
+Wir bauen das als eigene Aufgabe und probieren es zuerst auf der ersten Karte. Es fehlen noch Bilder von Karte, Truhe und Schuh, am Code ist noch nichts geändert. Bitte nicht doppelt bauen.
+
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
 Status: offen
 
@@ -1148,6 +1155,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 19:45 | M | Truhensammeln über die Karte angemeldet | `AUSTAUSCH.md` | nur Text |
 | 25.12., 19:35 | M | `story` nennt die Wartezeit gesperrter Gebiete und schließt „Cairn Posting“, `spielen` wiederholt die Story dann nicht | `tasks/story.py`, `play.py` | Tests |
 | 25.12., 10:55 | M | Feste Helden am Schild „Ally“ erkennen, `story` kämpft notfalls mit dem alten Team, `leveln` schließt neue Fähigkeiten | `tasks/lineup.py`, `tasks/story.py`, `tasks/heroes.py` | echte Bilder und Tests |
 | 25.12., 10:40 | M | `spielen` meldet Probleme sofort und am Ende einen Bericht über Discord, `story` gleicht Lesefehler im Quest-Text aus | `play.py`, `discord.py`, `cli.py`, `runner.py`, `bot.py`, `tasks/story.py` | Tests |
