@@ -468,7 +468,8 @@ def test_enemy_in_the_way_is_approached_and_fought(game, tmp_path):
 
     game.swipe = swipe
     notes = run(game, tmp_path)
-    assert len(walks) == 2
+    # Danach fehlt das nächste Ziel, dort sieht sich der Bot noch einmal um.
+    assert walks[2:] == story.AROUND
     assert walks[0][0] > 100 and walks[0][1] < 0  # nach rechts oben, dort steht er
     assert world.done == 1
     assert notes[0].startswith("Story: 1 Schritte, 1 Kämpfe")
@@ -482,7 +483,7 @@ def test_enemy_out_of_reach_does_not_trap_the_bot(game, tmp_path):
     walks = []
     game.swipe = lambda *args: walks.append(args)
     assert "Rätsel" in run(game, tmp_path)[-1]
-    assert len(walks) == story.MAX_APPROACHES
+    assert len(walks) == story.MAX_APPROACHES + len(story.AROUND)
 
 
 def card(image, x, y):
@@ -569,3 +570,68 @@ def test_waits_while_track_is_faded_out(game, tmp_path):
 def test_stops_if_track_never_comes_back(game, tmp_path):
     fade_track(game, World(game, ["talk", "talk"]), 9999)
     assert "'Track' ist nicht zu sehen" in run(game, tmp_path)[-1]
+
+
+def add_hold_button(game, world, needed, readable=True):
+    """Fix Merlin's Seal (0/1): goldener Knopf, darüber "TAP & HOLD" (25.12.2026)."""
+    holds = []
+
+    def shown():
+        return world.done == 0 and game.state == "overview" and not game.popup
+
+    def swipe(x1, y1, x2, y2, ms):
+        if (x1, y1) == (x2, y2) == story.USE and shown():
+            holds.append(ms)
+            if ms >= needed:
+                world.done = 1
+
+    shot, texts = game.screenshot, world.texts
+
+    def screenshot():
+        image = shot()
+        if shown():
+            cv2.circle(image, story.USE, 82, (50, 180, 240), -1)
+        return image
+
+    game.swipe, game.screenshot = swipe, screenshot
+    label = [("TAP&HOLD", 538, 1115)] if readable else []
+    game.screens["overview"]["texts"] = lambda: texts() + (label if shown() else [])
+    return holds
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_button_is_held(game, tmp_path, readable):
+    world = World(game, ["nichts"])
+    holds = add_hold_button(game, world, needed=3000, readable=readable)
+    assert run(game, tmp_path)[0].startswith("Story: 1 Schritte")
+    assert holds == [4000]
+
+
+def test_button_is_held_longer_if_needed(game, tmp_path):
+    holds = add_hold_button(game, World(game, ["nichts"]), needed=6000)
+    run(game, tmp_path)
+    assert holds == [4000, 7000]
+
+
+def test_holding_without_effect_ends(game, tmp_path):
+    holds = add_hold_button(game, World(game, ["nichts"]), needed=99999)
+    assert "Bitte hier selbst weiterspielen" in run(game, tmp_path)[-1]
+    assert holds == [4000, 7000, 10000]
+
+
+def test_looks_around_before_giving_up(game, tmp_path):
+    """Steht der Knopf ein paar Schritte neben dem Ziel, findet ihn der Bot beim Umsehen."""
+    world = World(game, ["nichts", "talk", "nichts"])
+    moves = []
+
+    def swipe(x1, y1, x2, y2, _ms):
+        if (x1, y1) == story.JOYSTICK:
+            moves.append((x2 - x1, y2 - y1))
+            if len(moves) == 2:
+                world.plan.pop(0)
+                world.at_goal = True
+
+    game.swipe = swipe
+    assert run(game, tmp_path)[0].startswith("Story: 1 Schritte")
+    assert moves[:2] == story.AROUND[:2]
+    assert len(moves) == 2 + len(story.AROUND)  # je Aufgabe nur einmal

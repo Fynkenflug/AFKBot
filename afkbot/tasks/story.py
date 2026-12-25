@@ -1,6 +1,6 @@
 """Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
 
-Rätsel löst der Bot nur, wenn man einen Gegenstand einsetzen muss. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
+Rätsel löst der Bot nur, wenn man einen Gegenstand einsetzen oder einen Knopf halten muss. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
 Reihe nach die anderen Knöpfe. Den letzten zum Gehen nimmt er erst, wenn alles andere gesagt ist. Geht es nicht weiter oder kommt ein
 unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
 Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
@@ -44,6 +44,11 @@ MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
 # Hier zeigt das Spiel Gegenstände, die man für die Quest einsetzen muss.
 ITEMS = [(391, 1225), (535, 1225), (678, 1225)]
 MAX_ITEMS = 9
+# "TAP & HOLD" steht im Bogen über einem goldenen Knopf an der Stelle von USE (25.12.2026).
+HOLD_LABEL = (0.35, 0.55, 0.65, 0.63)
+HOLD_TIMES = (4000, 7000, 10000)  # Millisekunden, jeder Versuch etwas länger
+# Findet "Track" nichts, sieht sich der Bot in alle vier Richtungen um.
+AROUND = [(0, -130), (130, 0), (0, 130), (-130, 0)]
 # Rätsel, die der Bot nicht selbst löst. Quelle: afk-journey.fandom.com/wiki/Golden_Banquet
 SOLUTIONS = {
     "trap door": "Die drei Hebel ziehen, bis an der Wand oben der Kopf, in der Mitte die Hand und "
@@ -66,7 +71,8 @@ class Story:
         self.quest: tuple[str, ...] = ()
         self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
         self.talked_out = False  # bei der Figur hier ist alles gesagt
-        self.idle = self.events = self.unknown = self.approaches = self.items = 0
+        self.idle = self.events = self.unknown = self.approaches = self.items = self.holds = 0
+        self.searched = False
         self.end = 0.0
         self.fighting = False
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
@@ -186,6 +192,8 @@ class Story:
             if not self.bot.wait_until(_ready, timeout=12):
                 raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
             return
+        if self._hold(screen):
+            return
         if self._open_chest(screen) or (self._use_item(screen) and not self.bot.look().is_overview()):
             return
         self.bot.tap_point(TRACK, "Track", wait=2)
@@ -196,7 +204,9 @@ class Story:
 
     def _at_goal(self, after: Screen) -> None:
         """Die Figur steht wieder. Entweder ist hier etwas zu tun, oder "Track" hat nichts gebracht."""
-        if not after.is_overview() or (not usable(after) and self._approach_enemy(after)):
+        if not after.is_overview() or self._hold(after):
+            return
+        if not usable(after) and self._approach_enemy(after):
             return
         if usable(after) and not self.talked_out:
             self.bot.tap_point(USE, "Track", wait=3)
@@ -205,8 +215,42 @@ class Story:
                 self.idle = 0
                 return
         self.idle += 1
-        if self.idle >= MAX_IDLE:
+        if self.idle >= MAX_IDLE and not self._search_around():
             raise Stuck(f"'Track' bringt uns nicht weiter, vielleicht ein Rätsel{solution(self.quest)}")
+
+    def _hold(self, screen: Screen) -> bool:
+        """Hält den goldenen Knopf gedrückt, wenn "TAP & HOLD" darüber steht."""
+        if self.holds >= len(HOLD_TIMES) or not must_hold(screen) or self.bot.price_near(screen, USE):
+            return False
+        duration = HOLD_TIMES[self.holds]
+        self.holds += 1
+        self._event(f"Halte den Knopf {duration // 1000} Sekunden gedrückt")
+        self.bot.device.swipe(*USE, *USE, duration)
+        self.bot.sleep(2)
+        if must_hold(self.bot.look()):
+            self.bot.save_debug("story_halten")
+        else:
+            self.idle = 0
+        return True
+
+    def _search_around(self) -> bool:
+        """Geht einmal je Aufgabe ein Stück in jede Richtung und benutzt, was dabei auftaucht."""
+        if self.searched:
+            return False
+        self.searched = True
+        log.info("'Track' bringt uns nicht weiter, sehe mich um.")
+        x, y = JOYSTICK
+        for dx, dy in AROUND:
+            self.bot.device.swipe(x, y, x + dx, y + dy, 1200)
+            self.bot.sleep(1)
+            screen = self.bot.look()
+            if not screen.is_overview() or self._hold(screen):
+                return True
+            if usable(screen):
+                self.bot.tap_point(USE, "Track", wait=3)
+                self._event("Beim Umsehen einen Knopf gefunden")
+                return True
+        return True  # von hier aus "Track" noch einmal versuchen
 
     def _unlock_area(self, screen: Screen) -> None:
         """Das nächste Gebiet ist gesperrt. Fehlen dafür AFK Stages, kämpft der Bot sie frei."""
@@ -302,6 +346,7 @@ class Story:
             if self.quest:
                 self.steps += 1
             self.quest, self.events, self.idle, self.approaches, self.items = text, 0, 0, 0, 0
+            self.holds, self.searched = 0, False
             self.said.clear()
             self.talked_out = False
             log.info("Story: %s", " | ".join(text))
@@ -400,6 +445,18 @@ def usable(screen: Screen) -> bool:
     radius = np.hypot(rows, columns)
     # Außen herum liegt ein dunkler Ring. Helles Pflaster ist dagegen überall hell.
     return bool(light[(radius > 30) & (radius < 80)].mean() > 0.7 and light[radius > 88].mean() < 0.5)
+
+
+def must_hold(screen: Screen) -> bool:
+    """Ein goldener Knopf mit Hand, darüber im Bogen "TAP & HOLD"."""
+    if any(re.search(r"hold", ln.text, re.I) for ln in screen.find_all("", region=HOLD_LABEL, contains=True)):
+        return True
+    x, y = USE
+    patch = cv2.cvtColor(screen.image[y - 80 : y + 81, x - 80 : x + 81], cv2.COLOR_BGR2HSV)
+    rows, columns = np.mgrid[-80:81, -80:81]
+    radius = np.hypot(rows, columns)
+    gold = (patch[:, :, 0] > 15) & (patch[:, :, 0] < 30) & (patch[:, :, 1] > 130) & (patch[:, :, 2] > 190)
+    return bool(gold[(radius > 50) & (radius < 78)].mean() > 0.7 and screen.is_overview())
 
 
 def quest_items(screen: Screen) -> list[tuple[int, int]]:
