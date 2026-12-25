@@ -90,6 +90,10 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
   - Für beide Aufgaben heißen `need_full_team` und `fight_over` in `story.py` jetzt ohne Unterstrich.
 - **Fünfter Versuch (20:53 Uhr): 6 Truhen geöffnet, 8 Gegner besiegt.** Dann blieb er hängen: Vor stärkeren Gegnern geht das Kampffeld von selbst auf, sobald die Figur zu nahe kommt. Er hielt es für die Karte (gleicher Pfeil unten links) und schloss es fünfmal. Jetzt kämpft er dort. Außerdem erkennt er eine schon versuchte Truhe auch an ihrem Platz wieder, und bei bewegtem Wasser oder Feuer wartet er nicht mehr minutenlang.
 - **Sechster Versuch (21:30 Uhr): „Solo Crucible“.** Dort darf nur ein Held kämpfen. Der Bot wollte fünf aufstellen und hing fest. MarmeladenSoos hat gezeigt, woran man das sieht: Über der Heldenliste stehen kleine Männchen, eins je erlaubtem Helden, grün heißt aufgestellt, grau noch frei. `lineup.slots()` zählt sie, `lineup.fill_slots()` stellt genau so viele auf, Schadenshelden zuerst. Das gilt auch in der Story. Bei den Truhen stellt er ein volles Team nicht mehr um.
+- **Siebter Versuch (21:45 Uhr): 4 Truhen geöffnet, 4 Kämpfe gewonnen.** „Solo Crucible“ klappt mit Senea allein. Nach 7 Minuten meldete er aber „Keine weitere Truhe“, obwohl auf der Karte noch viele waren: Am Kartenrand geriet er ins Schwarze und verlor die Orientierung.
+  - Er merkt sich jetzt, welche Felder der Karte er kennt, geht nur über diese weiter und kehrt im Schwarzen sofort um.
+  - Ist rund um die Figur nichts mehr, sucht er in den anderen offenen Gebieten unten auf der Karte. Das ist im Spiel noch nicht getestet.
+  - Auf Wunsch von MarmeladenSoos läuft `truhen` ohne Zeitgrenze (`max_minuten = 0`), bis keine Truhe mehr da ist, bis man das Fenster schließt oder bis dreimal hintereinander etwas ganz schiefgeht. Am Ende schreibt er auf Discord. `run` hält den PC jetzt wach.
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
@@ -1181,6 +1185,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 22:35 | M | `truhen` ohne Zeitgrenze, Suche bleibt auf der Karte, andere Gebiete, Nachricht am Ende; `run` hält den PC wach | `tasks/chests.py`, `config`, `cli.py` | Tests, im Spiel noch offen |
 | 25.12., 21:50 | M | Kämpfe mit begrenzter Heldenzahl („Solo Crucible“) in `truhen` und `story` | `tasks/lineup.py`, `tasks/story.py`, `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 21:35 | M | `truhen` kämpft auf dem Kampffeld, das beim Hinlaufen aufgeht | `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:45 | M | `truhen` besiegt Gegner vor der Truhe und läuft danach noch einmal hin | `tasks/chests.py`, `tasks/story.py` | Bilder und Tests, im Spiel noch offen |

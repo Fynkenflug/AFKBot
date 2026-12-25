@@ -191,7 +191,11 @@ def _play(args: argparse.Namespace, config: dict) -> int:
         if args.command in BOT_COMMANDS:
             BOT_COMMANDS[args.command](bot)
             return 0
-        failed = run_tasks(bot, names)
+        keep_awake(True)  # sonst schläft der PC in einem langen Lauf ein
+        try:
+            failed = run_tasks(bot, names)
+        finally:
+            keep_awake(False)
         if config["guide"]["aktiv"]:
             update_guide(config, ROOT)
     if failed:

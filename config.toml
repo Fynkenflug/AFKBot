@@ -74,8 +74,9 @@ stages_freispielen = true
 team_auffuellen = true
 
 [truhen]
-# So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte.
-max_minuten = 20
+# So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte. 0 = bis keine mehr da ist
+# oder du das Fenster schließt.
+max_minuten = 0
 # Höchstens so viele Truhen pro Lauf. 0 = kein Limit.
 anzahl = 0
 

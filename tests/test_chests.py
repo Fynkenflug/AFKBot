@@ -37,7 +37,7 @@ class Map:
 
     SIZE = (2400, 2600)
 
-    def __init__(self, game, places, me=(700, 900), blocked=(), short=(), guards=()):
+    def __init__(self, game, places, me=(700, 900), blocked=(), short=(), guards=(), fog=0):
         self.game, self.places, self.me = game, list(places), me
         self.blocked, self.short = blocked, list(short)  # short: bleibt ein Stück davor stehen
         self.pushes = 0
@@ -47,7 +47,11 @@ class Map:
         self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
-        self.ground = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
+        land = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
+        # fog: so breit ist der schwarze Bereich rund um die Karte, in den man noch wischen kann
+        self.fog = fog
+        self.ground = cv2.copyMakeBorder(land, fog, fog, fog, fog, cv2.BORDER_CONSTANT, value=0)
+        self.regions = []  # Namen unten auf der Karte
         self.attacked = False  # das Kampffeld geht beim Hinlaufen von selbst auf
         game.add("fight", FORMATION, {(633, 1789): self.fight})
         game.add(
@@ -82,7 +86,10 @@ class Map:
         self.view = self.clip(self.me[0] - 215, self.me[1] - 1050)
 
     def clip(self, x, y):
-        return min(max(x, 0), self.SIZE[0] - 1080), min(max(y, 0), self.SIZE[1] - 1920)
+        return (
+            min(max(x, -self.fog), self.SIZE[0] + self.fog - 1080),
+            min(max(y, -self.fog), self.SIZE[1] + self.fog - 1920),
+        )
 
     def zoomed(self):
         return abs(self.knob - chests.ZOOM) < 60
@@ -97,7 +104,7 @@ class Map:
             lines.append(("266;154", x, y + 40))
         if self.chosen:
             lines.append(("Plain Chest", self.chosen[0], self.chosen[1] + 125))
-        return lines
+        return lines + self.regions
 
     def screenshot(self):
         image, game = self.plain(), self.game
@@ -127,7 +134,7 @@ class Map:
             cv2.rectangle(image, (x - 8, y - 50), (x + 8, y - 36), GOLD, -1)
 
     def draw_map(self, image):
-        x, y = self.view
+        x, y = self.view[0] + self.fog, self.view[1] + self.fog
         image[:] = self.ground[y : y + 1920, x : x + 1080]
         self.draw_arrow(image)
         cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
@@ -194,7 +201,7 @@ def test_chests_all_over_the_map_are_collected(game, tmp_path):
     notes = run(game, tmp_path, max_minuten=60)
     assert sorted(world.opened) == sorted(places)
     assert world.opened[0] == (800, 1000)  # die nächste zuerst
-    assert notes == ["3 Truhen geöffnet, 0 nicht", "Keine weitere Truhe in der Nähe gefunden"]
+    assert notes == ["3 Truhen geöffnet, 0 nicht", "Keine weitere Truhe gefunden"]
     assert game.state == "overview"
 
 
@@ -210,7 +217,7 @@ def test_limit_and_time(game, tmp_path):
     world = Map(game, [(800, 1000), (1000, 1300)])
     assert run(game, tmp_path, anzahl=1)[-1] == "Eingestellte Anzahl erreicht"
     assert len(world.opened) == 1
-    assert run(game, tmp_path, max_minuten=0)[-1] == "Zeit ist um"
+    assert run(game, tmp_path, max_minuten=0.1)[-1] == "Zeit ist um"
 
 
 def test_teleport_is_confirmed(game, tmp_path):
@@ -296,12 +303,6 @@ def test_shoe_is_the_right_button_and_needs_a_chest():
     assert chests.shoe(Screen(image, [Line("Holistone", 408, 699, 300)])) is None
 
 
-def test_spiral_visits_every_field_once_in_single_steps():
-    fields = chests.spiral(2)
-    assert len(fields) == len(set(fields)) == 25
-    assert all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(fields, fields[1:], strict=False))
-
-
 def test_price_next_to_the_minimap_still_stops_the_bot(game, tmp_path):
     """Nur "1st Purchase" weit links darf bleiben (25.12.2026), ein Preis bei der Karte nicht."""
     world = Map(game, [(800, 1000)])
@@ -377,3 +378,51 @@ def test_same_chest_is_known_by_its_place(game, tmp_path):
     assert hunt._known(other, (612, 1027), ("395;179", (614, 1026))) is first
     assert hunt._known(other, (612, 1027), ("395;179", (700, 1026))) is not first
     assert hunt._known(other, (612, 1027), ("401;170", (612, 1027))) is not first
+
+
+def test_black_area_beside_the_map_does_not_end_the_search(game, tmp_path):
+    """Am Kartenrand verlor der Bot im Schwarzen die Orientierung (25.12.2026)."""
+    places = [(2150, 300), (300, 2350), (2200, 2400)]
+    world = Map(game, places, me=(2200, 300), fog=1600)
+    notes = run(game, tmp_path)
+    assert sorted(world.opened) == sorted(places)
+    assert notes[-1] == "Keine weitere Truhe gefunden"
+
+
+def test_other_regions_are_searched_at_the_end(game, tmp_path, monkeypatch):
+    """Rund um die Figur ist nichts mehr, aber im Dark Forest. Gesperrte Gebiete bleiben zu."""
+    monkeypatch.setattr(chests, "RINGS", 0)
+    monkeypatch.setattr(chests, "REGION_RINGS", 0)
+    world = Map(game, [(1900, 2000)])
+    names = [("100%", 91, 1659), ("Holistone", 192, 1658), ("3%", 622, 1658), ("Dark Forest", 746, 1659)]
+    world.regions = [*names, ("0%", 893, 1658), ("Vaduso M", 985, 1658), ("Veil of", 581, 1844)]
+    touch, tapped = world.touch, []
+
+    def tap(x, y):
+        if game.state == "map" and y == chests.REGIONS_Y:
+            tapped.append(x)
+            world.view = world.clip(1400, 1100)
+        else:
+            touch(x, y)
+
+    game.tap = tap
+    assert run(game, tmp_path, anzahl=1)[0] == "1 Truhen geöffnet, 0 nicht"
+    assert tapped == [702]
+
+
+def test_one_error_does_not_end_a_long_run(game, tmp_path, monkeypatch):
+    world = Map(game, [(800, 1000)])
+    search, calls = chests.Hunt._search, []
+
+    def broken(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise BotError("Beim Suchen ist die Karte zugegangen")
+        return search(self, *args, **kwargs)
+
+    monkeypatch.setattr(chests.Hunt, "_search", broken)
+    messages = []
+    monkeypatch.setattr("afkbot.discord.notify", lambda _root, text, _files: messages.append(text))
+    run(game, tmp_path)
+    assert world.opened == [(800, 1000)]
+    assert messages == ["Truhen: 1 geöffnet, 0 Kämpfe gewonnen. Keine weitere Truhe gefunden."]

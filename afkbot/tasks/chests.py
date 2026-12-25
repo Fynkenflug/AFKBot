@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import cv2
@@ -53,13 +55,18 @@ ZOOM, ZOOM_IN = 891, (1019, 545)
 AREA = (110, 510, 910, 1410)  # links, oben, rechts, unten
 VIEW = (60, 440, 980, 1490)  # etwas größer, um das Verschieben zu messen
 STEP_X, STEP_Y = 600, 600  # etwas kleiner als AREA, damit am Rand keine Truhe fehlt
-RINGS = 4
+RINGS = 6  # so viele Felder weit sucht er rund um die Figur
+REGION_RINGS = 4  # und in den anderen Gebieten
+REGIONS = (166, 434, 702)  # Bilder der Gebiete unten auf der Karte
+REGIONS_Y = 1590
 NEAR = 60  # so genau genügt es beim Verschieben
 PATCH = 70  # so viel Karte um eine Truhe herum merkt sich der Bot, um sie wiederzuerkennen
 MAX_WALK = 150
 MAX_STANDING = 4
 MAX_TRIES = 2  # so oft versucht er dieselbe Truhe
-MAX_FAILURES = 5
+MAX_FAILURES = 10
+MAX_ERRORS = 3  # so oft hintereinander darf etwas ganz schiefgehen
+MAX_PICTURES = 8  # je Art, sonst füllt ein langer Lauf die Festplatte
 # Auf der kleinen Karte oben rechts steht die Figur in der Mitte. Truhen sind dort gut 18 Punkte breit.
 MINI_ME, MINI_RADIUS = (915, 170), 120
 MAX_PUSHES = 8
@@ -215,32 +222,39 @@ def _gray(screen: Screen) -> np.ndarray:
     return cv2.cvtColor(screen.image, cv2.COLOR_BGR2GRAY)
 
 
+def is_blank(screen: Screen) -> bool:
+    """Neben der Karte ist alles schwarz. Dort gibt es nichts, woran sich der Bot orientieren kann."""
+    left, top, right, bottom = AREA
+    return float(_gray(screen)[top:bottom, left:right].std()) < 8
+
+
 def moved(before: Screen, after: Screen, dx: int, dy: int) -> Point:
-    """Wie weit die Karte nach einem Wischen um (dx, dy) wirklich verschoben ist."""
-    x, y, half = MIDDLE[0] - dx // 2, MIDDLE[1] - dy // 2, 120
-    patch = _gray(before)[y - half : y + half, x - half : x + half]
+    """Wie weit die Karte nach einem Wischen um (dx, dy) wirklich verschoben ist.
+
+    Dafür sucht der Bot ein Stück Karte wieder, möglichst eines mit vielen Einzelheiten. Der schwarze
+    Hintergrund mit den Sternen bewegt sich nicht mit und taugt dafür nicht.
+    """
+    half = 100
     left, top, right, bottom = VIEW
-    if patch.std() > 3:
-        found = cv2.matchTemplate(_gray(after)[top:bottom, left:right], patch, cv2.TM_CCOEFF_NORMED)
+    old, new = _gray(before), _gray(after)
+    pieces = []
+    for sideways in (-200, -100, 0, 100, 200):
+        for down in (-250, -120, 0, 120, 250):
+            x, y = MIDDLE[0] - dx // 2 + sideways, MIDDLE[1] - dy // 2 + down
+            if all(
+                left + half <= px <= right - half and top + half <= py <= bottom - half
+                for px, py in ((x, y), (x + dx, y + dy))
+            ):
+                pieces.append((float(old[y - half : y + half, x - half : x + half].std()), x, y))
+    for detail, x, y in sorted(pieces, reverse=True)[:3]:
+        if detail < 8:
+            break
+        patch = old[y - half : y + half, x - half : x + half]
+        found = cv2.matchTemplate(new[top:bottom, left:right], patch, cv2.TM_CCOEFF_NORMED)
         _, score, _, best = cv2.minMaxLoc(found)
         if score > 0.7:
             return best[0] + left + half - x, best[1] + top + half - y
-    # Auf leerer Fläche ist nichts wiederzuerkennen, dann zählt nur, ob sich etwas geändert hat.
     return (dx, dy) if change(before, after) > 2 else (0, 0)
-
-
-def spiral(rings: int) -> list[Point]:
-    """Felder rund um die Mitte, die nächsten zuerst und reihum, damit die Wege kurz bleiben."""
-    x = y = 0
-    fields = [(0, 0)]
-    for ring in range(1, rings + 1):
-        x, y = ring, ring - 1
-        fields.append((x, y))
-        for sx, sy, count in ((0, -1, 2 * ring - 1), (-1, 0, 2 * ring), (0, 1, 2 * ring), (1, 0, 2 * ring)):
-            for _ in range(count):
-                x, y = x + sx, y + sy
-                fields.append((x, y))
-    return fields
 
 
 def _drag(bot: Bot, start: Point, end: Point) -> None:
@@ -249,34 +263,83 @@ def _drag(bot: Bot, start: Point, end: Point) -> None:
 
 
 class View:
-    """Der sichtbare Ausschnitt der Karte. Merkt sich, wie weit er verschoben ist und wo Ränder sind."""
+    """Der sichtbare Ausschnitt der Karte und welche Felder drum herum schon angesehen sind.
 
-    def __init__(self, bot: Bot) -> None:
-        self.bot = bot
+    Der Bot geht immer nur ein Feld weiter und nur über Felder, die er kennt. Ist das nächste Feld
+    schwarz, kehrt er sofort um. Am 25.12.2026 verlor er dort die Orientierung und hörte auf zu suchen.
+    """
+
+    def __init__(self, bot: Bot, rings: int) -> None:
+        self.bot, self.rings = bot, rings
         self.screen = bot.glance()
         self.here = [0, 0]
-        self.seen: list[Point] = []
-        self.low, self.high = [-(10**6)] * 2, [10**6] * 2
+        self.cell: Point = (0, 0)
+        self.known, self.closed = {self.cell}, set()  # begehbare Felder und Felder am Rand
 
-    def show(self, goal: Point) -> bool:
-        """Verschiebt die Karte zum Ziel, höchstens bis zum Rand. False: Dort war er schon."""
-        for _ in range(3 * RINGS):
-            # Ziele jenseits des Rands rücken an den Rand, sonst bliebe dort ein Streifen ungesehen.
-            x, y = (min(max(goal[i], self.low[i]), self.high[i]) for i in (0, 1))
-            if any(abs(x - a) < NEAR and abs(y - b) < NEAR for a, b in self.seen):
-                return False
-            way = x - self.here[0], y - self.here[1]
+    def screens(self) -> Iterator[Screen]:
+        """Zeigt nacheinander alle erreichbaren Ausschnitte, von der Mitte aus."""
+        yield self.screen
+        while path := self._path():
+            for cell in path[:-1]:
+                self._goto(cell)
+                self.cell = cell
+            if self._explore(path[-1]):
+                yield self.screen
+
+    def _path(self) -> list[Point]:
+        """Weg über bekannte Felder zum nächsten unbekannten. Bei gleichem Weg zählt die Nähe zur Mitte."""
+        ways: list[list[Point]] = [[]]
+        visited = {self.cell}
+        while ways:
+            goals, longer = [], []
+            for way in ways:
+                x, y = way[-1] if way else self.cell
+                for cell in ((x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)):
+                    if cell in visited or cell in self.closed or max(map(abs, cell)) > self.rings:
+                        continue
+                    visited.add(cell)
+                    (longer if cell in self.known else goals).append([*way, cell])
+            if goals:
+                return min(goals, key=lambda way: np.hypot(*way[-1]))
+            ways = longer
+        return []
+
+    def _explore(self, cell: Point) -> bool:
+        """Zeigt ein neues Feld. False: Dort ist nichts mehr."""
+        before, start = self.screen, list(self.here)
+        self._goto(cell)
+        if is_blank(self.screen):
+            self.closed.add(cell)
+            back = start[0] - self.here[0], start[1] - self.here[1]
+            self._pan(*back)
+            # Zurück auf der Karte lässt sich nachmessen, ob er wieder genau dort steht.
+            off = moved(before, self.screen, 0, 0)
+            self.here = [start[0] - off[0], start[1] - off[1]]
+            return False
+        goal = self._place(cell)
+        if max(abs(goal[i] - self.here[i]) for i in (0, 1)) > 2 * NEAR:
+            self.closed.add(cell)  # Rand der Karte, der Streifen davor ist aber zu sehen
+        else:
+            self.known.add(cell)
+            self.cell = cell
+        return True
+
+    @staticmethod
+    def _place(cell: Point) -> Point:
+        return cell[0] * STEP_X, cell[1] * STEP_Y
+
+    def _goto(self, cell: Point) -> None:
+        goal = self._place(cell)
+        for _ in range(3):
+            way = [goal[i] - self.here[i] for i in (0, 1)]
             if max(map(abs, way)) < NEAR:
-                break
+                return
             step = [int(np.clip(w, -s, s)) for w, s in zip(way, (STEP_X, STEP_Y), strict=True)]
             shift = self._pan(*step)
             for i in (0, 1):
                 self.here[i] += shift[i]
-                if abs(step[i]) >= NEAR and abs(shift[i]) < abs(step[i]) - NEAR:
-                    # Weiter geht es in diese Richtung nicht.
-                    (self.high if step[i] > 0 else self.low)[i] = self.here[i]
-        self.seen.append((self.here[0], self.here[1]))
-        return True
+            if max(map(abs, shift)) < NEAR or is_blank(self.screen):
+                return
 
     def _pan(self, dx: int, dy: int) -> Point:
         """Zeigt den Ausschnitt um (dx, dy) weiter. Dafür wandert die Karte in die Gegenrichtung."""
@@ -304,38 +367,56 @@ class Tried:
 class Hunt:
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
-        self.end = bot.clock() + bot.config["truhen"]["max_minuten"] * 60
+        minutes = bot.config["truhen"]["max_minuten"]
+        self.end = bot.clock() + minutes * 60 if minutes else float("inf")
+        self.pictures: Counter[str] = Counter()
+        self.errors = 0
         self.tried: list[Tried] = []
         self.me = ""  # eigene Position, wie sie auf der Karte steht
         self.opened = self.failures = self.fights = 0
         self.lost = self._again = False
 
     def run(self) -> str:
-        limit = self.bot.config["truhen"]["anzahl"]
         while self.bot.clock() < self.end:
-            self._open_map()
-            chest = self._search()
-            if chest is None:
-                return (
-                    "Zeit ist um"
-                    if self.bot.clock() >= self.end
-                    else "Keine weitere Truhe in der Nähe gefunden"
-                )
-            fights = self.fights
-            if self._fetch(*chest):
-                self.opened += 1
-                self.failures = 0
-                if limit and self.opened >= limit:
-                    return "Eingestellte Anzahl erreicht"
-            elif self.fights > fights and self._again:
-                self.failures = 0
-                log.info("Der Weg ist jetzt frei, laufe noch einmal zur Truhe.")
-            else:
-                self.failures += 1
-                self.bot.save_debug("truhe_nicht_erreicht")
-                if self.failures >= MAX_FAILURES:
-                    return f"{MAX_FAILURES} Truhen hintereinander nicht erreicht"
+            try:
+                reason = self._next()
+                self.errors = 0
+            except BotError as error:
+                self.errors += 1
+                if self.errors >= MAX_ERRORS:
+                    raise
+                log.warning("%s. Ich versuche es noch einmal.", error)
+                self._picture("truhen_fehler")
+                self.leave_map()
+                continue
+            if reason:
+                return reason
         return "Zeit ist um"
+
+    def _next(self) -> str:
+        """Eine Truhe suchen und holen. Kommt ein Text zurück, ist die Suche damit zu Ende."""
+        limit = self.bot.config["truhen"]["anzahl"]
+        self._open_map()
+        chest = self._search(RINGS) or self._other_regions()
+        if chest is None:
+            return "" if self.bot.clock() >= self.end else "Keine weitere Truhe gefunden"
+        fights = self.fights
+        if self._fetch(*chest):
+            self.opened += 1
+            self.failures = 0
+            return "Eingestellte Anzahl erreicht" if self.opened == limit else ""
+        if self.fights > fights and self._again:
+            self.failures = 0
+            log.info("Der Weg ist jetzt frei, laufe noch einmal zur Truhe.")
+            return ""
+        self.failures += 1
+        self._picture("truhe_nicht_erreicht")
+        return f"{MAX_FAILURES} Truhen hintereinander nicht erreicht" if self.failures >= MAX_FAILURES else ""
+
+    def _picture(self, name: str, screen: Screen | None = None) -> None:
+        self.pictures[name] += 1
+        if self.pictures[name] <= MAX_PICTURES:
+            self.bot.save_debug(name, screen)
 
     # ---- Karte ----
 
@@ -392,21 +473,42 @@ class Hunt:
         bot.save_debug("truhen_zoom")
         raise BotError("Die Karte lässt sich nicht zoomen")
 
-    def _search(self) -> tuple[Point, Tried] | None:
+    def _search(self, rings: int, region: str = "") -> tuple[Point, Tried] | None:
         """Sucht Ausschnitt für Ausschnitt, bis eine Truhe zu sehen ist, die noch nicht erledigt ist."""
-        view = View(self.bot)
-        self.me = self._position(view.screen)
-        for x, y in spiral(RINGS):
-            if not view.show((x * STEP_X, y * STEP_Y)):
-                continue
-            for chest in map_chests(view.screen):
+        view = View(self.bot, rings)
+        self.me = region or self._position(view.screen)
+        count = 0
+        for screen in view.screens():
+            count += 1
+            for chest in map_chests(screen):
                 place = self.me, (chest[0] + view.here[0], chest[1] + view.here[1])
-                entry = self._known(view.screen, chest, place)
+                entry = self._known(screen, chest, place)
                 if entry.tries < MAX_TRIES:
                     return chest, entry
             if self.bot.clock() >= self.end:
-                break
-        self.bot.save_debug("truhen_ende", view.screen)
+                return None
+        log.info("%d Ausschnitte der Karte angesehen, keine neue Truhe.", count)
+        self._picture("truhen_ende", view.screen)
+        return None
+
+    def _other_regions(self) -> tuple[Point, Tried] | None:
+        """Rund um die Figur ist nichts mehr. Unten auf der Karte stehen die anderen Gebiete."""
+        bot = self.bot
+        for x in REGIONS:
+            if bot.clock() >= self.end:
+                return None
+            names = [ln for ln in bot.look().lines if abs(ln.x - x) < 130 and abs(ln.y - 1659) < 25]
+            shares = [int(m[1]) for ln in names if (m := re.match(r"(\d{1,3})\s*%", ln.text))]
+            if not shares or not 0 < shares[0] < 100:
+                continue  # gesperrt oder schon ganz erkundet
+            name = " ".join(ln.text for ln in names)
+            log.info("Suche im Gebiet %s.", name)
+            if not bot.tap_point((x, REGIONS_Y), *ERAS, wait=2.5) or not on_map(bot.glance()):
+                raise BotError("Das Gebiet ließ sich auf der Karte nicht öffnen")
+            if not _zoomed(bot.glance()):
+                self._zoom()
+            if chest := self._search(REGION_RINGS, region=re.sub(r"\d+\s*%", "", name).strip() or str(x)):
+                return chest
         return None
 
     def _position(self, screen: Screen) -> str:
@@ -532,7 +634,7 @@ class Hunt:
                 return False
             if push == 0:
                 log.info("Die Truhe ist in der Nähe, gehe selbst hin.")
-                bot.save_debug("truhe_in_der_naehe", screen)
+                self._picture("truhe_in_der_naehe", screen)
             self._push(way, duration)
         return can_open(bot.look())
 
@@ -621,13 +723,25 @@ class Hunt:
 
 def run(bot: Bot) -> None:
     hunt = Hunt(bot)
+    reason = "abgebrochen"
     try:
         reason = hunt.run()
+    except BotError as error:
+        reason = str(error)
+        raise
     finally:
-        hunt.leave_map()
         closed = sum(not entry.opened for entry in hunt.tried)
         bot.note(f"{hunt.opened} Truhen geöffnet, {closed} nicht")
         if hunt.fights:
             bot.note(f"{hunt.fights} Gegner davor besiegt")
+        if reason != "abgebrochen":
+            _tell(bot, f"Truhen: {hunt.opened} geöffnet, {hunt.fights} Kämpfe gewonnen. {reason}.")
+    hunt.leave_map()
     bot.goto_overview()
     bot.note(reason)
+
+
+def _tell(bot: Bot, text: str) -> None:
+    from .. import discord  # discord kennt die Aufgaben, deshalb erst hier
+
+    discord.notify(bot.data_dir, text, [])
