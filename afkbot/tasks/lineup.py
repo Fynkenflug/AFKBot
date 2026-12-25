@@ -98,6 +98,16 @@ def few_slots(screen: Screen) -> bool:
     return state is not None and state[1] < TEAM_SIZE
 
 
+def is_locked(screen: Screen, place: Point) -> bool:
+    """Im Legend Trial sind Helden anderer Fraktionen dunkel und tragen ein Schloss.
+
+    Gemessen am 26.12.2026: helle Punkte bei gesperrten höchstens 4 %, bei freien ab 28 %, bei
+    aufgestellten 12 %.
+    """
+    x, y = place
+    return bool((screen.image[y - 60 : y + 40, x - 55 : x + 55].max(axis=2) > 150).mean() < 0.08)
+
+
 def is_given(screen: Screen, place: Point) -> bool:
     """Türkises Schild "Ally" oben links am Bild: Diesen Helden gibt das Spiel vor, mit Schloss.
 
@@ -216,6 +226,31 @@ def prepare(bot: Bot, mode: str) -> None:
         log.info("Team bleibt wie es ist: %s", error)
 
 
+def prepare_faction(bot: Bot, faction: str) -> None:
+    """Stellt für einen Turm die besten Helden der Fraktion auf und füllt mit den übrigen auf."""
+    if bot.config["team"]["automatisch"]:
+        try:
+            arrange(bot, STAGES, faction)
+        except BotError as error:
+            log.info("Kein Team nach Rangliste: %s", error)
+    if (count := fill_unlocked(bot)) == 0:
+        raise BotError("Es ließ sich kein Held aufstellen")
+    log.info("%d Helden stehen bereit.", count)
+
+
+def fill_unlocked(bot: Bot) -> int:
+    """Füllt freie Plätze mit den ersten Helden der Liste, die hier kämpfen dürfen."""
+    screen = _formation(bot)
+    for place in PORTRAITS:
+        if (count := placed_heroes(screen)) >= TEAM_SIZE:
+            return count
+        if is_placed(screen, place) or is_locked(screen, place):
+            continue
+        bot.tap(place)
+        screen = _formation(bot)
+    return placed_heroes(screen)
+
+
 def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wie viele stehen.
 
@@ -231,7 +266,9 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
         return TEAM_SIZE
     heroes, goal, before, seen, power = _plan(bot, mode, faction, pictures)
     names = [entry[0].name for entry in goal]
-    if set(before) == {key(name) for name in names}:
+    wanted = {key(name) for name in names}
+    # Bei einer Fraktion mit weniger als fünf Helden in der Rangliste steht noch jemand anders dabei.
+    if set(before) == wanted or (faction and wanted <= set(before)):
         log.info("Das beste Team für %s steht schon.", mode)
         return TEAM_SIZE
     log.info("Stelle das Team für %s auf: %s", mode, ", ".join(names))
@@ -280,7 +317,7 @@ def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
     except BotError as error:
         raise NotChanged(str(error)) from error
     goal = team.choose([e for e in ranked if key(e[0].name) in seen], faction, free)
-    if len(goal) < free:
+    if len(goal) < (1 if faction else free):
         raise NotChanged(f"nur {len(goal)} passende Helden gefunden")
     before = [name for name, card in seen.items() if card.placed]
     return heroes, goal, before, seen, _power(screen)

@@ -60,7 +60,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen die Türme (Legend Trial), Truhen pausieren
-Status: in Arbeit, wartet auf Bilder
+Status: gebaut, im Spiel noch nicht getestet
 
 MarmeladenSoos möchte, dass der Bot die Türme spielt (Idee aus Aufgabe 10). Bitte nicht doppelt bauen. Die Truhen lassen wir erst einmal liegen, `truhen` bleibt außerhalb von `spielen` und Standardlauf. Im letzten Lauf (23:14 Uhr) gingen zwei Truhen auf, nach dem dritten Gegner fand er nicht zur Hauptansicht zurück und startete das Spiel neu.
 
@@ -68,7 +68,15 @@ MarmeladenSoos möchte, dass der Bot die Türme spielt (Idee aus Aufgabe 10). Bi
 - **Tage** laut [talkandroid](https://www.talkandroid.com/88860-legend-trials-guide-afk-journey-afk2/): Light (Lightbearer) Mo, Fr, So. Will (Mauler) Di, Fr, So. Nature (Wilder) Mi, Sa, So. Eternity (Graveborn) Do, Sa, So. Der Bot richtet sich trotzdem danach, was im Spiel offen ist.
 - In jeden Turm dürfen nur Helden der Fraktion. Eine Niederlage kostet nichts. Ein Turm darf höchstens 10 Stockwerke vor den anderen liegen.
 - Als Belohnung gibt es Eicheln der Fraktion, dazu Einladungen und Hero Essence. Genau die Essence fehlt hier zum Leveln.
-- **Helden aus der Rangliste:** Wilder und Graveborn haben fünf, Mauler vier, Lightbearer drei. `lineup.arrange` braucht bisher fünf, das passen wir an.
+- **Helden aus der Rangliste:** Wilder und Graveborn haben fünf, Mauler vier, Lightbearer drei. `lineup.arrange` kommt mit `faction` jetzt auch mit weniger als fünf aus, den Rest füllt `fill_unlocked` mit freien Helden der Liste auf.
+
+**Gebaut (26.12.): Aufgabe `tuerme`** (`tasks/towers.py`, Doppelklick auf `tuerme.bat`)
+
+- Unter „Battle Modes“ öffnet er „Legend Trial“ und nimmt nacheinander jeden Turm mit „Go!“. Im Turm tippt er auf „Challenge!“, stellt das Team auf und kämpft mit `stages.push` weiter. „Next“ führt zum nächsten Stockwerk.
+- Gesperrte Helden sind dunkel mit Schloss. `lineup.is_locked` erkennt sie daran, denn die Heldenbilder passen auch auf gesperrte.
+- Ein Problem in einem Turm hält die anderen nicht auf.
+- Texte: „Select a Tower“ (535, 487), „Go!“ (914, 740) und (914, 1565), „Challenge!“ (767, 1329), „Victory Rewards“ (534, 1218), „Next“ (750, 1793). Titel werden als „T ower of Natures“ oder „T ower ofLight“ gelesen.
+- Geprüft an vier echten Bildern und mit Tests. Einen Lauf im Spiel gab es noch nicht, deshalb fehlt die Aufgabe noch in `spielen`.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
 Status: läuft im Spiel, starke Gegner noch offen
@@ -1196,6 +1204,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 26.12., 01:00 | M | Neue Aufgabe `tuerme`: offene Türme im Legend Trial mit Fraktionsteam hochkämpfen | `tasks/towers.py`, `tasks/lineup.py`, `tuerme.bat`, `README.md`, `config.toml` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 23:30 | M | Türme (Legend Trial) angemeldet, Truhen pausiert | `AUSTAUSCH.md` | nur Text |
 | 25.12., 22:35 | M | `truhen` ohne Zeitgrenze, Suche bleibt auf der Karte, andere Gebiete, Nachricht am Ende; `run` hält den PC wach | `tasks/chests.py`, `config`, `cli.py` | Tests, im Spiel noch offen |
 | 25.12., 21:50 | M | Kämpfe mit begrenzter Heldenzahl („Solo Crucible“) in `truhen` und `story` | `tasks/lineup.py`, `tasks/story.py`, `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |

@@ -275,3 +275,17 @@ def test_only_free_places_are_filled_beside_given_heroes(game, world, tmp_path):
     field = Given(game, {}, 2)
     lineup.arrange(game.bot(tmp_path))
     assert set(field.standing) == set(BEST[:3])
+
+
+def test_faction_with_few_ranked_heroes(world, game, tmp_path, monkeypatch):
+    """Lightbearer: nur drei stehen in der Rangliste, den Rest füllt fill_unlocked auf (26.12.2026)."""
+    field = world({})
+    ranked = [entry(n, "S", f"Lightbearer {ROLES[n]}") for n in ("Silven", "Valen", "Lucius")]
+    ranked += [entry(n, "S", f"Wilder {ROLES[n]}") for n in ("Hewynn", "Faramor")]
+    monkeypatch.setattr(lineup.formation, "own_heroes", lambda _bot, _mode=STAGES: ("heute", ranked))
+    lineup.arrange(game.bot(tmp_path), STAGES, "Lightbearer")
+    assert set(field.standing) == {"Silven", "Valen", "Lucius"}
+    field.toggle("Fay")
+    taps = len(game.taps)
+    lineup.arrange(game.bot(tmp_path), STAGES, "Lightbearer")  # steht schon, mit einem Helden mehr
+    assert len(game.taps) == taps
