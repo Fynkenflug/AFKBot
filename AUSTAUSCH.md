@@ -59,6 +59,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: Wir bauen die Türme (Legend Trial), Truhen pausieren
+Status: in Arbeit, wartet auf Bilder
+
+MarmeladenSoos möchte, dass der Bot die Türme spielt (Idee aus Aufgabe 10). Bitte nicht doppelt bauen. Die Truhen lassen wir erst einmal liegen, `truhen` bleibt außerhalb von `spielen` und Standardlauf. Im letzten Lauf (23:14 Uhr) gingen zwei Truhen auf, nach dem dritten Gegner fand er nicht zur Hauptansicht zurück und startete das Spiel neu.
+
+- **Frei** ab AFK Stage 166, wir sind bei 229.
+- **Tage** laut [talkandroid](https://www.talkandroid.com/88860-legend-trials-guide-afk-journey-afk2/): Light (Lightbearer) Mo, Fr, So. Will (Mauler) Di, Fr, So. Nature (Wilder) Mi, Sa, So. Eternity (Graveborn) Do, Sa, So. Der Bot richtet sich trotzdem danach, was im Spiel offen ist.
+- In jeden Turm dürfen nur Helden der Fraktion. Eine Niederlage kostet nichts. Ein Turm darf höchstens 10 Stockwerke vor den anderen liegen.
+- Als Belohnung gibt es Eicheln der Fraktion, dazu Einladungen und Hero Essence. Genau die Essence fehlt hier zum Leveln.
+- **Helden aus der Rangliste:** Wilder und Graveborn haben fünf, Mauler vier, Lightbearer drei. `lineup.arrange` braucht bisher fünf, das passen wir an.
+
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
 Status: läuft im Spiel, starke Gegner noch offen
 
@@ -1185,6 +1196,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 23:30 | M | Türme (Legend Trial) angemeldet, Truhen pausiert | `AUSTAUSCH.md` | nur Text |
 | 25.12., 22:35 | M | `truhen` ohne Zeitgrenze, Suche bleibt auf der Karte, andere Gebiete, Nachricht am Ende; `run` hält den PC wach | `tasks/chests.py`, `config`, `cli.py` | Tests, im Spiel noch offen |
 | 25.12., 21:50 | M | Kämpfe mit begrenzter Heldenzahl („Solo Crucible“) in `truhen` und `story` | `tasks/lineup.py`, `tasks/story.py`, `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 21:35 | M | `truhen` kämpft auf dem Kampffeld, das beim Hinlaufen aufgeht | `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
