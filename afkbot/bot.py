@@ -121,6 +121,10 @@ class Bot:
             )
         return Screen(image, self.reader(image))
 
+    def glance(self) -> Screen:
+        """Nur das Bild ohne Texterkennung. Das geht viel schneller, etwa beim Warten und Suchen."""
+        return Screen(self.device.screenshot())
+
     def tap(self, target: Line | tuple[int, int], wait: float = 1.5) -> None:
         x, y = (target.x, target.y) if isinstance(target, Line) else target
         self.device.tap(x, y)

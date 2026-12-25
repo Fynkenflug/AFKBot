@@ -11,8 +11,10 @@ GOLD, WHITE = (45, 180, 248), (232, 236, 240)
 
 
 def draw_chest(image, x, y):
-    cv2.rectangle(image, (x - 20, y - 15), (x + 20, y + 14), GOLD, -1)
-    cv2.circle(image, (x, y), 5, (70, 90, 60), -1)
+    """Wie im Spiel: Deckel, Fuge und Kasten, in der Mitte ein dunkles Schloss."""
+    cv2.rectangle(image, (x - 18, y - 14), (x + 18, y - 2), GOLD, -1)
+    cv2.rectangle(image, (x - 16, y + 1), (x + 16, y + 15), GOLD, -1)
+    cv2.circle(image, (x, y + 2), 6, (70, 90, 60), -1)
 
 
 class Map:
@@ -20,9 +22,10 @@ class Map:
 
     SIZE = (2400, 2600)
 
-    def __init__(self, game, places, me=(700, 900), blocked=()):
+    def __init__(self, game, places, me=(700, 900), blocked=(), short=()):
         self.game, self.places, self.me = game, list(places), me
-        self.blocked = blocked
+        self.blocked, self.short = blocked, list(short)  # short: bleibt ein Stück davor stehen
+        self.pushes = 0
         self.opened, self.shoes = [], []
         self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
         self.walk_until = -1.0
@@ -37,7 +40,7 @@ class Map:
         game.screenshot, game.tap, game.swipe = self.screenshot, self.touch, self.swipe
 
     def open_map(self):
-        self.game.state, self.knob, self.chosen = "map", 1162, None
+        self.game.state, self.chosen = "map", None
         self.view = self.clip(self.me[0] - 215, self.me[1] - 1050)
 
     def clip(self, x, y):
@@ -65,11 +68,15 @@ class Map:
         if game.state == "overview":
             if game.now < self.walk_until:
                 image[300:1000, 200:900] = int(game.now * 77) % 200 + 20
-            elif self.target and self.target not in self.blocked:
+            elif self.target and self.target not in (*self.blocked, *self.short):
                 cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+            if self.target in self.short:
+                x, y = chests.MINI_ME
+                cv2.rectangle(image, (x - 8, y - 50), (x + 8, y - 36), GOLD, -1)
         elif game.state == "map":
             x, y = self.view
             image[:] = self.ground[y : y + 1920, x : x + 1080]
+            cv2.rectangle(image, (19, 1723), (188, 1866), WHITE, -1)
             cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
             cv2.line(image, (1019, self.knob), (1019, 1170), WHITE, 9)
             cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
@@ -82,6 +89,10 @@ class Map:
 
     def swipe(self, x1, y1, x2, y2, _ms):
         if self.game.state != "map":
+            assert (x1, y1) == story.JOYSTICK and y2 < y1  # die Truhe liegt oben
+            self.pushes += 1
+            if self.pushes == 2:
+                self.short.clear()
             return
         if x1 == x2 == 1019 and abs(y1 - self.knob) < 20:
             self.knob = y2
@@ -91,6 +102,8 @@ class Map:
     def touch(self, x, y):
         if self.game.state != "map" or self.game.popup:
             self.tap(x, y)
+        elif abs(x - 104) < 60 and abs(y - 1794) < 60:
+            self.game.state, self.chosen = ("map", None) if self.chosen else ("overview", None)
         elif self.chosen:
             if abs(x - self.chosen[0] - 71) < 40 and abs(y - self.chosen[1] + 128) < 40:
                 self.shoes.append(self.target)
@@ -125,10 +138,10 @@ def test_chests_all_over_the_map_are_collected(game, tmp_path):
     assert game.state == "overview"
 
 
-def test_unreachable_chest_is_tried_only_once(game, tmp_path):
+def test_unreachable_chest_is_given_up(game, tmp_path):
     world = Map(game, [(800, 1000), (1000, 1300)], blocked=[(800, 1000)])
     notes = run(game, tmp_path, max_minuten=60)
-    assert world.shoes.count((800, 1000)) == 1
+    assert world.shoes.count((800, 1000)) == chests.MAX_TRIES
     assert world.opened == [(1000, 1300)]
     assert notes[0] == "1 Truhen geöffnet, 1 nicht"
 
@@ -176,8 +189,36 @@ def test_only_golden_chests_count():
     draw_chest(image, 409, 576)
     draw_chest(image, 1027, 1755)
     cv2.rectangle(image, (680, 765), (738, 805), (40, 60, 120), -1)
-    assert [p for p in chests.map_chests(Screen(image)) if p != (409, 576)] == []
-    assert len(chests.map_chests(Screen(image))) == 1
+    (found,) = chests.map_chests(Screen(image))
+    assert found == pytest.approx((409, 576), abs=2)
+
+
+def test_chests_close_together_with_sparkles_are_found():
+    """Golden Wheatshire: zwei Truhen überlappen sich, daneben Funkelsterne (25.12.2026)."""
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    draw_chest(image, 541, 769)
+    draw_chest(image, 569, 785)
+    for x, y in ((598, 770), (541, 803)):
+        cv2.fillPoly(image, [np.array([(x - 10, y), (x, y - 10), (x + 10, y), (x, y + 10)])], GOLD)
+    assert chests.map_chests(Screen(image))[0] == pytest.approx((541, 769), abs=2)
+
+
+def test_walks_the_last_steps_itself(game, tmp_path):
+    """Der Schuh ließ die Figur ein Stück vor den Truhen stehen (25.12.2026)."""
+    world = Map(game, [(800, 1000)], short=[(800, 1000)])
+    assert run(game, tmp_path)[0] == "1 Truhen geöffnet, 0 nicht"
+    assert world.pushes == 2
+
+
+def test_map_with_a_chosen_chest_is_closed_with_the_arrow(game, tmp_path):
+    """ "Zurück" half dort nicht, der Bot startete sogar das Spiel neu (25.12.2026)."""
+    world = Map(game, [(800, 1000)])
+    plain, back = game.read, game.back
+    shows = lambda line: not line.text.startswith("Plain Chest")  # noqa: E731
+    game.read = lambda image: [line for line in plain(image) if shows(line)]
+    game.back = lambda: None if game.state == "map" else back()
+    assert run(game, tmp_path)[0] == "0 Truhen geöffnet, 1 nicht"
+    assert game.state == "overview" and world.shoes == [] and game.starts == 0
 
 
 def test_shoe_is_the_right_button_and_needs_a_chest():
@@ -186,6 +227,11 @@ def test_shoe_is_the_right_button_and_needs_a_chest():
         cv2.circle(image, (x, 447), 57, WHITE, -1)
     assert chests.shoe(Screen(image, [Line("Plain Chest", 408, 699, 300)])) == pytest.approx(
         (480, 447), abs=2
+    )
+    # Große Gebietsnamen direkt am Knopf stören nicht.
+    cv2.rectangle(image, (530, 420), (640, 470), WHITE, -1)
+    assert chests.shoe(Screen(image, [Line("Plain Chest", 408, 699, 300)])) == pytest.approx(
+        (480, 447), abs=4
     )
     assert chests.shoe(Screen(image, [Line("Holistone", 408, 699, 300)])) is None
 
