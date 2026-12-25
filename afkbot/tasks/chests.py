@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
@@ -139,7 +140,10 @@ def zoom_knob(screen: Screen) -> int | None:
     top, bottom = SLIDER
     strip = screen.image[top:bottom, SLIDER_X - 9 : SLIDER_X + 10].min(axis=2) > 200
     rows = np.flatnonzero(strip.all(axis=1))
-    return top + int(rows.mean()) if len(rows) else None
+    # Der Punkt ist 25 Punkte hoch. Auf dem Kampffeld liegt dort der größere Knopf "Formations".
+    if not 12 <= len(rows) <= 36 or rows[-1] - rows[0] > 40:
+        return None
+    return top + int(rows.mean())
 
 
 def chest_icon(screen: Screen) -> bool:
@@ -169,6 +173,20 @@ def enemy_button(screen: Screen) -> bool:
     patch = cv2.cvtColor(screen.image[y - 45 : y + 46, x - 45 : x + 46], cv2.COLOR_BGR2HSV)
     orange = (patch[:, :, 0] > 5) & (patch[:, :, 0] < 22) & (patch[:, :, 1] > 130) & (patch[:, :, 2] > 170)
     return bool(orange.mean() > 0.1)
+
+
+def formation_shown(screen: Screen) -> bool:
+    """Das Kampffeld mit der Aufstellung und dem Knopf "Battle"."""
+    if screen.is_overview() or screen.find("Auto Battle"):
+        return False
+    button = screen.find("Battle", region=BATTLE_AREA)
+    return button is not None and len(screen.find_all("Lvl", contains=True)) >= 3
+
+
+def in_combat(screen: Screen) -> bool:
+    if screen.is_overview():
+        return False
+    return formation_shown(screen) or stages.in_battle(screen) or stages.is_defeat(screen)
 
 
 def enemy_way(screen: Screen) -> Point | None:
@@ -272,11 +290,23 @@ class View:
         return -shift[0], -shift[1]
 
 
+@dataclass
+class Tried:
+    """Eine Truhe, zu der der Bot schon gelaufen ist."""
+
+    around: np.ndarray  # die Karte drum herum
+    places: list[tuple[str, Point]] = field(default_factory=list)  # von wo aus sie wo zu sehen war
+    tries: int = 0
+    fights: int = 0
+    opened: bool = False
+
+
 class Hunt:
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
         self.end = bot.clock() + bot.config["truhen"]["max_minuten"] * 60
-        self.tried: list[list] = []  # Karte um jede versuchte Truhe und die Zahl der Versuche
+        self.tried: list[Tried] = []
+        self.me = ""  # eigene Position, wie sie auf der Karte steht
         self.opened = self.failures = self.fights = 0
         self.lost = self._again = False
 
@@ -284,20 +314,21 @@ class Hunt:
         limit = self.bot.config["truhen"]["anzahl"]
         while self.bot.clock() < self.end:
             self._open_map()
-            found = self._search()
-            if found is None:
+            chest = self._search()
+            if chest is None:
                 return (
                     "Zeit ist um"
                     if self.bot.clock() >= self.end
                     else "Keine weitere Truhe in der Nähe gefunden"
                 )
             fights = self.fights
-            if self._fetch(*found):
+            if self._fetch(*chest):
                 self.opened += 1
                 self.failures = 0
                 if limit and self.opened >= limit:
                     return "Eingestellte Anzahl erreicht"
             elif self.fights > fights and self._again:
+                self.failures = 0
                 log.info("Der Weg ist jetzt frei, laufe noch einmal zur Truhe.")
             else:
                 self.failures += 1
@@ -361,44 +392,59 @@ class Hunt:
         bot.save_debug("truhen_zoom")
         raise BotError("Die Karte lässt sich nicht zoomen")
 
-    def _search(self) -> tuple[Screen, Point] | None:
-        """Sucht Ausschnitt für Ausschnitt, bis eine neue Truhe zu sehen ist."""
+    def _search(self) -> tuple[Point, Tried] | None:
+        """Sucht Ausschnitt für Ausschnitt, bis eine Truhe zu sehen ist, die noch nicht erledigt ist."""
         view = View(self.bot)
+        self.me = self._position(view.screen)
         for x, y in spiral(RINGS):
             if not view.show((x * STEP_X, y * STEP_Y)):
                 continue
             for chest in map_chests(view.screen):
-                entry = self._known(view.screen, chest)
-                if entry is None or entry[1] < MAX_TRIES:
-                    return view.screen, chest
+                place = self.me, (chest[0] + view.here[0], chest[1] + view.here[1])
+                entry = self._known(view.screen, chest, place)
+                if entry.tries < MAX_TRIES:
+                    return chest, entry
             if self.bot.clock() >= self.end:
                 break
         self.bot.save_debug("truhen_ende", view.screen)
         return None
 
-    def _known(self, screen: Screen, chest: Point) -> list | None:
-        """Erkennt eine schon versuchte Truhe an der Karte drum herum, denn alle Truhen sehen gleich aus."""
+    def _position(self, screen: Screen) -> str:
+        """Unter der eigenen Figur steht zum Beispiel "390;142". Dafür genügt ein kleiner Ausschnitt."""
+        x, y = MIDDLE
+        lines = self.bot.reader(screen.image[y - 60 : y + 120, x - 200 : x + 200])
+        found = [ln.text for ln in lines if POSITION.match(ln.text.strip())]
+        return re.sub(r"\D+", ";", found[0].strip()) if found else ""
+
+    def _known(self, screen: Screen, chest: Point, place: tuple[str, Point]) -> Tried:
+        """Erkennt eine schon versuchte Truhe wieder, denn alle Truhen sehen gleich aus.
+
+        Entweder steht die Figur noch am selben Platz und die Truhe auch, oder die Karte drum herum
+        stimmt überein. Auf die Karte allein ist kein Verlass, weil sich dort Figuren bewegen.
+        """
         x, y = chest
         size = PATCH + 8
         around = _gray(screen)[y - size : y + size, x - size : x + size]
         mask = np.ones((2 * PATCH, 2 * PATCH), np.uint8)
         mask[PATCH - 28 : PATCH + 28, PATCH - 32 : PATCH + 32] = 0
         for entry in self.tried:
-            score = cv2.matchTemplate(around, entry[0], cv2.TM_CCOEFF_NORMED, mask=mask)
-            if np.nan_to_num(score, nan=0.0, posinf=0.0, neginf=0.0).max() > 0.8:
+            if place[0] and any(
+                me == place[0] and np.hypot(*np.subtract(at, place[1])) < 15 for me, at in entry.places
+            ):
                 return entry
-        return None
+            score = cv2.matchTemplate(around, entry.around, cv2.TM_CCOEFF_NORMED, mask=mask)
+            if np.nan_to_num(score, nan=0.0, posinf=0.0, neginf=0.0).max() > 0.8:
+                entry.places.append(place)
+                return entry
+        return Tried(around[8:-8, 8:-8].copy(), [place])
 
     # ---- Hinlaufen und öffnen ----
 
-    def _fetch(self, view: Screen, chest: Point) -> bool:
+    def _fetch(self, chest: Point, entry: Tried) -> bool:
         bot = self.bot
-        x, y = chest
-        entry = self._known(view, chest)
-        if entry is None:
-            entry = [_gray(view)[y - PATCH : y + PATCH, x - PATCH : x + PATCH], 0, 0]
+        if not any(entry is known for known in self.tried):
             self.tried.append(entry)
-        entry[1] += 1
+        entry.tries += 1
         self.lost = self._again = False
         bot.tap(chest, wait=1)
         for _ in range(3):
@@ -408,20 +454,21 @@ class Hunt:
             bot.sleep(0.5)
         if button is None or bot.price_near(screen, button):
             log.info("Bei der Truhe %s gibt es keinen Schuh.", chest)
-            entry[1] = MAX_TRIES
+            entry.tries = MAX_TRIES
             return False
         log.info("Laufe zur Truhe %s.", chest)
         bot.tap(button, wait=1)
         fights = self.fights
         if (self._arrive() or self._approach()) and self._open():
+            entry.opened = True
             return True
         # Ein gewonnener Kampf zählt nicht als Fehlversuch. Danach kommt dieselbe Truhe noch einmal dran.
-        entry[2] += self.fights - fights
-        self._again = self.fights > fights and not self.lost and entry[2] < MAX_FIGHTS
+        entry.fights += self.fights - fights
+        self._again = self.fights > fights and not self.lost and entry.fights < MAX_FIGHTS
         if self._again:
-            entry[1] -= 1
+            entry.tries -= 1
         elif self.lost:
-            entry[1] = MAX_TRIES
+            entry.tries = MAX_TRIES
         return False
 
     def _arrive(self) -> bool:
@@ -431,14 +478,17 @@ class Hunt:
         """
         bot = self.bot
         end = bot.clock() + MAX_WALK
-        still, last = 0, bot.glance()
+        still, rounds, last = 0, 0, bot.glance()
         while bot.clock() < end:
             bot.sleep(0.6)
             now = bot.glance()
             moving = change(last, now) > MOVING
             last = now
+            rounds += 1
             still = 0 if moving else still + 1
-            if still < 2:
+            # Wasser und Feuer bewegen sich immer. Deshalb zählt der Knopf sofort, und ab und zu
+            # liest der Bot die Texte auch dann, wenn das Bild noch nicht ruhig ist.
+            if still < 2 and rounds % 8 and not (usable(now) and chest_icon(now)):
                 continue
             screen = bot.look()
             if popup := screen.popup():
@@ -447,7 +497,7 @@ class Hunt:
                 still = 0
             elif can_open(screen):
                 return True
-            elif screen.is_overview() and (enemy_button(screen) or enemy_way(screen)):
+            elif in_combat(screen) or enemy_button(screen) or (still >= 2 and enemy_way(screen)):
                 return False  # erst kommt der Gegner dran
             elif still >= MAX_STANDING and (screen.is_overview() or on_map(screen)):
                 return False
@@ -469,7 +519,7 @@ class Hunt:
             screen = bot.look()
             if can_open(screen):
                 return True
-            if enemy_button(screen):
+            if enemy_button(screen) or in_combat(screen):
                 return self._fight(screen) and can_open(bot.look())
             if not screen.is_overview():
                 return False
@@ -499,7 +549,8 @@ class Hunt:
         log.info("Ein Gegner bewacht die Truhe, kämpfe.")
         if self.fights == 0:
             bot.save_debug("truhe_gegner", screen)
-        if not bot.tap_point(USE, "Battle Modes", wait=3):
+        # Kommt die Figur einem Gegner zu nahe, geht das Kampffeld von selbst auf (25.12.2026).
+        if screen.is_overview() and not bot.tap_point(USE, "Battle Modes", wait=3):
             return False
         end, self.waiting = bot.clock() + 2 * MAX_FIGHT, 0
         while bot.clock() < end and self.waiting < MAX_WAITING and not self.lost:
@@ -536,9 +587,9 @@ class Hunt:
 
     def _start_battle(self, screen: Screen) -> bool:
         """Auf dem Bildschirm mit der Aufstellung: bestes Team hinstellen und kämpfen."""
-        button = screen.find("Battle", region=BATTLE_AREA)
-        if button is None or screen.find("Auto Battle") or len(screen.find_all("Lvl", contains=True)) < 3:
+        if not formation_shown(screen):
             return False
+        button = screen.find("Battle", region=BATTLE_AREA)
         try:
             need_full_team(self.bot, screen)
         except Stuck as stop:
@@ -570,7 +621,8 @@ def run(bot: Bot) -> None:
         reason = hunt.run()
     finally:
         hunt.leave_map()
-        bot.note(f"{hunt.opened} Truhen geöffnet, {max(0, len(hunt.tried) - hunt.opened)} nicht")
+        closed = sum(not entry.opened for entry in hunt.tried)
+        bot.note(f"{hunt.opened} Truhen geöffnet, {closed} nicht")
         if hunt.fights:
             bot.note(f"{hunt.fights} Gegner davor besiegt")
     bot.goto_overview()

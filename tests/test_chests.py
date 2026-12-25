@@ -48,6 +48,7 @@ class Map:
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
         self.ground = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
+        self.attacked = False  # das Kampffeld geht beim Hinlaufen von selbst auf
         game.add("fight", FORMATION, {(633, 1789): self.fight})
         game.add(
             "won", [("Victory Rewards", 536, 1240), ("Tap to close", 540, 1770)], {(540, 1770): self.next}
@@ -104,7 +105,13 @@ class Map:
             self.draw_world(image)
         elif game.state == "map" and not game.popup:
             self.draw_map(image)
+        elif game.state == "fight":
+            self.draw_arrow(image)
+            cv2.circle(image, (1016, 1075), 46, WHITE, -1)  # "Formations"
         return image
+
+    def draw_arrow(self, image):
+        cv2.rectangle(image, (19, 1723), (188, 1866), WHITE, -1)
 
     def draw_world(self, image):
         ready = self.target and self.target not in (*self.blocked, *self.short)
@@ -122,7 +129,7 @@ class Map:
     def draw_map(self, image):
         x, y = self.view
         image[:] = self.ground[y : y + 1920, x : x + 1080]
-        cv2.rectangle(image, (19, 1723), (188, 1866), WHITE, -1)
+        self.draw_arrow(image)
         cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
         cv2.line(image, (1019, self.knob), (1019, 1170), WHITE, 9)
         cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
@@ -154,6 +161,8 @@ class Map:
                 self.shoes.append(self.target)
                 self.game.state, self.walk_until = "overview", self.game.now + 6
                 self.me = self.target
+                if self.attacked and self.target in self.guards:
+                    self.game.state = "fight"
         else:
             hit = [p for p in self.places if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30]
             self.target = hit[0]
@@ -338,3 +347,24 @@ def test_chest_far_away_on_the_minimap_is_another_one():
     x, y = chests.MINI_ME
     cv2.rectangle(image, (x + 82, y - 6), (x + 98, y + 8), GOLD, -1)
     assert np.hypot(*chests.minimap_chest(Screen(image))) > chests.MINI_NEAR
+
+
+def test_battlefield_that_opens_on_the_way_is_fought(game, tmp_path, monkeypatch):
+    """Der Bot hielt das Kampffeld für die Karte und schloss es fünfmal (25.12.2026)."""
+    monkeypatch.setattr(chests, "need_full_team", lambda *_: None)
+    world = Map(game, [(800, 1000)], guards={(800, 1000): "kampf"})
+    world.attacked = True
+    notes = run(game, tmp_path)
+    assert world.opened == [(800, 1000)]
+    assert notes[:2] == ["1 Truhen geöffnet, 0 nicht", "1 Gegner davor besiegt"]
+
+
+def test_same_chest_is_known_by_its_place(game, tmp_path):
+    hunt = chests.Hunt(game.bot(tmp_path))
+    ground = np.random.default_rng(2).integers(0, 255, (2, 1920, 1080, 3), np.uint8)
+    first = hunt._known(Screen(ground[0]), (612, 1027), ("395;179", (612, 1027)))
+    hunt.tried.append(first)
+    other = Screen(ground[1])
+    assert hunt._known(other, (612, 1027), ("395;179", (614, 1026))) is first
+    assert hunt._known(other, (612, 1027), ("395;179", (700, 1026))) is not first
+    assert hunt._known(other, (612, 1027), ("401;170", (612, 1027))) is not first

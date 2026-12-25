@@ -60,7 +60,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
-Status: gebaut, drei Truhen im Spiel geholt, Verbesserungen noch offen
+Status: läuft im Spiel, starke Gegner noch offen
 
 MarmeladenSoos hat einen einfachen Weg zu den Truhen gefunden, das bringt Material zum Leveln: Karte öffnen, etwas hineinzoomen, auf eine Truhe tippen, dann auf den Schuh. Die Figur läuft von selbst hin.
 
@@ -88,6 +88,7 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
   - Auf der kleinen Karte zählt nur noch eine Truhe direkt neben der Figur, sonst lief er zur falschen.
   - Braune Truhen mit Level und Kette („0/1“) lässt er weiter aus, davon fehlen Bilder.
   - Für beide Aufgaben heißen `need_full_team` und `fight_over` in `story.py` jetzt ohne Unterstrich.
+- **Fünfter Versuch (20:53 Uhr): 6 Truhen geöffnet, 8 Gegner besiegt.** Dann blieb er hängen: Vor stärkeren Gegnern geht das Kampffeld von selbst auf, sobald die Figur zu nahe kommt. Er hielt es für die Karte (gleicher Pfeil unten links) und schloss es fünfmal. Jetzt kämpft er dort. Außerdem erkennt er eine schon versuchte Truhe auch an ihrem Platz wieder, und bei bewegtem Wasser oder Feuer wartet er nicht mehr minutenlang.
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
@@ -1179,6 +1180,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 21:35 | M | `truhen` kämpft auf dem Kampffeld, das beim Hinlaufen aufgeht | `tasks/chests.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:45 | M | `truhen` besiegt Gegner vor der Truhe und läuft danach noch einmal hin | `tasks/chests.py`, `tasks/story.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:35 | M | `truhen` schneller und sicherer: Karte, Truhen und Schuh besser erkennen, letzte Schritte selbst gehen, Knöpfe von Figuren unterscheiden | `tasks/chests.py`, `bot.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:00 | M | `truhen` öffnet die Karte trotz „1st Purchase“ oben links | `bot.py`, `tasks/chests.py` | Tests |
