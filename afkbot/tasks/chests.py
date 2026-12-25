@@ -123,10 +123,27 @@ def zoom_knob(screen: Screen) -> int | None:
     return top + int(rows.mean()) if len(rows) else None
 
 
+def chest_icon(screen: Screen) -> bool:
+    """Auf dem Knopf ist eine Truhe: links und rechts gleich, mit heller Fuge zwischen Deckel und Kasten.
+
+    Figuren haben am selben Knopf andere Zeichen, zum Beispiel Karten und eine Flasche.
+    """
+    x, y = USE
+    rows, columns = np.mgrid[-60:61, -60:61]
+    dark = screen.image[y - 60 : y + 61, x - 60 : x + 61].max(axis=2) < 170
+    dark &= np.hypot(rows, columns) < 58
+    either = (dark | dark[:, ::-1]).sum()
+    if either < 1500 or (dark & dark[:, ::-1]).sum() < 0.65 * either:
+        return False
+    per_row = dark.sum(axis=1)
+    gap = per_row[58:74].min() <= 2
+    return bool(gap and per_row[30:58].max() > 40 and per_row[74:100].max() > 40)
+
+
 def can_open(screen: Screen) -> bool:
-    """Am Knopf einer Figur oder eines Gegners steht ein Text, an der Truhe nicht."""
+    """Am Knopf einer Figur oder eines Gegners steht meist ein Text, an der Truhe nicht."""
     label = screen.find_all("", region=USE_LABEL, contains=True)
-    return screen.is_overview() and usable(screen) and not label
+    return screen.is_overview() and usable(screen) and chest_icon(screen) and not label
 
 
 def _zoomed(screen: Screen) -> bool:

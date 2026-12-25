@@ -60,7 +60,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
-Status: gebaut, eine Truhe im Spiel geholt, Verbesserungen noch offen
+Status: gebaut, drei Truhen im Spiel geholt, Verbesserungen noch offen
 
 MarmeladenSoos hat einen einfachen Weg zu den Truhen gefunden, das bringt Material zum Leveln: Karte öffnen, etwas hineinzoomen, auf eine Truhe tippen, dann auf den Schuh. Die Figur läuft von selbst hin.
 
@@ -74,12 +74,13 @@ Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppe
 - Jede Truhe versucht er höchstens zweimal, nach fünf Fehlversuchen hintereinander hört er auf. Teleport zum Wegstein bestätigt er, alles mit Preis lehnt er ab.
 - Truhe, Schuh und Regler findet er auf den vier echten Bildern. Das Wischen und Laufen kennen bisher nur die Tests.
 - **Erster Versuch im Spiel (19:45 Uhr):** Er tippte die Karte nicht an, weil oben links „1st Purchase“ auf gleicher Höhe steht und als Preisschild zählte. Nur bei diesem einen Tipp zählt ein Preis jetzt bis 400 Punkte seitlich, sonst bleibt der Schutz, wie er ist (`tap_point(..., sideways=400)`).
-- **Zweiter und dritter Versuch (19:51 und 20:14 Uhr):** Eine Truhe in Holistone hat er allein gefunden und geöffnet. Danach hakte es an fünf Stellen, die jetzt behoben sind:
+- **Zweiter und dritter Versuch (19:51 und 20:14 Uhr):** Drei Truhen hat er allein gefunden und geöffnet, eine in Holistone und zwei in Golden Wheatshire. Danach hakte es an fünf Stellen, die jetzt behoben sind:
   - „Exploration Progress“ war nicht lesbar, weil ein Ortsname darüber lag. Die Karte erkennt er jetzt am Bild.
   - Truhen mit Funkelsternen und zwei Truhen übereinander übersah er. Jetzt zählt nur der goldene Deckel.
   - Neben dem großen Gebietsnamen „Vineclad Fields“ fand er den Schuh nicht. Jetzt sucht er den weißen Ring.
   - Mit ausgewählter Truhe schloss „Zurück“ die Karte nicht, er startete das Spiel neu. Jetzt nimmt er den Pfeil unten links.
   - Einmal blieb die Figur ein Stück vor zwei Truhen stehen. Dann geht er mit dem Steuerkreuz nach der kleinen Karte weiter.
+  - Den Knopf der Figur „Yalena“ (Karten und Flasche, ohne Text) hielt er für eine Truhe. Jetzt prüft er das Zeichen auf dem Knopf. `story` prüft das noch nicht.
   - Dazu ist er schneller: Beim Suchen und Laufen macht er nur Bilder ohne Texterkennung (`bot.glance()`).
 - In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
@@ -1172,7 +1173,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 25.12., 20:35 | M | `truhen` schneller und sicherer: Karte, Truhen und Schuh besser erkennen, letzte Schritte selbst gehen | `tasks/chests.py`, `bot.py` | Bilder und Tests, im Spiel noch offen |
+| 25.12., 20:35 | M | `truhen` schneller und sicherer: Karte, Truhen und Schuh besser erkennen, letzte Schritte selbst gehen, Knöpfe von Figuren unterscheiden | `tasks/chests.py`, `bot.py` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 20:00 | M | `truhen` öffnet die Karte trotz „1st Purchase“ oben links | `bot.py`, `tasks/chests.py` | Tests |
 | 25.12., 19:55 | M | Neue Aufgabe `truhen`: Karte absuchen, mit dem Schuh hinlaufen, öffnen | `tasks/chests.py`, `config`, `truhen.bat`, `README.md` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 19:45 | M | Truhensammeln über die Karte angemeldet | `AUSTAUSCH.md` | nur Text |

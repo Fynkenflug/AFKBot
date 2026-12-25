@@ -17,6 +17,18 @@ def draw_chest(image, x, y):
     cv2.circle(image, (x, y + 2), 6, (70, 90, 60), -1)
 
 
+def draw_button(image, chest=True):
+    x, y = story.USE
+    cv2.circle(image, (x, y), 82, (225, 230, 232), -1)
+    dark = (70, 75, 85)
+    if chest:
+        cv2.rectangle(image, (x - 38, y - 28), (x + 38, y + 3), dark, -1)
+        cv2.rectangle(image, (x - 30, y + 10), (x + 30, y + 37), dark, -1)
+    else:
+        cv2.rectangle(image, (x - 40, y - 30), (x - 5, y + 30), dark, -1)
+        cv2.circle(image, (x + 28, y + 18), 14, dark, -1)
+
+
 class Map:
     """Eine Karte von 2400 x 2600. Der Ausschnitt lässt sich verschieben, am Rand geht es nicht weiter."""
 
@@ -69,7 +81,7 @@ class Map:
             if game.now < self.walk_until:
                 image[300:1000, 200:900] = int(game.now * 77) % 200 + 20
             elif self.target and self.target not in (*self.blocked, *self.short):
-                cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+                draw_button(image)
             if self.target in self.short:
                 x, y = chests.MINI_ME
                 cv2.rectangle(image, (x - 8, y - 50), (x + 8, y - 36), GOLD, -1)
@@ -249,3 +261,13 @@ def test_price_next_to_the_minimap_still_stops_the_bot(game, tmp_path):
     with pytest.raises(BotError):
         run(game, tmp_path)
     assert not [t for t in game.taps if abs(t[1] - chests.MINIMAP[0]) < 60 and t[2] < 300]
+
+
+def test_button_of_a_person_is_no_chest():
+    """Bei Yalena stand ein Knopf mit Karten und Flasche ohne Text (25.12.2026)."""
+    for chest in (True, False):
+        image = np.full((1920, 1080, 3), 60, np.uint8)
+        draw_button(image, chest)
+        overview = Screen(image, [Line(t, x, y, x - 50) for t, x, y in OVERVIEW])
+        assert story.usable(overview)
+        assert chests.can_open(overview) is chest
