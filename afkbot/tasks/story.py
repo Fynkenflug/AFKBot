@@ -230,7 +230,8 @@ class Story:
         if must_hold(self.bot.look()):
             self.bot.save_debug("story_halten")
         else:
-            self.idle = 0
+            # Es können mehrere sein, etwa verdorbene Pflanzen in "Whispering Woods".
+            self.idle = self.holds = 0
         return True
 
     def _search_around(self) -> bool:

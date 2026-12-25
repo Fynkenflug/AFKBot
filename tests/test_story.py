@@ -635,3 +635,36 @@ def test_looks_around_before_giving_up(game, tmp_path):
     assert run(game, tmp_path)[0].startswith("Story: 1 Schritte")
     assert moves[:2] == story.AROUND[:2]
     assert len(moves) == 2 + len(story.AROUND)  # je Aufgabe nur einmal
+
+
+def test_several_plants_are_cleansed_one_after_another(game, tmp_path):
+    """Clear out Corruption: Jede geschaffte Pflanze zählt neu, auch wenn der Text gleich bleibt."""
+    world = World(game, ["nichts"])
+    plants, holds = [5], []
+
+    def swipe(x1, y1, x2, y2, ms):
+        if (x1, y1) == (x2, y2) == story.USE:
+            holds.append(ms)
+            plants[0] -= 1
+            world.at_goal = False
+
+    def button():
+        # Nach jeder Pflanze muss die Figur erst mit "Track" zur nächsten laufen.
+        return plants[0] and world.at_goal and game.state == "overview" and not game.popup
+
+    def track():
+        world.at_goal = True
+        world.walk_until = game.now + 5
+
+    shot = game.screenshot
+
+    def screenshot():
+        image = shot()
+        if button():
+            cv2.circle(image, story.USE, 82, (50, 180, 240), -1)
+        return image
+
+    game.screens["overview"]["actions"][story.TRACK] = track
+    game.swipe, game.screenshot = swipe, screenshot
+    run(game, tmp_path)
+    assert holds == [4000] * 5

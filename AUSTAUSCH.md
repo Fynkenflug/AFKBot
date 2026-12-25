@@ -63,6 +63,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 Status: offen, im Spiel noch nicht getestet
 
 - **„TAP & HOLD“:** Bei „Fix Merlin's Seal (0/1)“ steht über der Stelle von `USE` ein goldener Knopf. Der Bot hält ihn 4, dann 7, dann 10 Sekunden. Er erkennt ihn am Text oder an der Farbe (1,0, alle anderen Bilder höchstens 0,45). Laut Guide kommt das auch in „Source of Magic“ und „Whispering Woods“ vor.
+- **„Whispering Woods“ gegen einen Guide geprüft** (talkandroid.com, Mai 2024): Gespräche, Kämpfe, Hypofiend (braucht Resonance Level 45 und AFK Stage 125) und einmal Halten, kein eigenes Rätsel. Damit mehrere Pflanzen hintereinander gehen, zählt jede geschaffte neu.
 - **Umsehen:** Bringt „Track“ nichts, geht der Bot einmal je Aufgabe ein Stück in alle vier Richtungen und benutzt, was dabei auftaucht. Erst dann ruft er um Hilfe.
 - **Lauf seit 01:07 Uhr:** In „Merlin's Ward“ 12 Schritte und 7 Siege ohne Hilfe.
 - **Ideen für später:** Hebel und Lichträtsel mit bekannter Lösung selbst lösen. Wer an einem Rätsel hängt, schreibt bitte Aufgabe und Lösung hierher, das Bild liegt im Ordner debug.
@@ -1118,6 +1119,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 02:25 | M | `story` hält beliebig viele Knöpfe nacheinander gedrückt | `tasks/story.py` | Test |
 | 25.12., 02:20 | M | `story` hält „TAP & HOLD“ gedrückt und sieht sich um, bevor sie aufgibt | `tasks/story.py` | echtes Bild und Tests |
 | 25.12., 02:05 | M | Vorgegebene Helden bleiben im Team, `story` wartet auf „Track“, Zwischenszenen werden übersprungen | `tasks/lineup.py`, `tasks/story.py`, `team.py`, `bot.py` | echte Bilder und Tests |
 | 24.12., 20:55 | M | `leveln` bestätigt die Upgrade-Seite, erkennt den grauen Knopf und hört ohne Fortschritt auf | `tasks/heroes.py` | echte Bilder und Tests |
