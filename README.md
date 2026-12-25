@@ -64,7 +64,7 @@ Mit `auto_battle = true` im selben Abschnitt tippt der Bot auf „Auto Battle“
 
 ## Autonom laufen lassen
 
-1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert.
+1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert. `spielen.bat` meldet sich dann sofort mit Bild, wenn der Bot Hilfe braucht, und schickt am Ende einen kurzen Bericht.
 2. **Ausprobieren:** BlueStacks schließen und `auto.bat` starten. Der Bot startet BlueStacks und das Spiel, erledigt alle Aufgaben, schickt den Bericht und schließt BlueStacks wieder.
 3. **Täglich starten:** `zeitplan.bat` starten und eine Uhrzeit eingeben. Mit `aus` schaltet ihr den Zeitplan wieder ab.
 

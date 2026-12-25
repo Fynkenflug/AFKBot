@@ -343,7 +343,7 @@ class Story:
 
     def _read_quest(self, screen: Screen) -> None:
         text = quest_text(screen)
-        if text and text != self.quest:
+        if text and quest_key(text) != quest_key(self.quest):
             if self.quest:
                 self.steps += 1
             self.quest, self.events, self.idle, self.approaches, self.items = text, 0, 0, 0, 0
@@ -370,6 +370,12 @@ class Story:
 
 def _ready(screen: Screen) -> bool:
     return not screen.is_overview() or screen.find("Track", region=TRACK_AREA) is not None
+
+
+def quest_key(quest: tuple[str, ...]) -> tuple[str, str]:
+    """Gleicht Lesefehler aus: "(0/" und "(0/1)" oder fehlende Leerzeichen sind dieselbe Aufgabe."""
+    text = " ".join(quest).lower()
+    return re.sub(r"[^a-z]", "", text), ",".join(re.findall(r"(\d+)\s*/", text))
 
 
 def solution(quest: tuple[str, ...]) -> str:
@@ -559,7 +565,7 @@ def run(bot: Bot) -> None:
     except Stuck as stop:
         bot.stay = True
         reason = f"{stop}. {CALL_FOR_HELP}, Bild siehe Ordner debug"
-        bot.save_debug("story")
+        bot.picture = bot.save_debug("story")
     bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")
     if story.chests:
         bot.note(f"{story.chests} Mal eine Truhe angetippt")

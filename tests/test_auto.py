@@ -359,3 +359,22 @@ def test_old_debug_files_are_removed(tmp_path):
     os.utime(other, (1, 1))
     auto_module.clean_debug(tmp_path)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["20261222-000000-1_x.png", "notiz.png"]
+
+
+def test_notify_needs_setup_and_never_stops_the_game(tmp_path, monkeypatch, caplog):
+    sent = []
+    monkeypatch.setattr(discord, "send", lambda url, text, files: sent.append((text, files)))
+    discord.notify(tmp_path, "Hilfe", [])
+    assert sent == []  # noch nicht eingerichtet
+    discord.save_url(tmp_path, URL)
+    discord.notify(tmp_path, "x" * 5000, [tmp_path / "gibt-es-nicht.png"])
+    assert len(sent[0][0]) == discord.MAX_TEXT
+    assert sent[0][1] == []
+
+    def offline(*_):
+        raise discord.DiscordError("Discord ist nicht erreichbar.")
+
+    monkeypatch.setattr(discord, "send", offline)
+    discord.notify(tmp_path, "Hilfe", [])
+    assert "nicht erreichbar" in caplog.text
+    assert URL not in caplog.text

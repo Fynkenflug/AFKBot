@@ -668,3 +668,19 @@ def test_several_plants_are_cleansed_one_after_another(game, tmp_path):
     game.swipe, game.screenshot = swipe, screenshot
     run(game, tmp_path)
     assert holds == [4000] * 5
+
+
+def test_reading_errors_are_not_a_new_quest():
+    """Lesefehler aus dem Lauf vom 25.12.2026, dadurch fing das Zählen immer wieder von vorn an."""
+    base = ("Starter Story", "Whispering Woods", "Explore Human Camp (0/1)")
+    for text in ("Explore Human Camp (0/", "Explore Human Camp (0/)", "Explore HumanCamp (0/1)"):
+        assert story.quest_key((*base[:2], text)) == story.quest_key(base)
+    assert story.quest_key(("The Bay Twigs (1/3)",)) != story.quest_key(("The Bay Twigs(2/3)",))
+    assert story.quest_key(("Talk to Lyca (0/1)",)) != story.quest_key(base)
+
+
+def test_picture_is_kept_for_the_call_for_help(game, tmp_path):
+    World(game, ["nichts"])
+    bot = game.bot(tmp_path)
+    story.run(bot)
+    assert bot.picture.name.endswith("_story.png")

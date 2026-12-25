@@ -42,8 +42,8 @@ def script(game, tmp_path, monkeypatch):
 
     (tmp_path / "helden.json").write_text(json.dumps({"gescannt": time.time() - 60, "helden": []}))
 
-    def run(minutes=60):
-        path = play.run(lambda: game.bot(tmp_path), tmp_path, minutes, clock=lambda: game.now)
+    def run(minutes=60, **options):
+        path = play.run(lambda: game.bot(tmp_path), tmp_path, minutes, clock=lambda: game.now, **options)
         return path.read_text(encoding="utf-8")
 
     return prepare, run, done
@@ -128,3 +128,36 @@ def test_missing_hero_list_is_scanned_first(script, tmp_path):
     (tmp_path / "helden.json").unlink()
     run()
     assert done[: len(play.FIRST) + 2] == [*play.FIRST, "helden_scan", "leveln"]
+
+
+def test_asks_for_help_at_once_but_only_once(script):
+    prepare, run, done = script
+    prepare(story=[(1, True), (0, True)], stages=[1, 0], levels=[0, 0], minutes=1)
+    messages = []
+    run(notify=lambda text, files: messages.append((len(done), text)))
+    when, first = messages[0]
+    assert done[when - 1] == "story"  # sofort, nicht erst am Ende
+    assert "braucht Hilfe" in first and "Rätsel" in first
+    assert len(messages) == 2
+    assert "AFKBot ist fertig" in messages[1][1]
+    assert "- Rätsel" in messages[1][1]
+    assert "Ablauf" not in messages[1][1]
+
+
+def test_error_is_reported_with_picture(script):
+    prepare, run, _ = script
+    prepare(story=[BotError("Knopf fehlt")] * 2, stages=[], minutes=1)
+    messages = []
+    run(notify=lambda text, files: messages.append((text, files)))
+    assert "Knopf fehlt" in messages[0][0]
+    assert messages[0][1][0].suffix == ".png"
+
+
+def test_no_message_after_ctrl_c(script):
+    prepare, run, _ = script
+    prepare(story=[], stages=[])
+    TASKS["story"] = ("story", lambda bot: (_ for _ in ()).throw(KeyboardInterrupt()))
+    messages = []
+    with pytest.raises(KeyboardInterrupt):
+        run(notify=lambda text, files: messages.append(text))
+    assert messages == []

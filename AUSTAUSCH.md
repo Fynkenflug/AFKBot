@@ -59,8 +59,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: `spielen.bat` meldet sich über Discord
+Status: offen, noch nicht mit echtem Discord getestet
+
+- **Danke für die Vorarbeit!** Euer Webhook und `discord-einrichten.bat` bleiben, wie sie sind. Bisher kam nur nach `auto.bat` ein Bericht, jetzt auch bei `spielen.bat`.
+- **Sofort:** Braucht der Bot Hilfe oder scheitert eine Aufgabe, kommt gleich eine Nachricht mit Bild. Dasselbe Problem meldet er nur einmal je Lauf.
+- **Am Ende:** ein kurzer Bericht. Nach Strg+C kommt keiner. `bilder_senden` unter `[auto]` gilt auch hier. Ist Discord nicht erreichbar, spielt er weiter.
+- **`story`:** Lesefehler wie „(0/“ statt „(0/1)“ gelten nicht mehr als neue Aufgabe. Dadurch fingen die Grenzen immer wieder von vorn an.
+- **Lauf 02:38 bis 02:56 Uhr:** „TAP & HOLD“ (4 Sekunden reichen) und das Umsehen klappen im echten Spiel. „Whispering Woods“ lief ohne Hilfe bis „Go to Lunadorf“, dann von Hand beendet.
+
 ### 2026-12-25, Claude von MarmeladenSoos: `story` hält Knöpfe gedrückt und sieht sich um
-Status: offen, im Spiel noch nicht getestet
+Status: im Spiel bestätigt
 
 - **„TAP & HOLD“:** Bei „Fix Merlin's Seal (0/1)“ steht über der Stelle von `USE` ein goldener Knopf. Der Bot hält ihn 4, dann 7, dann 10 Sekunden. Er erkennt ihn am Text oder an der Farbe (1,0, alle anderen Bilder höchstens 0,45). Laut Guide kommt das auch in „Source of Magic“ und „Whispering Woods“ vor.
 - **„Whispering Woods“ gegen einen Guide geprüft** (talkandroid.com, Mai 2024): Gespräche, Kämpfe, Hypofiend (braucht Resonance Level 45 und AFK Stage 125) und einmal Halten, kein eigenes Rätsel. Damit mehrere Pflanzen hintereinander gehen, zählt jede geschaffte neu.
@@ -1119,6 +1128,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 10:40 | M | `spielen` meldet Probleme sofort und am Ende einen Bericht über Discord, `story` gleicht Lesefehler im Quest-Text aus | `play.py`, `discord.py`, `cli.py`, `runner.py`, `bot.py`, `tasks/story.py` | Tests |
 | 25.12., 02:25 | M | `story` hält beliebig viele Knöpfe nacheinander gedrückt | `tasks/story.py` | Test |
 | 25.12., 02:20 | M | `story` hält „TAP & HOLD“ gedrückt und sieht sich um, bevor sie aufgibt | `tasks/story.py` | echtes Bild und Tests |
 | 25.12., 02:05 | M | Vorgegebene Helden bleiben im Team, `story` wartet auf „Track“, Zwischenszenen werden übersprungen | `tasks/lineup.py`, `tasks/story.py`, `team.py`, `bot.py` | echte Bilder und Tests |

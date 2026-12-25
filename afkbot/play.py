@@ -4,6 +4,8 @@ Erst holt er ab, was bereitliegt, auch alle Geschenke in der Hauptansicht, dann 
 Kommt er dort nicht weiter, versucht er die AFK Stages und danach die Story noch einmal. Bringt
 beides nichts mehr, hört er auf und schreibt ein Zeugnis. Vor dem Kämpfen levelt er die Helden, das verbraucht Gold und Erfahrung. Ausrüsten
 ist nicht dabei und die Arena erst, wenn sie im Spiel getestet ist.
+
+Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from pathlib import Path
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
 from .tasks import TASKS, roster
-from .tasks.story import CALL_FOR_HELP
+from .tasks.story import CALL_FOR_HELP, quest_key
 
 log = logging.getLogger("afkbot")
 
@@ -33,6 +35,12 @@ STAGES = r"(\d+) Stages geschafft"
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "beschwoeren")
 LAST = ("quests",)
 MAX_ROUNDS = 5
+
+Notify = Callable[[str, list[Path]], None]  # Text und Bilder
+
+
+def silent(_text: str, _files: list[Path]) -> None:
+    """Ohne Discord bleibt alles im Spielbericht."""
 
 
 @dataclass
@@ -53,6 +61,13 @@ class Step:
             return "GESPERRT"
         return "HÄNGT" if self.stuck else "OK"
 
+    @property
+    def problem(self) -> str:
+        """Wobei er Hilfe braucht, sonst nichts."""
+        if self.grade not in ("FEHLER", "HÄNGT"):
+            return ""
+        return self.result.error or self.result.notes[-1]
+
     def count(self, pattern: str) -> int:
         """Eine Zahl aus den Meldungen, zum Beispiel wie viele Schritte die Story weiterging."""
         found = re.search(pattern, "\n".join(self.result.notes))
@@ -65,6 +80,8 @@ class Game:
     max_seconds: float
     clock: Callable[[], float] = time.monotonic
     scan_due: bool = False  # der letzte helden_scan ist zu alt oder fehlt
+    notify: Notify = silent
+    told: set = field(default_factory=set)
     steps: list[Step] = field(default_factory=list)
     end_reason: str = "Test abgebrochen"
 
@@ -85,7 +102,22 @@ class Game:
         result = run.results.get(name) or Result(name, False, error=run.aborted or "nicht gestartet")
         step = Step(result, (self.clock() - begin) / 60, why)
         self.steps.append(step)
+        self._tell(step)
         return step
+
+    def _tell(self, step: Step) -> None:
+        """Meldet ein Problem sofort, dasselbe aber nur einmal je Lauf."""
+        if not step.problem:
+            return
+        where = next((n for n in step.result.notes if n.startswith("Stand: ")), "")
+        key = (step.result.name, step.problem, quest_key((where,)))
+        if key in self.told:
+            return
+        self.told.add(key)
+        lines = [f"**AFKBot braucht Hilfe:** {TASKS[step.result.name][0]}", step.problem, where]
+        lines.append("Er versucht inzwischen etwas anderes.")
+        picture = step.result.picture
+        self.notify("\n".join(filter(None, lines)), [picture] if picture else [])
 
     def play(self) -> None:
         for name in FIRST:
@@ -147,10 +179,17 @@ def report(game: Game) -> str:
             f"[{step.grade}] {TASKS[step.result.name][0]} ({step.minutes:.0f} Min.), weil {step.why}"
         )
         lines += [f"    {text}" for text in filter(None, [step.result.error, *step.result.notes])]
-    problems = [s.result.error or s.result.notes[-1] for s in game.steps if s.grade in ("FEHLER", "HÄNGT")]
+    problems = [s.problem for s in game.steps if s.problem]
     lines += ["", "Hier brauchte er Hilfe:"]
     lines += [f"- {text}" for text in dict.fromkeys(problems)] or ["- nirgends"]
     return "\n".join(lines) + "\n"
+
+
+def summary(text: str) -> str:
+    """Kurzer Bericht fürs Handy, ohne den Ablauf."""
+    head, _, rest = text.partition("\n\nAblauf:")
+    needed = rest[rest.index("Hier brauchte er Hilfe:") :]
+    return f"**AFKBot ist fertig**\n{head}\n\n{needed}"
 
 
 def settings(config: dict) -> dict:
@@ -163,14 +202,27 @@ def settings(config: dict) -> dict:
 
 
 def run(
-    connect: Callable[[], Bot], root: Path, max_minutes: float, clock=time.monotonic, scan_days: int = 7
+    connect: Callable[[], Bot],
+    root: Path,
+    max_minutes: float,
+    clock=time.monotonic,
+    scan_days: int = 7,
+    notify: Notify = silent,
 ) -> Path:
-    game = Game(connect, max_minutes * 60, clock, scan_due=not roster.is_fresh(root, scan_days))
+    game = Game(
+        connect, max_minutes * 60, clock, scan_due=not roster.is_fresh(root, scan_days), notify=notify
+    )
+    by_hand = False
     path = root / FILE
     try:
         game.play()
+    except KeyboardInterrupt:
+        by_hand = True
+        raise
     finally:  # auch nach Strg+C soll das Zeugnis geschrieben werden
         text = report(game)
         path.write_text(text, encoding="utf-8")
         log.info("%s", text)
+        if not by_hand:  # wer selbst abbricht, sitzt davor
+            notify(summary(text), [])
     return path
