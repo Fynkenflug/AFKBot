@@ -60,11 +60,20 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
-Status: in Arbeit
+Status: gebaut, im Spiel noch nicht getestet
 
 MarmeladenSoos hat einen einfachen Weg zu den Truhen gefunden, das bringt Material zum Leveln: Karte öffnen, etwas hineinzoomen, auf eine Truhe tippen, dann auf den Schuh. Die Figur läuft von selbst hin.
 
-Wir bauen das als eigene Aufgabe und probieren es zuerst auf der ersten Karte. Es fehlen noch Bilder von Karte, Truhe und Schuh, am Code ist noch nichts geändert. Bitte nicht doppelt bauen.
+Wir bauen das als eigene Aufgabe und probieren es zuerst auf der ersten Karte. Bitte nicht doppelt bauen.
+
+Die Bilder sind da und die Aufgabe `truhen` ist gebaut (`tasks/chests.py`, Doppelklick auf `truhen.bat`):
+
+- Er öffnet die Karte, schiebt die eigene Figur in die Mitte und zieht den Regler rechts auf y = 891. Ungezoomt zeigt die Karte die goldenen Truhen nicht.
+- Weil gezoomt nur ein Teil zu sehen ist, sucht er von der Figur aus Runde um Runde weiter außen. Wie weit sich die Karte verschoben hat, misst er am Bild. So merkt er auch den Rand.
+- Goldene Truhe, dann der Schuh. Braune Truhen mit Level sind Gegner und zählen nicht.
+- Jede Truhe versucht er nur einmal, nach drei Fehlversuchen hintereinander hört er auf. Teleport zum Wegstein bestätigt er, alles mit Preis lehnt er ab.
+- Truhe, Schuh und Regler findet er auf den vier echten Bildern. Das Wischen und Laufen kennen bisher nur die Tests.
+- In `spielen` und im Standardlauf ist sie noch nicht. Das kommt erst, wenn sie im Spiel geklappt hat.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Zwei Quests ohne Hilfe, jetzt sperrt eine Wartezeit
 Status: offen
@@ -1155,6 +1164,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 19:55 | M | Neue Aufgabe `truhen`: Karte absuchen, mit dem Schuh hinlaufen, öffnen | `tasks/chests.py`, `config`, `truhen.bat`, `README.md` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 19:45 | M | Truhensammeln über die Karte angemeldet | `AUSTAUSCH.md` | nur Text |
 | 25.12., 19:35 | M | `story` nennt die Wartezeit gesperrter Gebiete und schließt „Cairn Posting“, `spielen` wiederholt die Story dann nicht | `tasks/story.py`, `play.py` | Tests |
 | 25.12., 10:55 | M | Feste Helden am Schild „Ally“ erkennen, `story` kämpft notfalls mit dem alten Team, `leveln` schließt neue Fähigkeiten | `tasks/lineup.py`, `tasks/story.py`, `tasks/heroes.py` | echte Bilder und Tests |

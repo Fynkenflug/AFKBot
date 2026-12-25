@@ -1,0 +1,195 @@
+import cv2
+import numpy as np
+import pytest
+from fake_game import OVERVIEW
+
+from afkbot.tasks import TASKS, chests, story
+from afkbot.vision import Line, Screen
+
+GOLD, WHITE = (45, 180, 248), (232, 236, 240)
+
+
+def draw_chest(image, x, y):
+    cv2.rectangle(image, (x - 20, y - 15), (x + 20, y + 14), GOLD, -1)
+    cv2.circle(image, (x, y), 5, (70, 90, 60), -1)
+
+
+class Map:
+    """Eine Karte von 2400 x 2600. Der Ausschnitt lässt sich verschieben, am Rand geht es nicht weiter."""
+
+    SIZE = (2400, 2600)
+
+    def __init__(self, game, places, me=(700, 900), blocked=()):
+        self.game, self.places, self.me = game, list(places), me
+        self.blocked = blocked
+        self.opened, self.shoes = [], []
+        self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
+        self.walk_until = -1.0
+        noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
+        self.ground = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
+        actions = {chests.MINIMAP: self.open_map, story.USE: self.use}
+        game.add("overview", [*OVERVIEW], actions)
+        game.add("map", [])
+        game.screens["map"]["texts"] = self.texts
+        game.add("reward", [("Tap to close", 540, 1770)], {(540, 1770): "overview"})
+        self.plain, self.tap = game.screenshot, game.tap
+        game.screenshot, game.tap, game.swipe = self.screenshot, self.touch, self.swipe
+
+    def open_map(self):
+        self.game.state, self.knob, self.chosen = "map", 1162, None
+        self.view = self.clip(self.me[0] - 215, self.me[1] - 1050)
+
+    def clip(self, x, y):
+        return min(max(x, 0), self.SIZE[0] - 1080), min(max(y, 0), self.SIZE[1] - 1920)
+
+    def zoomed(self):
+        return abs(self.knob - chests.ZOOM) < 60
+
+    def shown(self, place):
+        return place[0] - self.view[0], place[1] - self.view[1]
+
+    def texts(self):
+        lines = [("Holistone", 215, 65), ("Exploration Progress 47%", 268, 145)]
+        if not self.zoomed():
+            x, y = self.shown(self.me)
+            lines.append(("266;154", x, y + 40))
+        if self.chosen:
+            lines.append(("Plain Chest", self.chosen[0], self.chosen[1] + 125))
+        return lines
+
+    def screenshot(self):
+        image, game = self.plain(), self.game
+        if game.popup:
+            return image
+        if game.state == "overview":
+            if game.now < self.walk_until:
+                image[300:1000, 200:900] = int(game.now * 77) % 200 + 20
+            elif self.target and self.target not in self.blocked:
+                cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+        elif game.state == "map":
+            x, y = self.view
+            image[:] = self.ground[y : y + 1920, x : x + 1080]
+            cv2.line(image, (1019, 600), (1019, 1170), (90, 90, 90), 9)
+            cv2.line(image, (1019, self.knob), (1019, 1170), WHITE, 9)
+            cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
+            for place in self.places if self.zoomed() else ():
+                draw_chest(image, *self.shown(place))
+            if self.chosen:
+                for side in (-71, 71):
+                    cv2.circle(image, (self.chosen[0] + side, self.chosen[1] - 128), 57, WHITE, -1)
+        return image
+
+    def swipe(self, x1, y1, x2, y2, _ms):
+        if self.game.state != "map":
+            return
+        if x1 == x2 == 1019 and abs(y1 - self.knob) < 20:
+            self.knob = y2
+        else:
+            self.view = self.clip(self.view[0] + x1 - x2, self.view[1] + y1 - y2)
+
+    def touch(self, x, y):
+        if self.game.state != "map" or self.game.popup:
+            self.tap(x, y)
+        elif self.chosen:
+            if abs(x - self.chosen[0] - 71) < 40 and abs(y - self.chosen[1] + 128) < 40:
+                self.shoes.append(self.target)
+                self.game.state, self.walk_until = "overview", self.game.now + 6
+                self.me = self.target
+        else:
+            hit = [p for p in self.places if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30]
+            self.target = hit[0]
+            self.chosen = (x, y)
+
+    def use(self):
+        if self.target and self.target not in self.blocked:
+            self.places.remove(self.target)
+            self.opened.append(self.target)
+            self.target = None
+            self.game.state = "reward"
+
+
+def run(game, tmp_path, **options):
+    bot = game.bot(tmp_path, truhen=options)
+    TASKS["truhen"][1](bot)
+    return bot.notes
+
+
+def test_chests_all_over_the_map_are_collected(game, tmp_path):
+    places = [(800, 1000), (2150, 1100), (300, 2050)]
+    world = Map(game, places)
+    notes = run(game, tmp_path, max_minuten=60)
+    assert sorted(world.opened) == sorted(places)
+    assert world.opened[0] == (800, 1000)  # die nächste zuerst
+    assert notes == ["3 Truhen geöffnet, 0 nicht", "Keine weitere Truhe in der Nähe gefunden"]
+    assert game.state == "overview"
+
+
+def test_unreachable_chest_is_tried_only_once(game, tmp_path):
+    world = Map(game, [(800, 1000), (1000, 1300)], blocked=[(800, 1000)])
+    notes = run(game, tmp_path, max_minuten=60)
+    assert world.shoes.count((800, 1000)) == 1
+    assert world.opened == [(1000, 1300)]
+    assert notes[0] == "1 Truhen geöffnet, 1 nicht"
+
+
+def test_limit_and_time(game, tmp_path):
+    world = Map(game, [(800, 1000), (1000, 1300)])
+    assert run(game, tmp_path, anzahl=1)[-1] == "Eingestellte Anzahl erreicht"
+    assert len(world.opened) == 1
+    assert run(game, tmp_path, max_minuten=0)[-1] == "Zeit ist um"
+
+
+def test_teleport_is_confirmed(game, tmp_path):
+    world = Map(game, [(800, 1000)])
+    plain = world.touch
+
+    def touch(x, y):
+        walking = game.state == "map" and world.chosen
+        plain(x, y)
+        if walking and not game.confirmed:
+            game.ask(chests.TELEPORT_QUESTION + "?")
+
+    game.tap = touch
+    assert run(game, tmp_path)[0] == "1 Truhen geöffnet, 0 nicht"
+    assert len(game.confirmed) == 1
+
+
+def test_nothing_is_paid_on_the_way(game, tmp_path):
+    world = Map(game, [(800, 1000)])
+    plain = world.touch
+
+    def costs(x, y):
+        walking = game.state == "map" and world.chosen
+        plain(x, y)
+        if walking:
+            game.ask("Use 50 Diamonds to teleport?", icon=True)
+
+    game.tap = costs
+    assert run(game, tmp_path)[0] == "0 Truhen geöffnet, 1 nicht"
+    assert game.confirmed == []
+
+
+def test_only_golden_chests_count():
+    """Braune Truhen mit Level gehören zu Gegnern, die Legende unten rechts ist keine Truhe."""
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    draw_chest(image, 409, 576)
+    draw_chest(image, 1027, 1755)
+    cv2.rectangle(image, (680, 765), (738, 805), (40, 60, 120), -1)
+    assert [p for p in chests.map_chests(Screen(image)) if p != (409, 576)] == []
+    assert len(chests.map_chests(Screen(image))) == 1
+
+
+def test_shoe_is_the_right_button_and_needs_a_chest():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    for x in (338, 480):
+        cv2.circle(image, (x, 447), 57, WHITE, -1)
+    assert chests.shoe(Screen(image, [Line("Plain Chest", 408, 699, 300)])) == pytest.approx(
+        (480, 447), abs=2
+    )
+    assert chests.shoe(Screen(image, [Line("Holistone", 408, 699, 300)])) is None
+
+
+def test_spiral_visits_every_field_once_in_single_steps():
+    fields = chests.spiral(2)
+    assert len(fields) == len(set(fields)) == 25
+    assert all(abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1 for a, b in zip(fields, fields[1:], strict=False))

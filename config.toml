@@ -12,7 +12,7 @@ paket = "com.farlightgames.igame.gp"
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
-#          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, shop_vorschau,
+#          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, shop_vorschau, truhen,
 #          beschwoeren, story, sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
@@ -72,6 +72,12 @@ stages_freispielen = true
 # true: Sind vor einem Kampf Plätze frei, stellt der Bot die besten freien Helden dazu. Wer schon
 # steht, bleibt stehen. Dafür braucht er einen helden_scan. false: Er hält an und meldet sich.
 team_auffuellen = true
+
+[truhen]
+# So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte.
+max_minuten = 20
+# Höchstens so viele Truhen pro Lauf. 0 = kein Limit.
+anzahl = 0
 
 [tagesquests]
 # Diese Aufgaben darf "tagesquests" für offene Quests starten. Möglich sind auch "gilde",

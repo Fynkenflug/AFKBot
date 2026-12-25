@@ -3,6 +3,7 @@
 from . import (
     arena,
     ascend,
+    chests,
     dailies,
     dream_realm,
     formation,
@@ -39,6 +40,7 @@ TASKS = {
     "shop_vorschau": ("Shops lesen und Einkäufe vorschlagen, ohne zu kaufen", shops.preview),
     "team_aufstellen": ("Bestes Team aufstellen und mit einem Kampf speichern", stages.set_up_team),
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
+    "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),

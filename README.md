@@ -46,6 +46,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus. Abschalten: `automatisch = false` unter `[team]` |
+| `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Doppelklick auf `truhen.bat` (nicht im Standardlauf, noch in Erprobung) |
 | `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
