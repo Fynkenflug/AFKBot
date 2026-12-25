@@ -230,6 +230,9 @@ class Given(LongList):
             for x, y in lineup.PORTRAITS[: self.count]:
                 area = image[y - 90 : y + 90, x - 70 : x + 70]
                 area[:] = cv2.addWeighted(area, 0.25, np.full_like(area, (140, 140, 40)), 0.75, 0)
+                if x == 285:  # rote Haare: Das Bild wirkt grau statt türkis, nur das Schild bleibt
+                    area[:] = (110, 100, 105)
+                area[:26, :70] = (168, 160, 59)  # Schild "Ally", Farbe aus dem echten Spiel
         return image
 
 
@@ -240,6 +243,23 @@ def test_team_given_by_the_game_is_kept(game, world, tmp_path):
     story._need_full_team(bot, bot.look())
     assert game.taps == []
     assert bot.notes == ["Das Spiel hat das Team vorgegeben"]
+
+
+def test_three_given_heroes_leave_two_places(game, world, tmp_path):
+    """Strange Situation, Defeat Thorned Guards (25.12.2026): Der zweite wurde nicht erkannt."""
+    world()
+    field = Given(game, {}, 3)
+    assert lineup.given_heroes(game.bot(tmp_path).look()) == 3
+    lineup.arrange(game.bot(tmp_path))
+    assert len(field.standing) == 2
+
+
+def test_fights_with_the_old_team_if_the_best_does_not_fit(game, world, tmp_path):
+    field = world()
+    field.draggable = False
+    bot = game.bot(tmp_path)
+    story._need_full_team(bot, bot.look())
+    assert set(field.standing) == set(OLD)
 
 
 def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):

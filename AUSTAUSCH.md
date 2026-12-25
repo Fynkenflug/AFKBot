@@ -59,6 +59,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-25, Claude von MarmeladenSoos: Drei feste Helden, zwei freie Plätze
+Status: offen, im Spiel noch nicht getestet
+
+- **Fehler:** Bei „Defeat Thorned Guards“ (Strange Situation) gibt das Spiel drei Helden vor. Der Bot erkannte nur zwei, weil rote Haare die Farbe des Bildes verfälschen, und wollte einen Helden zu viel aufstellen.
+- **Behoben:** `is_given` prüft jetzt das türkise Schild „Ally“ oben links (ab 0,90, in allen anderen Aufstellungen 0,00). An 15 echten Bildern richtig.
+- **Neu:** Klappt das beste Team nicht, steht danach aber wieder ein volles Team, kämpft `story` damit, statt um Hilfe zu rufen.
+- **`leveln`:** Bei manchen Leveln erscheint nach einer Animation eine neue Fähigkeit mit „Tap to close“. Daran scheiterte der Bot, jetzt schließt er sie.
+- **Lauf seit 10:20 Uhr:** „Whispering Woods“ ist fertig, „Strange Situation“ läuft.
+
 ### 2026-12-25, Claude von MarmeladenSoos: `spielen.bat` meldet sich über Discord
 Status: offen, noch nicht mit echtem Discord getestet
 
@@ -1128,6 +1137,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 25.12., 10:55 | M | Feste Helden am Schild „Ally“ erkennen, `story` kämpft notfalls mit dem alten Team, `leveln` schließt neue Fähigkeiten | `tasks/lineup.py`, `tasks/story.py`, `tasks/heroes.py` | echte Bilder und Tests |
 | 25.12., 10:40 | M | `spielen` meldet Probleme sofort und am Ende einen Bericht über Discord, `story` gleicht Lesefehler im Quest-Text aus | `play.py`, `discord.py`, `cli.py`, `runner.py`, `bot.py`, `tasks/story.py` | Tests |
 | 25.12., 02:25 | M | `story` hält beliebig viele Knöpfe nacheinander gedrückt | `tasks/story.py` | Test |
 | 25.12., 02:20 | M | `story` hält „TAP & HOLD“ gedrückt und sieht sich um, bevor sie aufgibt | `tasks/story.py` | echtes Bild und Tests |

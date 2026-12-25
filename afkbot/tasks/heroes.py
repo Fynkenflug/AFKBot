@@ -145,12 +145,22 @@ def _level_main_heroes(bot: Bot) -> None:
 def _back_to_hall(bot: Bot) -> bool:
     """Auf Level 60 blieb nach einmal "Zurück" die Heldenseite offen (24.12.2026)."""
     for _ in range(3):
+        _close_new_skill(bot, timeout=1)
         bot.back(wait=2)
         if bot.wait_until(main_heroes, timeout=6):
             return True
         if bot.look().find("Level Up", region=HERO_BUTTON, contains=True) is None:
             return False  # nicht mehr auf der Heldenseite, dann lieber nicht weiter zurück
     return False
+
+
+def _close_new_skill(bot: Bot, timeout: float = 5) -> bool:
+    """Bei manchen Leveln zeigt das Spiel erst eine neue Fähigkeit, mit "Tap to close" (25.12.2026)."""
+    if not bot.wait_until(lambda s: s.find("Tap to close", contains=True) is not None, timeout=timeout):
+        return False
+    if close := bot.look().find("Tap to close", contains=True):
+        bot.tap(close, wait=2)
+    return True
 
 
 def _is_upgrade_page(screen: Screen) -> bool:
@@ -180,7 +190,10 @@ def _level_hero(bot: Bot, wanted: int) -> int:
     while done < wanted:
         button = screen.find("Level Up", region=HERO_BUTTON)
         if button is None:
-            break
+            if not _close_new_skill(bot):
+                break
+            screen = bot.look()
+            continue
         if not _affordable(screen, button):
             log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
             break

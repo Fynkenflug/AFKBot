@@ -145,3 +145,28 @@ def test_stops_if_no_level_is_gained(game, tmp_path):
     game.screens["hero"]["actions"][(778, 1767)] = lambda: setattr(hall, "gold", hall.gold - 1)
     assert run(game, tmp_path) == ["0 Levelschritte"]
     assert len([t for t in game.taps if t[0] == "hall"]) == 1
+
+
+def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
+    """Lifebloom Buds Level 2: Das Fenster kam erst nach einer Animation (25.12.2026)."""
+    hall = Hall(game, [66, 70, 70, 70, 70], gold=9)
+    plain = hall.level_up
+    shown = []
+
+    def level_up():
+        plain()
+        if hall.levels[0] == 68 and not shown:
+            shown.append(game.now)
+            game.state = "skill"
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    game.add("skill", [], {(540, 1790): lambda: setattr(game, "state", "hero")})
+    game.screens["skill"]["texts"] = lambda: (
+        [("Lifebloom Buds Level 2", 538, 1381)]
+        + ([("Tap to close", 540, 1790)] if game.now > shown[0] + 3 else [])
+    )
+    leave = game.back
+    game.back = lambda: None if game.state == "skill" else leave()
+    run(game, tmp_path)
+    assert shown
+    assert min(hall.levels) >= 70

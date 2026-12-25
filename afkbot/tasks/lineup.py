@@ -61,19 +61,28 @@ def placed_heroes(screen: Screen, row: int = FIRST_ROW) -> int:
 
 
 def is_given(screen: Screen, place: Point) -> bool:
-    """Türkis mit Schloss und "Ally": Diesen Helden gibt das Spiel vor, er lässt sich nicht tauschen.
+    """Türkises Schild "Ally" oben links am Bild: Diesen Helden gibt das Spiel vor, mit Schloss.
 
-    Gemessen am 25.12.2026: vorgegeben ab 0,27, alle anderen Bilder höchstens 0,09.
+    Die Farbe des ganzen Bildes reicht nicht, rote Haare verfälschen sie. Gemessen am 25.12.2026:
+    Schild vorhanden ab 0,90, in allen anderen Aufstellungen 0,00.
     """
     x, y = place
-    patch = cv2.cvtColor(screen.image[y - 90 : y + 90, max(0, x - 65) : x + 65], cv2.COLOR_BGR2HSV)
-    teal = (patch[:, :, 0] >= 85) & (patch[:, :, 0] < 100) & (patch[:, :, 1] > 70)
-    return bool(teal.mean() > 0.18) and not is_placed(screen, place)
+    best = 0.0
+    for dy in (-12, -6, 0, 6):  # die Liste ist manchmal leicht verschoben
+        patch = screen.image[y - 88 + dy : y - 68 + dy, max(0, x - 70) : x - 15]
+        teal = cv2.inRange(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), (80, 100, 100), (95, 255, 255))
+        best = max(best, (teal > 0).mean())
+    return bool(best > 0.6)
 
 
 def given_heroes(screen: Screen) -> int:
-    """So viele Helden gibt das Spiel vor. Sie stehen immer am Anfang der Liste."""
-    return sum(is_given(screen, place) for place in PORTRAITS)
+    """So viele Helden gibt das Spiel vor. Sie stehen immer lückenlos am Anfang der Liste."""
+    count = 0
+    for place in PORTRAITS:
+        if not is_given(screen, place):
+            break
+        count += 1
+    return count
 
 
 @dataclass(frozen=True)
