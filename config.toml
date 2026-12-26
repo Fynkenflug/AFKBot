@@ -60,7 +60,7 @@ nur_zehner = false
 
 [spielen]
 # So lange spielt der Bot mit spielen.bat höchstens allein. Eine laufende Aufgabe beendet er noch.
-# 0 = kein Limit, er hört auf, wenn nichts mehr vorangeht.
+# 0 = kein Limit, er spielt mit Pausen weiter, bis du das Fenster schließt.
 max_minuten = 0
 
 [story]

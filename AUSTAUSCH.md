@@ -59,8 +59,26 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
-### 2026-12-26, Claude von MarmeladenSoos: `spielen` läuft ohne Zeitlimit, bis nichts mehr geht
+### 2026-12-26, Claude von MarmeladenSoos: Neuer Ablauf von `spielen`, läuft ohne Stopp
 Status: gebaut, im Spiel noch nicht getestet
+
+MarmeladenSoos hat die Reihenfolge festgelegt. `play.py` geht sie jetzt immer wieder durch:
+
+1. Belohnungen, Geschenke, Post, Freunde, Quests, dann mit zehn Einladungen beschwören. Danach einmal `helden_scan` (nur bei neuen Helden), leveln und ausrüsten.
+2. Story, bis sie nicht weitergeht.
+3. AFK Stages, offene Türme, dann Arena und Dream Realm (nur die kostenlosen Versuche, einmal am Tag).
+4. Leveln und Ausrüstung, Quests abholen, wieder von vorn.
+
+- **Keine sinnlosen Kämpfe:** Nach einer Niederlage ohne Sieg versucht er Stages, Türme und Story erst wieder, wenn Level, Ausrüstung oder neue Helden dazukamen. Fehlt der Story eine AFK Stage, läuft er erst wieder hin, wenn genug Stages gewonnen sind.
+- **Pause statt Ende:** Geht nichts mehr, wartet er eine Stunde, holt neue Belohnungen und macht weiter. Ist BlueStacks nicht erreichbar, versucht er es alle fünf Minuten.
+- **Fehler:** Scheitert eine Aufgabe zweimal am Tag, lässt er sie bis zum nächsten Tag aus.
+- **Spielbericht** nach jedem Schritt, damit er auch beim Schließen des Fensters stimmt.
+- **Neu dabei sind `arena` und `ausruestung`** (Wunsch von MarmeladenSoos). Beide sind im Spiel noch nicht bestätigt. Für die Arena bitte den ersten Lauf ansehen. Zur Ausrüstung speichert er ein Bild `ausruestung_offen`.
+- Aufstiege, exklusive Ausrüstung, Käufe und Diamanten bleiben draußen.
+- Stand heute Nacht: Stage 230 geht mit Level 80 und dem jetzigen Team nicht, in den Türmen ist bei Stockwerk 13 und 15 Schluss.
+
+### 2026-12-26, Claude von MarmeladenSoos: `spielen` läuft ohne Zeitlimit, bis nichts mehr geht
+Status: ersetzt durch den neuen Ablauf, siehe oben
 
 Wunsch von MarmeladenSoos: `spielen.bat` soll durchlaufen, bis der Bot nicht weiterkommt (`max_minuten = 0`). Alle Grenzen bleiben: kein echtes Geld, keine Diamanten, keine Käufe, Aufstiege und Ausrüstung von Hand.
 
@@ -1227,6 +1245,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 26.12., 10:45 | M | Neuer Ablauf von `spielen`: feste Reihenfolge, Pause statt Ende, Arena und Ausrüstung dabei | `play.py`, `tasks/heroes.py`, `README.md` | Tests, im Spiel noch offen |
 | 26.12., 02:20 | M | `spielen` ohne Zeitlimit, neuer Tag, Zwischenstand, `stages_empfohlen`, `dream_realm` dabei | `play.py`, `tasks/stages.py`, `config`, `README.md` | Tests, im Spiel noch offen |
 | 26.12., 01:55 | M | `tuerme` in `spielen`, richtige Zählung bei Auto Battle, Hinweis zum Tageswechsel | `play.py`, `tasks/stages.py`, `bot.py`, `README.md` | Türme im Spiel bestätigt, Zählung mit Tests |
 | 26.12., 01:00 | M | Neue Aufgabe `tuerme`: offene Türme im Legend Trial mit Fraktionsteam hochkämpfen | `tasks/towers.py`, `tasks/lineup.py`, `tuerme.bat`, `README.md`, `config.toml` | Bilder und Tests, im Spiel noch offen |

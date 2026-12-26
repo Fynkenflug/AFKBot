@@ -150,7 +150,7 @@ Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Kä
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
-- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel, holt Belohnungen ab, kämpft sich in den offenen Türmen hoch und spielt Story und AFK Stages. Nach jedem Schritt entscheidet der Bot selbst, was als Nächstes dran ist. Er spielt ohne Zeitlimit, bis nichts mehr vorangeht, und meldet sich alle drei Stunden auf Discord. Wer ein Limit möchte, setzt `max_minuten` unter `[spielen]`. Am Ende steht in `spielbericht.txt`, was allein klappte und wo er Hilfe brauchte.
+- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel und geht immer wieder denselben Ablauf durch: Belohnungen und Beschwören, Story, AFK Stages, Türme, Arena und Dream Realm, dann leveln und ausrüsten. Geht nichts mehr, macht er eine Stunde Pause und versucht es mit neuen Belohnungen wieder. Er hört auf, wenn du das Fenster schließt. Wer ein Limit möchte, setzt `max_minuten` unter `[spielen]`. In `spielbericht.txt` steht nach jedem Schritt, was allein klappte und wo er Hilfe brauchte. Alle drei Stunden kommt ein Zwischenstand auf Discord.
 - **Einen Bildschirm zeigen:** `bild.bat` speichert den aktuellen Bildschirm im Ordner `debug`.
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.

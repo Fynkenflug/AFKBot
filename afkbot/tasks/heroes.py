@@ -239,6 +239,7 @@ def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
 def equip(bot: Bot) -> None:
     open_hall(bot)
     bot.tap(bot.need("Equipment"), wait=4)
+    bot.save_debug("ausruestung_offen")  # bisher gibt es davon kein Bild aus dem echten Spiel
     for _ in range(3):  # Ausrüstungstruhen
         if not bot.tap_text("Open All", timeout=3, wait=3):
             break
