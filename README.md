@@ -51,6 +51,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
+| `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht |
 | `saison_stages` | Saison-Stages |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.
@@ -149,7 +150,7 @@ Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Kä
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
-- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel, holt Belohnungen ab, kämpft sich in den offenen Türmen hoch und spielt Story und AFK Stages. Nach jedem Schritt entscheidet der Bot selbst, was als Nächstes dran ist. Am Ende steht in `spielbericht.txt`, was allein klappte und wo er Hilfe brauchte.
+- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel, holt Belohnungen ab, kämpft sich in den offenen Türmen hoch und spielt Story und AFK Stages. Nach jedem Schritt entscheidet der Bot selbst, was als Nächstes dran ist. Er spielt ohne Zeitlimit, bis nichts mehr vorangeht, und meldet sich alle drei Stunden auf Discord. Wer ein Limit möchte, setzt `max_minuten` unter `[spielen]`. Am Ende steht in `spielbericht.txt`, was allein klappte und wo er Hilfe brauchte.
 - **Einen Bildschirm zeigen:** `bild.bat` speichert den aktuellen Bildschirm im Ordner `debug`.
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.

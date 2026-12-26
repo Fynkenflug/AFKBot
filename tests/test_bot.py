@@ -285,6 +285,17 @@ def test_stages_try_formations_after_losses(game, tmp_path):
     assert log == ["afk", "loss", "loss", "copy", "loss", "win", "loss", "loss", "copy", "loss", "loss"]
 
 
+def test_recommended_teams_as_last_try(game, tmp_path):
+    """Kopiert sofort, auch wenn sonst nach einer Niederlage Schluss ist. Danach gilt wieder das Alte."""
+    log = stages(game, ["loss", "win", "loss", "loss"])
+    own = {"aufstellungen": 2, "versuche": 2, "auto_battle": True, "bei_niederlage_aufhoeren": True}
+    bot = game.bot(tmp_path, kampf=own)
+    TASKS["stages_empfohlen"][1](bot)
+    assert log == ["afk", "copy", "loss", "next", "copy", "win", "copy", "loss", "next", "copy", "loss"]
+    assert "1 Stages geschafft" in bot.notes
+    assert bot.config["kampf"]["auto_battle"] is True
+
+
 def test_second_formation_is_selected(game, tmp_path):
     log = stages(game, ["loss"] * 3)
     run(game, tmp_path, "stages", kampf={"aufstellungen": 2, "versuche": 1})

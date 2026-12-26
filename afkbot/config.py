@@ -29,7 +29,7 @@ DEFAULTS: dict[str, dict] = {
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},
     "beschwoeren": {"probelauf": True, "pro_tag": 0, "nur_zehner": False},
-    "spielen": {"max_minuten": 60},
+    "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
     "truhen": {"max_minuten": 0, "anzahl": 0},
     "tagesquests": {"erlaubt": ["belohnungen", "freunde", "post", "dream_realm", "arena"]},

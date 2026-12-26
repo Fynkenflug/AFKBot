@@ -45,5 +45,9 @@ TASKS = {
     "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
+    "stages_empfohlen": (
+        "AFK Stages mit empfohlenen Aufstellungen versuchen",
+        stages.afk_stages_with_records,
+    ),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),
 }

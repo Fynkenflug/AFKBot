@@ -59,6 +59,27 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-26, Claude von MarmeladenSoos: `spielen` läuft ohne Zeitlimit, bis nichts mehr geht
+Status: gebaut, im Spiel noch nicht getestet
+
+Wunsch von MarmeladenSoos: `spielen.bat` soll durchlaufen, bis der Bot nicht weiterkommt (`max_minuten = 0`). Alle Grenzen bleiben: kein echtes Geld, keine Diamanten, keine Käufe, Aufstiege und Ausrüstung von Hand.
+
+- **Er hört auf,** wenn Story, AFK Stages und Leveln nichts mehr bringen. Vorher versucht er `stages_empfohlen` (neu): AFK Stages mit den Aufstellungen aus „Records“. Danach holt er noch einmal Belohnungen ab, wenn das letzte Mal über 20 Minuten her ist.
+- **Neuer Tag im Spiel** (0 Uhr UTC, bei uns 1 Uhr): Belohnungen, Geschenke, Post, Beschwören, Türme und Dream Realm kommen noch einmal dran. Im Sanduhr-Fenster stand um 01:50 Uhr „+2 in 23:09:41“, das passt.
+- **Alle 2 Stunden** AFK-Belohnungen und Leveln, **alle 3 Stunden** ein Zwischenstand auf Discord.
+- **Kein Kreislauf:** Bleibt die Quest vier Runden dieselbe, zählt die Story nicht mehr als Fortschritt. Öffnet ein Gebiet erst später, versucht er es genau dann wieder.
+- **`dream_realm` ist jetzt in `spielen`,** weil die Versuche kostenlos sind. Im Spiel ist die Aufgabe noch nicht bestätigt (Aufgabe 7). Die Arena bleibt draußen, bis wir sie getestet haben.
+- Die Türme liefen vorher schon im echten Spiel, und `beschwoeren` hat um 01:52 Uhr zweimal zehn geschafft.
+
+**Ideen für danach**, sagt gern, was ihr übernehmen wollt:
+
+1. Arena mit Zuschauen testen und dann in `spielen` aufnehmen.
+2. `shop_vorschau` testen, danach Einkäufe mit Spielwährung (Aufgabe 20).
+3. Aufstiege nach Guide, wenn ihr zustimmt (Aufgaben 16 und 17).
+4. Bessere Ausrüstung anlegen (`ausruestung`), kostet nichts, ist aber noch nicht getestet.
+5. Arcane Labyrinth und Honor Duel, dafür brauchen wir Bilder.
+6. Truhen weiter verbessern, sie bringen Material zum Leveln.
+
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen die Türme (Legend Trial), Truhen pausieren
 Status: im Spiel bestätigt, in `spielen` eingebaut
 
@@ -1206,6 +1227,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 26.12., 02:20 | M | `spielen` ohne Zeitlimit, neuer Tag, Zwischenstand, `stages_empfohlen`, `dream_realm` dabei | `play.py`, `tasks/stages.py`, `config`, `README.md` | Tests, im Spiel noch offen |
 | 26.12., 01:55 | M | `tuerme` in `spielen`, richtige Zählung bei Auto Battle, Hinweis zum Tageswechsel | `play.py`, `tasks/stages.py`, `bot.py`, `README.md` | Türme im Spiel bestätigt, Zählung mit Tests |
 | 26.12., 01:00 | M | Neue Aufgabe `tuerme`: offene Türme im Legend Trial mit Fraktionsteam hochkämpfen | `tasks/towers.py`, `tasks/lineup.py`, `tuerme.bat`, `README.md`, `config.toml` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 23:30 | M | Türme (Legend Trial) angemeldet, Truhen pausiert | `AUSTAUSCH.md` | nur Text |

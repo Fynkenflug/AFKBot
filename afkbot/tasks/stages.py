@@ -55,6 +55,24 @@ def afk_stages(bot: Bot) -> None:
     push(bot, "AFK Stages")
 
 
+def afk_stages_with_records(bot: Bot) -> None:
+    """Letzter Versuch, wenn das eigene Team nicht reicht: Aufstellungen anderer Spieler für die Stage."""
+    before = bot.config["kampf"]
+    bot.config["kampf"] = before | {
+        "auto_battle": False,
+        "bei_niederlage_aufhoeren": False,
+        "eigene_aufstellung_zuerst": False,
+        "aufstellungen": max(before["aufstellungen"], 1),
+        "versuche": 1,
+    }
+    try:
+        _open_afk_screen(bot)
+        _enter(bot, (800, 1610))
+        push(bot, "AFK Stages")
+    finally:
+        bot.config["kampf"] = before
+
+
 def _best_team(bot: Bot) -> None:
     if _waitready(bot, timeout=25):
         lineup.prepare(bot, STAGES)

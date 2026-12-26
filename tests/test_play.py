@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import date
 
 import pytest
 
@@ -8,6 +9,10 @@ from afkbot.config import DEFAULTS
 from afkbot.errors import BotError, NotAvailable
 from afkbot.tasks import TASKS
 from afkbot.tasks.story import CALL_FOR_HELP
+
+TODAY = date(2026, 12, 26)
+START = [*play.FIRST, "tuerme", "dream_realm", "leveln"]
+SCANNED = [*play.FIRST, "helden_scan", "tuerme", "dream_realm", "leveln"]
 
 
 @pytest.fixture
@@ -37,12 +42,13 @@ def script(game, tmp_path, monkeypatch):
 
             return action
 
-        for name in (*play.FIRST, "helden_scan", "tuerme", "leveln", "story", "stages", *play.LAST):
+        for name in (*SCANNED, "story", "stages", "stages_empfohlen", *play.LAST):
             monkeypatch.setitem(TASKS, name, (name, task(name)))
 
     (tmp_path / "helden.json").write_text(json.dumps({"gescannt": time.time() - 60, "helden": []}))
 
     def run(minutes=60, **options):
+        options = {"today": lambda: TODAY} | options
         path = play.run(lambda: game.bot(tmp_path), tmp_path, minutes, clock=lambda: game.now, **options)
         return path.read_text(encoding="utf-8")
 
@@ -54,8 +60,8 @@ def test_decides_by_itself_what_comes_next(script):
     prepare(story=[4, (2, True), (0, True), (0, True)], stages=[3, 0, 0], levels=[20, 0, 5, 0], minutes=1)
     text = run()
     assert done == [
-        *play.FIRST, "tuerme", "leveln", "story", "story", "stages", "leveln", "story", "stages", "leveln",
-        "story", "stages", "leveln", *play.LAST,
+        *START, "story", "story", "stages", "leveln", "story", "stages", "leveln",
+        "story", "stages", "leveln", "stages_empfohlen", *play.LAST,
     ]  # fmt: skip
     assert "Story: 6 Schritte" in text
     assert "AFK Stages: 3" in text
@@ -74,14 +80,14 @@ def test_errors_do_not_stop_the_test(script):
     assert "[FEHLER] story" in text
     assert "[GESPERRT] stages" in text
     assert "- Knopf fehlt" in text
-    assert "9 von 10 Aufgaben ohne Hilfe" in text
+    assert "11 von 12 Aufgaben ohne Hilfe" in text
 
 
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
-    prepare(story=[9] * 9, stages=[], minutes=15)
-    text = run(minutes=115)
-    assert done == [*play.FIRST, "tuerme", "leveln", "story"]
+    prepare(story=[9] * 9, stages=[], minutes=14)
+    text = run(minutes=118)
+    assert done == [*START, "story"]
     assert "Zeit ist um" in text
 
 
@@ -119,7 +125,7 @@ def test_new_heroes_are_scanned_before_the_fights(script, monkeypatch):
 
     monkeypatch.setitem(TASKS, "beschwoeren", ("beschwoeren", summon))
     run()
-    assert done[: len(play.FIRST) + 3] == [*play.FIRST, "helden_scan", "tuerme", "leveln"]
+    assert done[: len(SCANNED)] == SCANNED
 
 
 def test_missing_hero_list_is_scanned_first(script, tmp_path):
@@ -127,7 +133,7 @@ def test_missing_hero_list_is_scanned_first(script, tmp_path):
     prepare(story=[], stages=[], minutes=1)
     (tmp_path / "helden.json").unlink()
     run()
-    assert done[: len(play.FIRST) + 3] == [*play.FIRST, "helden_scan", "tuerme", "leveln"]
+    assert done[: len(SCANNED)] == SCANNED
 
 
 def test_asks_for_help_at_once_but_only_once(script):
@@ -189,3 +195,72 @@ def test_floors_of_all_towers_are_added_up(script, monkeypatch):
 
     monkeypatch.setitem(TASKS, "tuerme", ("tuerme", towers))
     assert "Türme: 26 Stockwerke" in run()
+
+
+def test_plays_without_a_time_limit(script):
+    """MarmeladenSoos: Er soll durchlaufen, bis er nicht weiterkommt."""
+    prepare, run, done = script
+    prepare(story=[5] * 40, stages=[2] * 20, minutes=9)
+    text = run(minutes=0)
+    assert done.count("story") > 40
+    assert "Story: 200 Schritte" in text and "AFK Stages: 40" in text
+    assert "gehen alle nicht weiter" in text
+
+
+def test_collects_and_reports_in_a_long_run(script):
+    prepare, run, done = script
+    prepare(story=[5] * 40, stages=[], minutes=10)
+    messages = []
+    run(minutes=0, notify=lambda text, _files: messages.append(text))
+    assert done.count("belohnungen") >= 4
+    assert [m.splitlines()[0] for m in messages][:2] == [
+        "**Zwischenstand nach 3 Stunden**",
+        "**Zwischenstand nach 6 Stunden**",
+    ]
+
+
+def test_new_day_brings_everything_daily_again(script, game):
+    prepare, run, done = script
+    prepare(story=[5] * 10, stages=[], minutes=10)
+    begin = game.now
+    run(minutes=0, today=lambda: date(2026, 12, 26 + (game.now - begin > 9000)))
+    assert done.count("tuerme") == done.count("dream_realm") == done.count("post") == 2
+
+
+def test_recommended_teams_are_the_last_try(script, monkeypatch):
+    prepare, run, done = script
+    prepare(story=[], stages=[], minutes=1)
+    wins = [4, 0]
+
+    def records(bot):
+        done.append("stages_empfohlen")
+        bot.note(f"{wins.pop(0)} Stages geschafft")
+
+    monkeypatch.setitem(TASKS, "stages_empfohlen", ("stages_empfohlen", records))
+    text = run(minutes=0)
+    assert done.count("stages_empfohlen") == 2
+    assert done.count("stages") == 2  # nach dem Erfolg geht es mit dem eigenen Team weiter
+    assert "AFK Stages: 4" in text
+
+
+def test_same_quest_again_and_again_is_no_progress(script, monkeypatch):
+    prepare, run, done = script
+    prepare(story=[], stages=[], minutes=1)
+
+    def story(bot):
+        done.append("story")
+        bot.note("Story: 7 Schritte, 0 Kämpfe, 0 Gespräche übersprungen")
+        bot.note("Stand: Thorned Sage | Meet with Eomir (0/1)")
+        bot.note("Zeit ist um")
+
+    monkeypatch.setitem(TASKS, "story", ("story", story))
+    run(minutes=0)
+    assert done.count("story") == play.MAX_SAME_QUEST + 1
+
+
+def test_waiting_time_is_read():
+    assert (
+        play.wait_seconds(f"AFK Stage 255 fehlt. {play.WAITING} 8h 31m. Bitte hier helfen")
+        == 8 * 3600 + 31 * 60
+    )
+    assert play.wait_seconds(f"{play.WAITING} bald") == 3600

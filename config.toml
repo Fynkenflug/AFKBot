@@ -11,7 +11,7 @@ paket = "com.farlightgames.igame.gp"
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
-#          gilde, gilden_kampagne, events, leveln, ausruestung, stages, saison_stages,
+#          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
 #          beschwoeren, story, sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
@@ -60,7 +60,8 @@ nur_zehner = false
 
 [spielen]
 # So lange spielt der Bot mit spielen.bat höchstens allein. Eine laufende Aufgabe beendet er noch.
-max_minuten = 60
+# 0 = kein Limit, er hört auf, wenn nichts mehr vorangeht.
+max_minuten = 0
 
 [story]
 # Obergrenzen pro Lauf der Aufgabe "story".
