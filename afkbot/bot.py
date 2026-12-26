@@ -38,6 +38,7 @@ COPY_POPUPS = re.compile(r"formation|line-?up|artifact|overwrite|replace", re.I)
 NETWORK_POPUPS = re.compile(r"network|connection|reconnect|battle data", re.I)
 # Harmlose Rückfragen, die bestätigt werden dürfen.
 HARMLESS = (
+    "has been refreshed. Please",  # Tageswechsel im Legend Trial, nur ein Hinweis
     "activated any Season Faction Talent",
     "No hero is placed on the Talent Buff",
     "Your formation is incomplete",

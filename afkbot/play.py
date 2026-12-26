@@ -1,9 +1,10 @@
 """Allein spielen: Der Bot entscheidet nach jedem Schritt selbst, was als Nächstes dran ist.
 
-Erst holt er ab, was bereitliegt, auch alle Geschenke in der Hauptansicht, dann spielt er die Story.
-Kommt er dort nicht weiter, versucht er die AFK Stages und danach die Story noch einmal. Bringt
-beides nichts mehr, hört er auf und schreibt ein Zeugnis. Vor dem Kämpfen levelt er die Helden, das verbraucht Gold und Erfahrung. Ausrüsten
-ist nicht dabei und die Arena erst, wenn sie im Spiel getestet ist.
+Erst holt er ab, was bereitliegt, auch alle Geschenke in der Hauptansicht. Dann kämpft er in den
+offenen Türmen, denn dort gibt es Hero Essence, und levelt die Helden. Das verbraucht Gold und
+Erfahrung. Danach spielt er die Story. Kommt er dort nicht weiter, versucht er die AFK Stages und
+danach die Story noch einmal. Bringt beides nichts mehr, hört er auf und schreibt ein Zeugnis.
+Ausrüsten ist nicht dabei und die Arena erst, wenn sie im Spiel getestet ist.
 
 Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord.
 """
@@ -34,6 +35,7 @@ LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "beschwoeren")
 LAST = ("quests",)
+FLOORS = r"(\d+) Stockwerke geschafft"
 MAX_ROUNDS = 5
 
 Notify = Callable[[str, list[Path]], None]  # Text und Bilder
@@ -127,6 +129,7 @@ class Game:
             self.do("helden_scan", "nach dem Beschwören neue Helden da sein können")
         elif self.scan_due:
             self.do("helden_scan", "die Heldenliste fürs Team fehlt oder alt ist")
+        self.do("tuerme", "es dort Hero Essence zum Leveln und Einladungen gibt")
         self.end_reason = self._story_and_stages()
         for name in LAST:
             self.do(name, "jetzt Quests fertig sein können")
@@ -166,6 +169,8 @@ def report(game: Game) -> str:
     def total(pattern: str) -> int:
         return sum(s.count(pattern) for s in game.steps)
 
+    # Für jeden Turm steht eine eigene Zeile in den Meldungen.
+    floors = sum(int(n) for s in game.steps for note in s.result.notes for n in re.findall(FLOORS, note))
     lines = [
         f"Spielbericht vom {datetime.now():%d.%m.%Y %H:%M}",
         f"{(game.clock() - game.start) / 60:.0f} Minuten allein gespielt",
@@ -173,6 +178,7 @@ def report(game: Game) -> str:
         f"Story: {total(STORY_STEPS)} Schritte",
         f"Kämpfe in der Story: {total(STORY_FIGHTS)}",
         f"AFK Stages: {total(STAGES)}",
+        f"Türme: {floors} Stockwerke",
         f"Level der Haupthelden: {total(LEVELS)}",
         f"Aufgehört, weil: {game.end_reason}",
         "",

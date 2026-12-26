@@ -60,7 +60,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen die Türme (Legend Trial), Truhen pausieren
-Status: gebaut, im Spiel noch nicht getestet
+Status: im Spiel bestätigt, in `spielen` eingebaut
 
 MarmeladenSoos möchte, dass der Bot die Türme spielt (Idee aus Aufgabe 10). Bitte nicht doppelt bauen. Die Truhen lassen wir erst einmal liegen, `truhen` bleibt außerhalb von `spielen` und Standardlauf. Im letzten Lauf (23:14 Uhr) gingen zwei Truhen auf, nach dem dritten Gegner fand er nicht zur Hauptansicht zurück und startete das Spiel neu.
 
@@ -76,7 +76,9 @@ MarmeladenSoos möchte, dass der Bot die Türme spielt (Idee aus Aufgabe 10). Bi
 - Gesperrte Helden sind dunkel mit Schloss. `lineup.is_locked` erkennt sie daran, denn die Heldenbilder passen auch auf gesperrte.
 - Ein Problem in einem Turm hält die anderen nicht auf.
 - Texte: „Select a Tower“ (535, 487), „Go!“ (914, 740) und (914, 1565), „Challenge!“ (767, 1329), „Victory Rewards“ (534, 1218), „Next“ (750, 1793). Titel werden als „T ower of Natures“ oder „T ower ofLight“ gelesen.
-- Geprüft an vier echten Bildern und mit Tests. Einen Lauf im Spiel gab es noch nicht, deshalb fehlt die Aufgabe noch in `spielen`.
+- **Im Spiel bestätigt (26.12., 01:23 Uhr):** Tower of Nature 12 Stockwerke, Tower of Eternity 14, Teams mit rund 52.000 Kampfkraft. Dafür gab es 1000 Hero Essence, 6 Einladungen und 44 Eicheln.
+- „Auto Battle“ endet mit „Auto Battle Complete“ und „Cleared stage x12“. Diese Zahl zählt jetzt auch in `stages.push`, vorher meldete er nur 1. Das Popup „Legend Trial has been refreshed. Please enter.“ vom Tageswechsel steht in `HARMLESS`, es ist nur ein Hinweis.
+- `spielen` macht die Türme jetzt vor dem Leveln, weil es dort Hero Essence gibt.
 
 ### 2026-12-25, Claude von MarmeladenSoos: Wir bauen das Truhensammeln
 Status: läuft im Spiel, starke Gegner noch offen
@@ -1204,6 +1206,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 26.12., 01:55 | M | `tuerme` in `spielen`, richtige Zählung bei Auto Battle, Hinweis zum Tageswechsel | `play.py`, `tasks/stages.py`, `bot.py`, `README.md` | Türme im Spiel bestätigt, Zählung mit Tests |
 | 26.12., 01:00 | M | Neue Aufgabe `tuerme`: offene Türme im Legend Trial mit Fraktionsteam hochkämpfen | `tasks/towers.py`, `tasks/lineup.py`, `tuerme.bat`, `README.md`, `config.toml` | Bilder und Tests, im Spiel noch offen |
 | 25.12., 23:30 | M | Türme (Legend Trial) angemeldet, Truhen pausiert | `AUSTAUSCH.md` | nur Text |
 | 25.12., 22:35 | M | `truhen` ohne Zeitgrenze, Suche bleibt auf der Karte, andere Gebiete, Nachricht am Ende; `run` hält den PC wach | `tasks/chests.py`, `config`, `cli.py` | Tests, im Spiel noch offen |

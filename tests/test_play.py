@@ -37,7 +37,7 @@ def script(game, tmp_path, monkeypatch):
 
             return action
 
-        for name in (*play.FIRST, "helden_scan", "leveln", "story", "stages", *play.LAST):
+        for name in (*play.FIRST, "helden_scan", "tuerme", "leveln", "story", "stages", *play.LAST):
             monkeypatch.setitem(TASKS, name, (name, task(name)))
 
     (tmp_path / "helden.json").write_text(json.dumps({"gescannt": time.time() - 60, "helden": []}))
@@ -54,7 +54,7 @@ def test_decides_by_itself_what_comes_next(script):
     prepare(story=[4, (2, True), (0, True), (0, True)], stages=[3, 0, 0], levels=[20, 0, 5, 0], minutes=1)
     text = run()
     assert done == [
-        *play.FIRST, "leveln", "story", "story", "stages", "leveln", "story", "stages", "leveln",
+        *play.FIRST, "tuerme", "leveln", "story", "story", "stages", "leveln", "story", "stages", "leveln",
         "story", "stages", "leveln", *play.LAST,
     ]  # fmt: skip
     assert "Story: 6 Schritte" in text
@@ -74,14 +74,14 @@ def test_errors_do_not_stop_the_test(script):
     assert "[FEHLER] story" in text
     assert "[GESPERRT] stages" in text
     assert "- Knopf fehlt" in text
-    assert "8 von 9 Aufgaben ohne Hilfe" in text
+    assert "9 von 10 Aufgaben ohne Hilfe" in text
 
 
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
     prepare(story=[9] * 9, stages=[], minutes=15)
-    text = run(minutes=100)
-    assert done == [*play.FIRST, "leveln", "story"]
+    text = run(minutes=115)
+    assert done == [*play.FIRST, "tuerme", "leveln", "story"]
     assert "Zeit ist um" in text
 
 
@@ -119,7 +119,7 @@ def test_new_heroes_are_scanned_before_the_fights(script, monkeypatch):
 
     monkeypatch.setitem(TASKS, "beschwoeren", ("beschwoeren", summon))
     run()
-    assert done[: len(play.FIRST) + 2] == [*play.FIRST, "helden_scan", "leveln"]
+    assert done[: len(play.FIRST) + 3] == [*play.FIRST, "helden_scan", "tuerme", "leveln"]
 
 
 def test_missing_hero_list_is_scanned_first(script, tmp_path):
@@ -127,7 +127,7 @@ def test_missing_hero_list_is_scanned_first(script, tmp_path):
     prepare(story=[], stages=[], minutes=1)
     (tmp_path / "helden.json").unlink()
     run()
-    assert done[: len(play.FIRST) + 2] == [*play.FIRST, "helden_scan", "leveln"]
+    assert done[: len(play.FIRST) + 3] == [*play.FIRST, "helden_scan", "tuerme", "leveln"]
 
 
 def test_asks_for_help_at_once_but_only_once(script):
@@ -177,3 +177,15 @@ def test_story_is_not_repeated_while_the_area_is_closed(script, monkeypatch):
     run()
     assert done.count("story") == 1
     assert done.count("stages") == 2
+
+
+def test_floors_of_all_towers_are_added_up(script, monkeypatch):
+    prepare, run, _ = script
+    prepare(story=[], stages=[], minutes=1)
+
+    def towers(bot):
+        bot.note("Tower of Nature: 12 Stockwerke geschafft, Start bei Stockwerk 1")
+        bot.note("Tower of Eternity: 14 Stockwerke geschafft, Start bei Stockwerk 1")
+
+    monkeypatch.setitem(TASKS, "tuerme", ("tuerme", towers))
+    assert "Türme: 26 Stockwerke" in run()

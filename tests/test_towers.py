@@ -5,7 +5,7 @@ import pytest
 from fake_game import OVERVIEW
 
 from afkbot.errors import BotError
-from afkbot.tasks import TASKS, lineup, towers
+from afkbot.tasks import TASKS, lineup, stages, towers
 from afkbot.vision import Line, Screen
 
 MODES = [("Battle Modes", 226, 91), ("Legend Trial", 194, 1219), ("Coming Soon", 161, 1369)]
@@ -117,3 +117,25 @@ def test_locked_heroes_are_not_tapped(game, tmp_path):
     game.screenshot = screenshot
     assert lineup.fill_unlocked(game.bot(tmp_path)) == 5
     assert placed == free[:5]
+
+
+def test_auto_battle_counts_all_floors(trial, tmp_path, monkeypatch):
+    """Das Spiel meldete "Cleared stage x12", der Bot zählte nur 1 (26.12.2026)."""
+    monkeypatch.setattr(stages, "_auto_button", lambda screen: screen.find("Auto Battle"))
+    complete = [
+        ("Auto Battle Complete", 527, 482),
+        ("Cleared stage x12", 537, 601),
+        ("Victory Rewards", 540, 943),
+    ]
+    trial.add("complete", [*complete, ("Tap to close", 540, 1813)], {(540, 1813): "defeat"})
+    trial.screens["prep"]["actions"][(559, 1786)] = "complete"
+    bot = trial.bot(tmp_path, kampf={"auto_battle": True, "bei_niederlage_aufhoeren": True})
+    TASKS["tuerme"][1](bot)
+    assert bot.notes[0] == "Tower of Light: 12 Stockwerke geschafft, Start bei Stockwerk 1"
+    assert trial.teams == ["Lightbearer", "Mauler"]
+
+
+def test_day_change_message_is_confirmed(game, tmp_path):
+    game.ask("Legend Trial has been refreshed. Please enter.")
+    game.bot(tmp_path).handle_popup()
+    assert len(game.confirmed) == 1

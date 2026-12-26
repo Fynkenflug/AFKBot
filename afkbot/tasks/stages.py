@@ -135,6 +135,21 @@ def _stage_number(screen: Screen) -> int | None:
     return None
 
 
+def _auto_end(bot: Bot, screen: Screen) -> int | None:
+    """Schließt das Ende von Auto Battle, eine Niederlage. Gibt die gemeldeten Siege zurück, sonst None.
+
+    Am Ende steht "Auto Battle Complete" und "Cleared stage x12" (Legend Trial, 26.12.2026).
+    """
+    if screen.find("Auto Battle Complete", contains=True) is None:
+        return 0 if _lost(bot, screen) else None
+    found = [m for ln in screen.lines if (m := re.search(r"Cleared\D*(\d+)", ln.text))]
+    cleared = int(found[0][1]) if found else 0
+    log.info("Auto Battle ist fertig: %d geschafft.", cleared)
+    bot.tap(screen.find("Tap to close", contains=True) or CENTER, wait=3)
+    _lost(bot, bot.look())  # dahinter wartet die Niederlage, die Auto Battle beendet hat
+    return cleared
+
+
 def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) -> tuple[int, Outcome]:
     """Lässt das Spiel selbst kämpfen und schaut nur zu. Gibt Siege und Ausgang zurück."""
     first = last = _stage_number(bot.look())
@@ -162,8 +177,8 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
             ended = 0
             bot.sleep(5)
             continue
-        if _lost(bot, screen):
-            return wins(), Outcome.LOST
+        if (cleared := _auto_end(bot, screen)) is not None:
+            return max(cleared, wins()), Outcome.LOST
         # Zwischen zwei Stages kann kurz etwas anderes zu sehen sein, deshalb mehrmals hinschauen.
         ended += 1
         if ended >= 4:
