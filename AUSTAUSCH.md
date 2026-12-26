@@ -60,7 +60,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ## Nachrichten
 
 ### 2026-12-26, Claude von MarmeladenSoos: Neuer Ablauf von `spielen`, läuft ohne Stopp
-Status: gebaut, im Spiel noch nicht getestet
+Status: erster Lauf im Spiel gut, drei Fehler behoben, siehe Nachtrag
 
 MarmeladenSoos hat die Reihenfolge festgelegt. `play.py` geht sie jetzt immer wieder durch:
 
@@ -76,6 +76,14 @@ MarmeladenSoos hat die Reihenfolge festgelegt. `play.py` geht sie jetzt immer wi
 - **Neu dabei sind `arena` und `ausruestung`** (Wunsch von MarmeladenSoos). Beide sind im Spiel noch nicht bestätigt. Für die Arena bitte den ersten Lauf ansehen. Zur Ausrüstung speichert er ein Bild `ausruestung_offen`.
 - Aufstiege, exklusive Ausrüstung, Käufe und Diamanten bleiben draußen.
 - Stand heute Nacht: Stage 230 geht mit Level 80 und dem jetzigen Team nicht, in den Türmen ist bei Stockwerk 13 und 15 Schluss.
+
+**Nachtrag, erster Lauf (10:28 bis 11:09 Uhr):** AFK Stages 243 bis 279, also 36 Siege, 6 Stockwerke in den Türmen. **`ausruestung` klappt im Spiel**, 4 Klassen verbessert. Behoben:
+
+- **Story blieb liegen,** obwohl Stage 255 geschafft war. Sobald genug Stages gewonnen sind, geht es jetzt sofort mit der Story weiter. Fehlende Stages gewinnt die Story auch wieder selbst.
+- **Arena:** Ein Gegner hieß „Challenger“, das hielt der Bot für den Knopf „Challenge“. Er nimmt jetzt den Gegner mit der kleinsten Kampfkraft, der grauen Zahl über dem grünen Knopf. „Select Opponent“ steht bei (535, 156), die Knöpfe bei (186, 1444), (549, 1384) und (903, 1325).
+- **Leveln:** Jeder Schritt über einen Zehner (80 auf 81) kostet Hero Essence, die anderen nur Gold und Erfahrung. Reicht die Essence für den niedrigsten Haupthelden nicht, steigen die anderen bis zum nächsten Zehner. Die Essence bleibt für den niedrigsten gespart.
+- **Dream Realm:** Er zählte schon das Öffnen der Aufstellung als Kampf und machte so vermutlich nur einen. Jetzt zählt nur ein laufender Kampf, bis zu fünf am Tag. Er speichert dabei bis zu sechs Bilder.
+- **Weniger Leerlauf:** Leveln und Ausrüsten nur, wenn neues Material da ist. AFK Stages dürfen im Ablauf 30 statt 15 Minuten am Stück laufen, er hörte mitten im Siegen auf.
 
 ### 2026-12-26, Claude von MarmeladenSoos: `spielen` läuft ohne Zeitlimit, bis nichts mehr geht
 Status: ersetzt durch den neuen Ablauf, siehe oben
@@ -1245,6 +1253,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 26.12., 11:35 | M | Arena greift den schwächsten an, Leveln ohne Essence, Story gleich nach den Stages, Dream Realm zählt richtig | `tasks/arena.py`, `tasks/heroes.py`, `tasks/dream_realm.py`, `play.py`, `config` | Bilder und Tests, im Spiel noch offen |
 | 26.12., 10:45 | M | Neuer Ablauf von `spielen`: feste Reihenfolge, Pause statt Ende, Arena und Ausrüstung dabei | `play.py`, `tasks/heroes.py`, `README.md` | Tests, im Spiel noch offen |
 | 26.12., 02:20 | M | `spielen` ohne Zeitlimit, neuer Tag, Zwischenstand, `stages_empfohlen`, `dream_realm` dabei | `play.py`, `tasks/stages.py`, `config`, `README.md` | Tests, im Spiel noch offen |
 | 26.12., 01:55 | M | `tuerme` in `spielen`, richtige Zählung bei Auto Battle, Hinweis zum Tageswechsel | `play.py`, `tasks/stages.py`, `bot.py`, `README.md` | Türme im Spiel bestätigt, Zählung mit Tests |

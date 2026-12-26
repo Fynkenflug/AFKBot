@@ -111,33 +111,54 @@ def main_heroes(screen: Screen) -> list[tuple[int, int, int]]:
     return sorted(row)
 
 
+def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tuple[int, int, int] | None:
+    """Welcher Hauptheld als Nächstes dran ist, als (Zielstufe, x, y).
+
+    Der niedrigste zuerst. Jeder Schritt über einen Zehner (80 auf 81, 90 auf 91) kostet seltene Hero
+    Essence. Reicht sie dafür nicht, steigen die anderen, aber nur bis zum nächsten Zehner. So bleibt
+    die Essence für den niedrigsten gespart (Wunsch von MarmeladenSoos, 26.12.2026).
+    """
+    usable = [h for h in heroes if h[0] not in blocked and not (blocked and h[0] % 10 == 0)]
+    if not usable:
+        return None
+    level, x, y = usable[0]
+    highest = usable[-1][0]
+    target = highest if highest > level else level + LEVELS_PER_ROUND
+    if blocked:
+        target = min(target, (level // 10 + 1) * 10)
+    return target, x, y
+
+
 def _level_main_heroes(bot: Bot) -> None:
     """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen."""
     left = bot.config["helden"]["max_levelschritte"]
     steps = 0
+    blocked: set[int] = set()  # Level, für die gerade etwas fehlt. Die Kosten hängen nur am Level.
     try:
         while left > steps:
             heroes = main_heroes(bot.look())
             if not heroes:
                 raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
-            level, x, y = heroes[0]
-            highest = heroes[-1][0]
-            target = highest if highest > level else level + LEVELS_PER_ROUND
+            chosen = next_to_level(heroes, blocked)
+            if chosen is None:
+                log.info("Für keinen Haupthelden reichen die Rohstoffe.")
+                break
+            target, x, y = chosen
+            level = next(h[0] for h in heroes if h[1:] == (x, y))
             wanted = min(target - level, left - steps)
             bot.tap_point((x, y), "Hands of Resonance", wait=3)
             done = _level_hero(bot, wanted)
-            if done < wanted:
-                bot.save_debug("leveln_ende")
             if not _back_to_hall(bot):
                 raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
             # Am 24.12.2026 öffnete der Bot denselben Helden 126 Mal, ohne dass ein Level dazukam.
             if [h[0] for h in main_heroes(bot.look())] == [h[0] for h in heroes]:
-                log.info("Kein Held ist gestiegen, höre mit dem Leveln auf.")
-                break
+                log.info("Level %d geht gerade nicht weiter, versuche einen anderen Helden.", level)
+                blocked.add(level)
+                continue
             steps += done
             log.info("Held von Level %d um %d Level verbessert", level, done)
             if done < wanted:
-                break  # Rohstoffe verbraucht oder höchstes Level erreicht
+                blocked.add(level + done)
     finally:
         bot.note(f"{steps} Levelschritte")
 

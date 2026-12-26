@@ -40,7 +40,7 @@ max_siege = 100
 automatisch = true
 
 [dream_realm]
-max_kaempfe = 3
+max_kaempfe = 5
 
 [arena]
 max_kaempfe = 5

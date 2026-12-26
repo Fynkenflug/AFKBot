@@ -2,6 +2,7 @@ import cv2
 import pytest
 
 from afkbot.tasks import TASKS
+from afkbot.tasks import heroes as heroes_task
 
 
 class Hall:
@@ -144,7 +145,8 @@ def test_stops_if_no_level_is_gained(game, tmp_path):
     hall = Hall(game, [60, 60, 60, 60, 61], gold=9)
     game.screens["hero"]["actions"][(778, 1767)] = lambda: setattr(hall, "gold", hall.gold - 1)
     assert run(game, tmp_path) == ["0 Levelschritte"]
-    assert len([t for t in game.taps if t[0] == "hall"]) == 1
+    # Je Level ein Versuch. 60 ist ein Zehner und braucht Essence, 61 nicht.
+    assert len([t for t in game.taps if t[0] == "hall"]) == 2
 
 
 def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
@@ -170,3 +172,40 @@ def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
     run(game, tmp_path)
     assert shown
     assert min(hall.levels) >= 70
+
+
+@pytest.mark.parametrize(
+    ("levels", "blocked", "expected"),
+    [
+        ([80, 81, 81, 81, 84], set(), (84, 1)),  # der niedrigste zuerst
+        ([80, 81, 81, 81, 84], {80}, (84, 2)),  # ohne Essence der nächste
+        ([80, 88, 89, 89, 93], {80}, (90, 2)),  # aber nicht über den Zehner
+        ([80, 80, 90, 90, 90], {80}, None),  # 90 auf 91 braucht auch Essence, die ist für 80 gespart
+        ([80, 81, 90, 90, 90], {80, 81}, None),
+    ],
+)
+def test_next_hero_to_level(levels, blocked, expected):
+    heroes = [(level, number, 868) for number, level in enumerate(levels, 1)]
+    assert heroes_task.next_to_level(heroes, blocked) == (expected and (*expected, 868))
+
+
+def test_others_are_levelled_when_essence_is_missing(game, tmp_path):
+    """Faramor brauchte für 81 noch 1100 Hero Essence, da war 812. Hugin auf 81 brauchte keine."""
+    hall = Hall(game, [80, 81, 81, 82, 80], gold=999)
+    plain, paint = hall.level_up, hall.paint
+
+    def level_up():
+        if hall.levels[hall.open] % 10:
+            plain()
+
+    def grey(image):
+        if game.state == "hero" and hall.levels[hall.open] % 10 == 0:
+            gold, hall.gold = hall.gold, 0
+            image, hall.gold = paint(image), gold
+            return image
+        return paint(image)
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    hall.paint = grey
+    assert run(game, tmp_path) == ["26 Levelschritte"]
+    assert hall.levels == [80, 90, 90, 90, 80]

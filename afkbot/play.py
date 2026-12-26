@@ -126,6 +126,7 @@ class Game:
     free_done: set = field(default_factory=set)
     offline: int = 0
     stage_missing: int = 0  # so viele AFK Stages braucht die Story noch
+    loot: bool = True  # seit dem letzten Leveln kam neues Material dazu
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
 
     def __post_init__(self) -> None:
@@ -204,10 +205,14 @@ class Game:
         elif self.scan_due:
             self.do("helden_scan", "die Heldenliste fürs Team fehlt oder alt ist")
         self.scan_due = False
+        self.loot = True
         self._strengthen("neues Material da sein kann")
 
     def _strengthen(self, why: str) -> int:
-        """Levelt und rüstet aus. Gibt zurück, wie viel dazukam."""
+        """Levelt und rüstet aus, wenn neues Material da ist. Gibt zurück, wie viel dazukam."""
+        if not self.loot:
+            return 0
+        self.loot = False
         gained = 0
         for name, pattern in (("leveln", LEVELS), ("ausruestung", EQUIPPED)):
             if self._may(name) and (step := self.do(name, why)):
@@ -234,13 +239,15 @@ class Game:
                 won = step.total(pattern)
                 self._fought(name, won)
                 progress = progress or won > 0
+            # Haben die Stages das nächste Gebiet geöffnet, geht es sofort mit der Story weiter.
+            progress = self._play_story() or progress
         for name in FREE:
             if (
                 name not in self.free_done
                 and self._may(name)
                 and (step := self.do(name, "es dort jeden Tag kostenlose Versuche gibt"))
             ):
-                self.active = True
+                self.active = self.loot = True
                 if step.grade != "FEHLER":
                     self.free_done.add(name)
         if self._strengthen("stärkere Helden überall weiter kommen"):
@@ -253,10 +260,15 @@ class Game:
     def _fought(self, name: str, won: int) -> None:
         """Nach einer Niederlage ohne Sieg lohnt sich der nächste Versuch erst mit stärkeren Helden."""
         self.active = True
-        if not won:
+        if won:
+            self.loot = True
+        else:
             self.lost_with[name] = self.strength
-        if name.startswith("stages"):
+        if name.startswith("stages") and self.stage_missing:
             self.stage_missing = max(0, self.stage_missing - won)
+            if not self.stage_missing:
+                # Am 26.12.2026 blieb die Story liegen, obwohl 36 Stages gewonnen waren.
+                self.lost_with.pop("story", None)
 
     def _play_story(self) -> bool:
         """Spielt die Story, bis sie nicht mehr weitergeht."""
@@ -283,7 +295,9 @@ class Game:
             self.closed_until = self.clock() + wait_seconds(story.problem)
         if needed := NEEDS_STAGE.search(story.problem):
             self.stage_missing = int(needed[1]) - int(needed[2])
+            self.lost_with["stages"] = self.strength  # die hat er dafür gerade schon versucht
         steps = story.count(STORY_STEPS)
+        self.loot = self.loot or steps > 0 or story.total(STAGES) > 0
         # Antippen allein ist kein Fortschritt: Bleibt die Quest dieselbe, läuft er vielleicht im Kreis.
         stand = quest_key(tuple(n for n in story.result.notes if n.startswith("Stand: ")))
         self.same_quest = self.same_quest + 1 if stand[0] and stand == self.quest else 0
@@ -387,9 +401,9 @@ def settings(config: dict) -> dict:
     """Eigene Einstellungen, aber mit kürzeren Kämpfen und ohne fremde Aufstellungen zu kopieren."""
     config = copy.deepcopy(config)
     config["kampf"].update(auto_battle=True, bei_niederlage_aufhoeren=True)
-    config["story"]["stages_freispielen"] = False  # die AFK Stages kommen im Ablauf gleich danach dran
+    config["story"]["stages_freispielen"] = True  # fehlende AFK Stages gewinnt er gleich dafür
     config["helden"]["max_levelschritte"] = max(config["helden"]["max_levelschritte"], 150)
-    config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 15)
+    config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 30)
     return config
 
 

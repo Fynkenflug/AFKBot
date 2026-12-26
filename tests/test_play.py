@@ -90,7 +90,7 @@ def test_order_is_the_one_marmeladensoos_wants(script):
         *STRONGER,
         "quests",
     ]
-    second = ["story", "stages", "tuerme", *STRONGER, "quests", "stages_empfohlen", "Pause"]
+    second = ["story", "stages", "tuerme", "quests", "stages_empfohlen", "Pause"]
     assert done[: len(first) + len(second)] == [*first, *second]
     assert "Story: 6 Schritte" in text
     assert "AFK Stages: 3" in text
@@ -108,7 +108,7 @@ def test_lost_fights_wait_for_stronger_heroes(script):
     """Nachts verlor er dieselbe Stage immer wieder mit demselben Team (26.12.2026)."""
     prepare, run, done = script
     prepare(leveln=[0, 0, 0, 1])
-    run(minutes=140)
+    run(minutes=200)
     pause = done.index("Pause")
     assert done[:pause].count("stages") == done[:pause].count("tuerme") == 1
     again = done[pause + 1 :]
@@ -155,7 +155,11 @@ def test_story_waits_until_enough_stages_are_won(script):
     messages = []
     run(minutes=60, notify=lambda text, _files: messages.append(text))
     fights = [n for n in done if n in ("story", "stages")]
+    # Die Stages hat die Story gerade selbst versucht. Erst nach dem Leveln lohnt es sich wieder, und
+    # sobald genug gewonnen sind, geht es sofort mit der Story weiter.
     assert fights[:5] == ["story", "stages", "stages", "stages", "story"]
+    second = [i for i, name in enumerate(done) if name == "story"][1]
+    assert done[second - 1] == "stages"
     assert not any("braucht Hilfe" in m for m in messages)
 
 
@@ -227,9 +231,9 @@ def test_report_is_written_after_every_step(script, tmp_path):
 def test_settings_keep_the_original():
     changed = play.settings(DEFAULTS)
     assert changed["kampf"]["bei_niederlage_aufhoeren"] is True
-    assert changed["kampf"]["max_minuten"] == 15
+    assert changed["kampf"]["max_minuten"] == 30
     assert changed["helden"]["max_levelschritte"] == 150
-    assert changed["story"]["stages_freispielen"] is False
+    assert changed["story"]["stages_freispielen"] is True
     assert DEFAULTS["helden"]["max_levelschritte"] == 50
     assert DEFAULTS["kampf"]["bei_niederlage_aufhoeren"] is False
 

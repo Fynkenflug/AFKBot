@@ -8,6 +8,7 @@ from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
 from afkbot.errors import BotError, DeviceError, NotAvailable
 from afkbot.tasks import TASKS
+from afkbot.tasks import arena as arena_task
 
 
 def run(game, tmp_path, name, **config):
@@ -225,6 +226,27 @@ def test_arena_takes_left_opponent_until_empty(game, tmp_path):
     run(game, tmp_path, "arena")
     assert left == [0]
     assert all(x < 432 for s, x, _ in game.taps if s == "choose")
+
+
+def test_arena_takes_the_opponent_with_the_lowest_power(game, tmp_path):
+    """Drei Gegner mit grauer Kampfkraft über dem Knopf. Einer hieß "Challenger" (26.12.2026)."""
+    left = arena(game, 2)
+    spots = ((186, 1444), (549, 1384), (903, 1325))
+    texts = [
+        ("Select Opponent", 535, 156), ("1300", 929, 1055), ("1207", 574, 1115), ("Challenger", 186, 1236),
+        ("Merlin", 549, 1177), ("Sarah", 908, 1116), ("52K", 192, 1282), ("26K", 555, 1222),
+        ("7391", 908, 1163), ("Refresh: 6/6", 966, 1833),
+    ]  # fmt: skip
+    game.add("choose", texts, {spots[2]: "prep"}, spots)
+    run(game, tmp_path, "arena")
+    assert left == [0]
+    assert {(x, y) for s, x, y in game.taps if s == "choose"} == {spots[2]}
+
+
+def test_power_is_read():
+    assert [arena_task.power(t) for t in ("7391", "7,391", "26K", "1.2M", "Sarah", "6/6")] == [
+        7391, 7391, 26000, 1.2e6, None, None,
+    ]  # fmt: skip
 
 
 def test_arena_respects_limit(game, tmp_path):

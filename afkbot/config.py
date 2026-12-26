@@ -25,7 +25,7 @@ DEFAULTS: dict[str, dict] = {
         "max_siege": 100,
     },
     "team": {"automatisch": True},
-    "dream_realm": {"max_kaempfe": 3},
+    "dream_realm": {"max_kaempfe": 5},
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},
     "beschwoeren": {"probelauf": True, "pro_tag": 0, "nur_zehner": False},
