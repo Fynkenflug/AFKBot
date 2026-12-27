@@ -5,8 +5,8 @@
 3. AFK Stages, offene Türme, dann die kostenlosen Versuche in Arena und Dream Realm.
 4. Haupthelden leveln und bessere Ausrüstung anlegen, danach wieder von vorn mit der Story.
 
-Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworden sind. Geht dort
-nichts mehr, spielt er Neben- und Stadtquests und sucht als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
+Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworden sind. Geht sonst
+nichts mehr, sucht er als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
 sagt, wann die Hauptquest weitergeht. Diese Zeit merkt er sich über den Neustart hinaus.
 
 Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Aufstiege, Käufe und
@@ -41,7 +41,6 @@ LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
-SIDE_QUESTS, SIDE_STEPS = r"(\d+) Nebenquests geschafft", r"(\d+) Schritte in Nebenquests"
 CHESTS = r"(\d+) Truhen geöffnet"
 NEEDS_STAGE = re.compile(r"fehlt AFK Stage (\d+), geschafft ist (\d+)")
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "quests", "beschwoeren")
@@ -197,9 +196,7 @@ class Game:
                 if not self._wait_for_game():
                     self.end_reason = "das Spiel ist nicht erreichbar"
                     return
-            elif not (
-                self._story_again() or self._side_quests() or self._chests() or self._story_opens_soon()
-            ):
+            elif not (self._story_again() or self._chests() or self._story_opens_soon()):
                 self.end_reason = "alles erledigt, gerade gibt es nichts mehr zu tun"
                 return
         self.end_reason = "Zeit ist um"
@@ -350,18 +347,6 @@ class Game:
         del self.lost_with["story"]
         return self.closed_until <= self.now()
 
-    def _side_quests(self) -> bool:
-        """Neben- und Stadtquests, wenn alle Kämpfe fertig sind. True: Es ging etwas voran."""
-        if not self._may("nebenquests"):
-            return False
-        step = self.do("nebenquests", "die Hauptquest und die Kämpfe gerade nicht weitergehen")
-        moved = step.count(SIDE_QUESTS) + step.count(SIDE_STEPS) if step else 0
-        if moved:
-            self.loot = self.active = True
-        else:
-            self.lost_with["nebenquests"] = self.strength
-        return moved > 0
-
     def _chests(self) -> bool:
         """Als Allerletztes Truhen auf der Karte. True: Er hat welche geöffnet."""
         if not self._may("truhen"):
@@ -430,7 +415,6 @@ def totals(game: Game) -> list[str]:
         f"Level der Haupthelden: {total(LEVELS)}",
         f"Ausrüstung verbessert: {total(EQUIPPED)} Klassen",
         f"Beschworen: {total(SUMMONS)} Mal",
-        f"Nebenquests: {total(SIDE_QUESTS)}",
         f"Truhen: {total(CHESTS)}",
         *([f"Hauptquest geht weiter: {clock_time(game.closed_until)}"] if waiting else []),
     ]

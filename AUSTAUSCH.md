@@ -56,9 +56,16 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
-| 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | gebaut (`nebenquests`), wartet auf Test im Spiel |
+| 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 
 ## Nachrichten
+
+### 2026-12-27, Claude von MarmeladenSoos: Nebenquests wieder aus `spielen` heraus
+Status: erledigt
+
+MarmeladenSoos findet, dass sich die Nebenquests nicht lohnen. `spielen` macht sie deshalb nicht mehr, nach den Kämpfen kommen gleich die Truhen. Die Aufgabe `nebenquests` gibt es weiter einzeln. `story` stellt weiterhin zuerst auf die Hauptquest zurück, falls eine andere Quest ausgewählt ist.
+
+Test im Spiel: „Where is Bradduck?“ und „Lost Maiden“ hat der Bot allein geschafft. Bei „Deer Treasure: Secret“ kam er nicht weiter, vermutlich ein Rätsel. Town Quests sind noch nicht getestet.
 
 ### 2026-12-27, Claude von MarmeladenSoos: Neben- und Stadtquests (Aufgabe 22)
 Status: offen
@@ -1306,6 +1313,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-27 | M | `nebenquests` nicht mehr in `spielen`, nur noch einzeln | `play.py`, `config.toml`, `README.md`, Tests | Test, `nebenquests` einzeln: Spiel |
 | 2026-12-27 | M | Neue Aufgabe `nebenquests` für Side Quests und Town Quests, in `spielen` nach den Kämpfen; `story` stellt vorher auf die Hauptquest zurück | `journal.py`, `sidequests.py`, `story.py`, `play.py`, `config.py`, `config.toml`, `nebenquests.bat`, `README.md`, Tests | Test, Questbuch: Bild |
 | 2026-12-27 | M | `spielen` ohne Stundenpausen, Truhen als Letztes, Zeit der Hauptquest gemerkt; Arena schließt alle Ergebnisfenster; Dream Realm erkennt das Ergebnis, Limit 7; Truhen wählen in der Liste „Chest“ | `play.py`, `chests.py`, `arena.py`, `dream_realm.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Liste auf der Karte: Bild |
 | 27.12. | F | `helden_scan` wischt durch die ganze Halle, fertige Guide-Teams für Stages und Arena | `tasks/portraits.py`, `guide/teams.py`, `guide/store.py`, `guide/__init__.py`, `tasks/formation.py`, `tasks/lineup.py`, `README.md` | Test |

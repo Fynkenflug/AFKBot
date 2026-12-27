@@ -23,7 +23,6 @@ TEXTS = {
     "ausruestung": "Ausrüstung bei {} Klassen verbessert",
     "tuerme": "Tower of Will: {} Stockwerke geschafft, Start bei Stockwerk 1",
     "beschwoeren": "{} Mal mit Einladungen beschworen",
-    "nebenquests": "{} Nebenquests geschafft",
     "truhen": "{} Truhen geöffnet, 0 nicht",
     "story": "Story: {} Schritte, 1 Kämpfe, 0 Gespräche übersprungen",
 }
@@ -99,7 +98,6 @@ def test_order_is_the_one_marmeladensoos_wants(script):
         "stages_empfohlen",
         "story",
         "quests",
-        "nebenquests",
         "truhen",
     ]
     assert done == [*first, *second]
@@ -130,15 +128,13 @@ def test_lost_fights_wait_for_stronger_heroes(script):
 def test_chests_are_the_last_thing_before_he_stops(script):
     """MarmeladenSoos: keine Pausen, Truhen als Allerletztes, und dann darf er aufhören."""
     prepare, run, done = script
-    prepare(truhen=[4, 0], nebenquests=[2, 0])
+    prepare(truhen=[4, 0])
     messages = []
     text = run(minutes=0, notify=lambda text, _files: messages.append(text))
     assert "Pause" not in done
     assert done[-1] == "truhen"
     assert done.index("stages_empfohlen") < done.index("truhen")
     assert "Truhen: 4" in text
-    assert done.index("stages_empfohlen") < done.index("nebenquests") < done.index("truhen")
-    assert "Nebenquests: 2" in text
     assert "nichts mehr zu tun" in messages[-1]
 
 

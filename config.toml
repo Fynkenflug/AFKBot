@@ -75,7 +75,7 @@ stages_freispielen = true
 team_auffuellen = true
 
 [nebenquests]
-# So lange spielt die Aufgabe "nebenquests" höchstens. In spielen.bat kommt sie danach wieder dran.
+# So lange spielt die Aufgabe "nebenquests" höchstens. Sie läuft nur mit nebenquests.bat.
 max_minuten = 30
 minuten_je_quest = 12
 max_kaempfe = 20
