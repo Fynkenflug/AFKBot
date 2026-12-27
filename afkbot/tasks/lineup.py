@@ -378,6 +378,25 @@ def fill(bot: Bot) -> int:
     return count
 
 
+def quick_fill(bot: Bot) -> int:
+    """Tippt die ersten Helden der Liste an, bis das Team voll ist. Das sind die stärksten.
+
+    Das Spiel sucht die Plätze selbst aus. Das geht schnell und klappt auch auf ungewohnten Feldern wie
+    "Crystal Defense", auf denen arrange() am 27.12.2026 vierzehnmal scheiterte.
+    """
+    screen = _formation(bot)
+    given = given_heroes(screen)
+    count = given + placed_heroes(screen)
+    for place in PORTRAITS:
+        if count >= TEAM_SIZE:
+            break
+        if is_placed(bot.glance(), place):
+            continue
+        bot.tap(place, wait=0.8)
+        count = given + placed_heroes(bot.glance())
+    return count
+
+
 def fill_slots(bot: Bot) -> None:
     """Stellt so viele Helden auf, wie die Männchen erlauben, Schadenshelden zuerst."""
     state = slots(_formation(bot))

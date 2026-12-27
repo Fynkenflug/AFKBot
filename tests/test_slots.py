@@ -85,3 +85,21 @@ def test_hero_from_the_ranking_comes_first(solo, tmp_path, monkeypatch):
     monkeypatch.setattr(lineup, "_slot_choices", lambda _bot: iter([("Senea", chosen), ("Hugin", first)]))
     lineup.fill_slots(solo.bot(tmp_path))
     assert solo.placed == [chosen]
+
+
+def test_quick_fill_taps_the_first_free_heroes(game, tmp_path):
+    """Auf dem Feld von "Crystal Defense" scheiterte das genaue Aufstellen vierzehnmal (27.12.2026)."""
+    placed = {lineup.PORTRAITS[1]}
+    game.add("field", [("Battle", 723, 1789)])
+    game.state = "field"
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        for x, y in placed:
+            image[y - 95 : y + 95, x - 68 : x + 68] = (60, 180, 90)
+        return image
+
+    game.screenshot, game.tap = screenshot, lambda x, y: placed.add((x, y))
+    assert lineup.quick_fill(game.bot(tmp_path)) == lineup.TEAM_SIZE
+    assert placed == set(lineup.PORTRAITS[:5])

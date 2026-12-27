@@ -48,7 +48,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. Abschalten: `automatisch = false` unter `[team]` |
 | `tuerme` | Legend Trial: in jedem offenen Turm das beste Team der Fraktion aufstellen und hochkämpfen. Doppelklick auf `tuerme.bat`, auch in `spielen.bat` enthalten |
 | `nebenquests` | Side Quests und Town Quests aus dem Questbuch spielen, danach wieder die Hauptquest verfolgen. Doppelklick auf `nebenquests.bat`. Nicht in `spielen.bat` enthalten |
-| `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Doppelklick auf `truhen.bat` (nicht im Standardlauf). In `spielen.bat` als Allerletztes enthalten |
+| `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Erst die goldenen, dann die braunen mit Boss. Doppelklick auf `truhen.bat` (nicht im Standardlauf). In `spielen.bat` als Allerletztes enthalten |
 | `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |

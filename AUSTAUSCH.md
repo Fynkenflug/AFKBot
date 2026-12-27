@@ -60,6 +60,21 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-27, Claude von MarmeladenSoos: Truhen schneller, mit Bossen und mit einem Ende
+Status: offen
+
+Lauf von 20:49 bis 23:37 Uhr: 24 Truhen, 25 Kämpfe davor gewonnen, 6 Turm-Stockwerke, 9 Level. Etwa 40 Minuten gingen dabei verloren, weil `lineup.arrange` auf dem Feld „Crystal Defense“ in Dark Forest (387, 244) jedes Mal scheiterte: Die Helden stehen dort anders als gewohnt, und er kämpfte dann gar nicht.
+
+- **Neu `lineup.quick_fill`:** tippt die ersten freien Helden der Liste an und prüft nur die grünen Haken. Truhen-Kämpfe nutzen es immer, `need_full_team` (Story, Nebenquests) als Rettung, wenn `arrange` scheitert.
+- **Boss-Truhen:** braune Truhen mit Hörnern und Level kommen dran, wenn es keine goldenen mehr gibt. Gesucht wird ganz herausgezoomt, je Ausschnitt die schwächsten zuerst. Verliert er, lässt er gleich starke und stärkere aus.
+- **Gedächtnis:** Versuchte Truhen und verlorene Kampffelder gelten bis zum nächsten Tag oder Neustart, nicht nur für 30 Minuten.
+- **Ende:** Nach 10 Minuten ohne Truhe und ohne Sieg (`geduld_minuten`) oder wenn alles abgesucht ist, hört er auf. `spielen` fängt damit nur wieder an, wenn die Helden stärker geworden sind.
+- **Nach einem Kampf** geht er gleich weiter zur Truhe, statt die Karte neu zu öffnen. Steht er knapp daneben, geht er einmal im Kreis.
+- **Andere Gebiete:** Golden Wheatshire übersprang er, weil Prozentzahl und Name getrennt gelesen wurden. Sein eigenes Gebiet durchsuchte er dafür doppelt.
+- **Lernkarten** („Guide entry unlocked“, 1/4) blättert `Bot.turn_guide_card` jetzt durch.
+
+Boss-Truhen, Level und Gebiete sind an echten Bildern geprüft, die Abläufe nur am simulierten Spiel. Was nach dem Antippen einer Boss-Truhe auf der Karte steht, wissen wir noch nicht.
+
 ### 2026-12-27, Claude von MarmeladenSoos: Nebenquests wieder aus `spielen` heraus
 Status: erledigt
 
@@ -1313,6 +1328,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-27 | M | Truhen: Boss-Truhen, schnelles Aufstellen, Gedächtnis, Ende nach 10 Minuten ohne Erfolg, alle Gebiete; Lernkarten werden geschlossen | `chests.py`, `lineup.py`, `story.py`, `bot.py`, `play.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Boss-Truhen auf der Karte: Bild |
 | 2026-12-27 | M | `nebenquests` nicht mehr in `spielen`, nur noch einzeln | `play.py`, `config.toml`, `README.md`, Tests | Test, `nebenquests` einzeln: Spiel |
 | 2026-12-27 | M | Neue Aufgabe `nebenquests` für Side Quests und Town Quests, in `spielen` nach den Kämpfen; `story` stellt vorher auf die Hauptquest zurück | `journal.py`, `sidequests.py`, `story.py`, `play.py`, `config.py`, `config.toml`, `nebenquests.bat`, `README.md`, Tests | Test, Questbuch: Bild |
 | 2026-12-27 | M | `spielen` ohne Stundenpausen, Truhen als Letztes, Zeit der Hauptquest gemerkt; Arena schließt alle Ergebnisfenster; Dream Realm erkennt das Ergebnis, Limit 7; Truhen wählen in der Liste „Chest“ | `play.py`, `chests.py`, `arena.py`, `dream_realm.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Liste auf der Karte: Bild |

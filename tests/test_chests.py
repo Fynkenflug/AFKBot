@@ -11,6 +11,17 @@ FORMATION = [("Lvl. 28", 485, 260), ("Lvl. 31", 345, 543), ("Lvl. 31", 567, 621)
 GOLD, WHITE = (45, 180, 248), (232, 236, 240)
 
 
+@pytest.fixture(autouse=True)
+def forget():
+    chests.memory = chests.Memory()
+
+
+def draw_boss(image, x, y):
+    """Braune Truhe mit weißen Hörnern, Farben aus dem echten Bild vom 25.12.2026."""
+    cv2.rectangle(image, (x - 24, y - 20), (x + 24, y - 4), (27, 53, 129), -1)
+    cv2.rectangle(image, (x - 14, y - 10), (x + 14, y + 2), WHITE, -1)
+
+
 def draw_chest(image, x, y):
     """Wie im Spiel: Deckel, Fuge und Kasten, in der Mitte ein dunkles Schloss."""
     cv2.rectangle(image, (x - 18, y - 14), (x + 18, y - 2), GOLD, -1)
@@ -47,6 +58,8 @@ class Map:
         self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
         self.covered = {}  # Truhe -> was dort darüberliegt und zuerst ausgewählt ist
         self.above = None
+        self.bosses = {}  # Boss-Truhe -> Level
+        self.beside = False  # nach dem Kampf steht die Figur schon an der Truhe
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
         land = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
@@ -81,7 +94,9 @@ class Map:
 
     def next(self):
         del self.guards[self.target]
-        self.target, self.game.state = None, "overview"  # die Figur steht noch nicht an der Truhe
+        self.game.state = "overview"
+        if not self.beside:
+            self.target = None  # die Figur steht noch nicht an der Truhe
 
     def open_map(self):
         self.game.state, self.chosen, self.above = "map", None, None
@@ -107,7 +122,7 @@ class Map:
         if self.above:
             x, y = self.list_row()
             lines += [(self.above, x, y - 70), ("Chest", x, y), ("Memories of Eras", 540, 1700)]
-        elif self.chosen:
+        elif self.chosen and self.target not in self.bosses:
             lines.append(("Plain Chest", self.chosen[0], self.chosen[1] + 125))
         return lines + self.regions
 
@@ -150,6 +165,8 @@ class Map:
         cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
         for place in self.places if self.zoomed() else ():
             draw_chest(image, *self.shown(place))
+        for place in self.bosses if not self.zoomed() else ():
+            draw_boss(image, *self.shown(place))
         if self.above:  # die Liste verdeckt auch den Regler
             x, y = self.list_row()
             cv2.rectangle(image, (x - 110, y - 100), (x + 110, y - 40), WHITE, -1)
@@ -160,7 +177,7 @@ class Map:
 
     def swipe(self, x1, y1, x2, y2, _ms):
         if self.game.state != "map":
-            assert (x1, y1) == story.JOYSTICK and y2 < y1  # die Truhe liegt oben
+            assert (x1, y1) == story.JOYSTICK
             self.pushes += 1
             self.awake = True
             if self.pushes == 2:
@@ -187,7 +204,9 @@ class Map:
                 if self.attacked and self.target in self.guards:
                     self.game.state = "fight"
         else:
-            hit = [p for p in self.places if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30]
+            hit = [
+                p for p in [*self.places, *self.bosses] if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30
+            ]
             self.target = hit[0]
             self.chosen, self.above = (x, y), self.covered.get(self.target)
 
@@ -199,7 +218,10 @@ class Map:
                 self.game.state = "fight"
             return
         if self.target and self.target not in self.blocked:
-            self.places.remove(self.target)
+            if self.target in self.bosses:
+                del self.bosses[self.target]
+            else:
+                self.places.remove(self.target)
             self.opened.append(self.target)
             self.target = None
             self.game.state = "reward"
@@ -351,7 +373,7 @@ def test_button_of_a_person_is_no_chest():
 def test_enemy_in_front_of_a_chest_is_beaten_first(game, tmp_path, monkeypatch, kind):
     """Vor der Truhe standen Gegner mit "Lvl. 20" und ein Knopf mit orangem Schwert (25.12.2026)."""
     teams = []
-    monkeypatch.setattr(chests, "need_full_team", lambda *_: teams.append(1))
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: teams.append(1) or 5)
     world = Map(game, [(800, 1000)], guards={(800, 1000): kind})
     notes = run(game, tmp_path)
     assert world.opened == [(800, 1000)]
@@ -360,7 +382,7 @@ def test_enemy_in_front_of_a_chest_is_beaten_first(game, tmp_path, monkeypatch, 
 
 
 def test_chest_is_left_out_after_a_defeat(game, tmp_path, monkeypatch):
-    monkeypatch.setattr(chests, "need_full_team", lambda *_: None)
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
     world = Map(game, [(800, 1000), (1000, 1300)], guards={(800, 1000): "stark"})
     notes = run(game, tmp_path)
     assert world.shoes.count((800, 1000)) == 1
@@ -377,7 +399,7 @@ def test_chest_far_away_on_the_minimap_is_another_one():
 
 def test_battlefield_that_opens_on_the_way_is_fought(game, tmp_path, monkeypatch):
     """Der Bot hielt das Kampffeld für die Karte und schloss es fünfmal (25.12.2026)."""
-    monkeypatch.setattr(chests, "need_full_team", lambda *_: None)
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
     world = Map(game, [(800, 1000)], guards={(800, 1000): "kampf"})
     world.attacked = True
     notes = run(game, tmp_path)
@@ -387,7 +409,7 @@ def test_battlefield_that_opens_on_the_way_is_fought(game, tmp_path, monkeypatch
 
 def test_full_team_fights_at_once(game, tmp_path, monkeypatch):
     """Steht das Team schon, wird nicht umgestellt. Das dauerte über eine Minute (25.12.2026)."""
-    monkeypatch.setattr(chests, "need_full_team", lambda *_: pytest.fail("Team umgestellt"))
+    monkeypatch.setattr(chests.lineup, "arrange", lambda *_: pytest.fail("Team umgestellt"))
     monkeypatch.setattr(chests.lineup, "placed_heroes", lambda _screen: 5)
     world = Map(game, [(800, 1000)], guards={(800, 1000): "kampf"})
     run(game, tmp_path)
@@ -398,7 +420,7 @@ def test_same_chest_is_known_by_its_place(game, tmp_path):
     hunt = chests.Hunt(game.bot(tmp_path))
     ground = np.random.default_rng(2).integers(0, 255, (2, 1920, 1080, 3), np.uint8)
     first = hunt._known(Screen(ground[0]), (612, 1027), ("395;179", (612, 1027)))
-    hunt.tried.append(first)
+    hunt.memory.tried.append(first)
     other = Screen(ground[1])
     assert hunt._known(other, (612, 1027), ("395;179", (614, 1026))) is first
     assert hunt._known(other, (612, 1027), ("395;179", (700, 1026))) is not first
@@ -451,3 +473,81 @@ def test_one_error_does_not_end_a_long_run(game, tmp_path, monkeypatch):
     run(game, tmp_path)
     assert world.opened == [(800, 1000)]
     assert messages == ["Truhen: 1 geöffnet, 0 Kämpfe gewonnen. Keine weitere Truhe gefunden."]
+
+
+def test_bosses_come_after_the_golden_chests(game, tmp_path, monkeypatch):
+    """MarmeladenSoos: Am Ende gab es nur noch Kisten mit Bossen, die soll er auch machen (27.12.2026)."""
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
+    strong, weak, gold = (500, 1000), (900, 1200), (800, 1000)
+    world = Map(game, [gold], guards={strong: "kampf", weak: "kampf"})
+    world.bosses, world.beside = {strong: 90, weak: 31}, True
+    levels = lambda hunt, _screen, chest: 31 if chest[0] - hunt_x(world) == weak[0] else 90  # noqa: E731
+    monkeypatch.setattr(chests.Hunt, "_level", levels)
+    notes = run(game, tmp_path)
+    assert world.opened == [gold, weak, strong]
+    assert notes[:3] == ["3 Truhen geöffnet, 0 nicht", "2 davon mit Boss", "2 Gegner davor besiegt"]
+    assert notes[-1] == "Keine weitere Truhe gefunden"
+
+
+def hunt_x(world):
+    return -world.view[0]
+
+
+def test_stronger_bosses_are_left_out_after_a_defeat(game, tmp_path, monkeypatch):
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
+    world = Map(game, [], guards={(800, 1000): "stark", (1100, 1200): "stark"})
+    world.bosses = {(800, 1000): 90, (1100, 1200): 110}
+    monkeypatch.setattr(
+        chests.Hunt, "_level", lambda _hunt, _s, chest: 90 if chest[0] + world.view[0] < 950 else 110
+    )
+    run(game, tmp_path)
+    assert world.shoes == [(800, 1000)]
+    assert chests.memory.lost_level == 90
+
+
+def test_next_run_does_not_try_the_same_chest_again(game, tmp_path):
+    """In jedem Stück von 30 Minuten lief er wieder zu denselben Truhen (27.12.2026)."""
+    world = Map(game, [(800, 1000)], blocked=[(800, 1000)])
+    run(game, tmp_path)
+    before = list(world.shoes)
+    assert run(game, tmp_path)[0] == "0 Truhen geöffnet, 0 nicht"
+    assert world.shoes == before
+
+
+def test_stops_when_nothing_works_for_a_while(game, tmp_path):
+    places = [(300 + 400 * i, 700 + 400 * k) for i in range(4) for k in range(3)]
+    world = Map(game, places, blocked=places)
+    notes = run(game, tmp_path, geduld_minuten=1)
+    assert notes[-1] == "Seit 1 Minuten hat nichts mehr geklappt"
+    assert len(world.shoes) < len(places)
+
+
+def test_guide_cards_are_turned_and_closed(game, tmp_path):
+    """Die Karten zu "Crystal Defense" hielten ihn am 27.12.2026 über drei Minuten auf."""
+    pages = {n: f"card{n}" for n in (1, 2, 3)}
+    for n, name in pages.items():
+        lines = [
+            ("Crystal Defense", 533, 1105),
+            (f"-{n}/3-", 539, 1496),
+            ("Guide entry unlocked. Earned x30", 519, 1579),
+        ]
+        game.add(name, lines, {(926, 1094): pages.get(n + 1, name)})
+    game.state = "card1"
+    game.bot(tmp_path).goto_overview()
+    assert game.state == "overview"
+
+
+def test_regions_are_read_in_one_or_two_pieces(game, tmp_path):
+    """Golden Wheatshire (47 %) übersprang er, weil Zahl und Name zu weit auseinanderstanden (27.12.2026)."""
+    lines = [("0%", 49, 1659), ("Holistone", 132, 1659), ("47%", 296, 1659), ("Golden Wh...", 416, 1658),
+             ("27%Dark Forest", 648, 1659), ("0% Vaduso Mo...", 916, 1658)]  # fmt: skip
+    game.add("bar", lines)
+    game.state = "bar"
+    assert chests.Hunt(game.bot(tmp_path))._regions() == [
+        ("Holistone", 88, 0), ("Golden Wh...", 372, 47), ("Dark Forest", 648, 27), ("Vaduso Mo...", 916, 0),
+    ]  # fmt: skip
+
+
+def test_battlefield_where_he_lost_is_known_by_its_place():
+    line = Line("Dark Forest (387， 244) ①", 549, 65, 300)
+    assert chests.battlefield(Screen(np.zeros((1920, 1080, 3), np.uint8), [line])) == "Dark Forest (387, 244)"

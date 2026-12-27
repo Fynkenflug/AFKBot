@@ -32,7 +32,7 @@ DEFAULTS: dict[str, dict] = {
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
     "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},
-    "truhen": {"max_minuten": 0, "anzahl": 0, "melden": True},
+    "truhen": {"max_minuten": 0, "anzahl": 0, "geduld_minuten": 10, "melden": True},
     "tagesquests": {"erlaubt": ["belohnungen", "freunde", "post", "dream_realm", "arena"]},
     "helden": {"max_levelschritte": 50},
     "auto": {"max_stunden": 3, "bluestacks_beenden": True, "bilder_senden": True},

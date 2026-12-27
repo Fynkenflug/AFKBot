@@ -533,7 +533,8 @@ def need_full_team(bot: Bot, screen: Screen) -> None:
         except BotError as error:
             # Steht trotzdem wieder ein volles Team, kämpft der Bot damit, statt stehen zu bleiben.
             screen = bot.look()
-            if lineup.placed_heroes(screen) + lineup.given_heroes(screen) < lineup.TEAM_SIZE:
+            count = lineup.placed_heroes(screen) + lineup.given_heroes(screen)
+            if count < lineup.TEAM_SIZE and lineup.quick_fill(bot) < lineup.TEAM_SIZE:
                 raise Stuck(str(error)) from error
             log.info("%s Kämpfe mit dem bisherigen Team.", error)
             return

@@ -75,6 +75,9 @@ class PopupResult(Enum):
     CLOSED = auto()  # nur ein Hinweis ohne Frage
 
 
+GUIDE_NEXT = (926, 1094)  # Pfeil rechts neben den Karten mit neuen Spielregeln
+
+
 class Bot:
     def __init__(
         self,
@@ -288,7 +291,23 @@ class Bot:
         self.look()  # meldet eine falsche Auflösung verständlich
         raise BotError("Das Spiel ist nach 5 Minuten noch nicht bereit.")
 
+    def turn_guide_card(self, screen: Screen) -> bool:
+        """Neue Spielregeln erklärt das Spiel auf Karten wie "1/4". Blättert eine weiter oder schließt sie.
+
+        Am 27.12.2026 stand der Bot vor "Crystal Defense" und startete am Ende das Spiel neu.
+        """
+        if not screen.find("Guide entry unlocked", contains=True):
+            return False
+        pages = [m for ln in screen.lines if (m := re.search(r"(\d)\s*/\s*(\d)", ln.text))]
+        if pages and int(pages[0][1]) < int(pages[0][2]):
+            self.tap(GUIDE_NEXT)
+        else:
+            self.back()
+        return True
+
     def _close(self, screen: Screen) -> bool:
+        if self.turn_guide_card(screen):
+            return True
         hit = (
             screen.find("Tap to close", contains=True)
             or screen.find("Close", region=(0, 0.4, 1, 1))

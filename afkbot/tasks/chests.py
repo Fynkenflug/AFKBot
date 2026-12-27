@@ -3,7 +3,8 @@
 Idee von MarmeladenSoos: Karte öffnen, hineinzoomen, eine Truhe antippen und dann den Schuh. Die Figur
 läuft von selbst hin. Gezoomt ist nur ein Teil der Karte zu sehen. Deshalb sucht der Bot von der Figur
 aus Runde um Runde weiter außen und fängt nach jeder Truhe am neuen Standort wieder an.
-Texte und Positionen stammen aus dem echten Spiel vom 25.12.2026.
+Sind keine goldenen Truhen mehr da, kommen die braunen mit Hörnern und Level dran. Davor steht ein Boss.
+Texte und Positionen stammen aus dem echten Spiel vom 25. und 27.12.2026.
 """
 
 from __future__ import annotations
@@ -13,13 +14,14 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import date
 
 import cv2
 import numpy as np
 
 from ..bot import PRICE, Bot, PopupResult
 from ..errors import BotError
-from ..vision import Line, Popup, Screen, matches
+from ..vision import Line, Popup, Screen, matches, normalize
 from . import lineup, stages
 from .story import (
     BATTLE_AREA,
@@ -60,19 +62,22 @@ VIEW = (60, 440, 980, 1490)  # etwas größer, um das Verschieben zu messen
 STEP_X, STEP_Y = 600, 600  # etwas kleiner als AREA, damit am Rand keine Truhe fehlt
 RINGS = 6  # so viele Felder weit sucht er rund um die Figur
 REGION_RINGS = 4  # und in den anderen Gebieten
-REGIONS = (166, 434, 702)  # Bilder der Gebiete unten auf der Karte
-REGIONS_Y = 1590
+FAR = 1161  # ganz herausgezoomt, hier stehen schon alle Boss-Truhen mit ihrem Level
+BOSS_RINGS = 4
+UNKNOWN = -1  # Boss-Truhe, deren Level nicht zu lesen ist
+REGIONS_Y, REGION_NAMES_Y = 1590, 1659  # Bilder der Gebiete unten auf der Karte, darunter ihre Namen
 NEAR = 60  # so genau genügt es beim Verschieben
 PATCH = 70  # so viel Karte um eine Truhe herum merkt sich der Bot, um sie wiederzuerkennen
 MAX_WALK = 150
 MAX_STANDING = 4
 MAX_TRIES = 2  # so oft versucht er dieselbe Truhe
-MAX_FAILURES = 10
+MAX_FAILURES = 8
 MAX_ERRORS = 3  # so oft hintereinander darf etwas ganz schiefgehen
 MAX_PICTURES = 8  # je Art, sonst füllt ein langer Lauf die Festplatte
 # Auf der kleinen Karte oben rechts steht die Figur in der Mitte. Truhen sind dort gut 18 Punkte breit.
 MINI_ME, MINI_RADIUS = (915, 170), 120
 MAX_PUSHES = 8
+AROUND = ((1, 0), (0, 1), (-1, 0), (-1, 0), (0, -1), (0, -1), (1, 0), (1, 0))  # einmal im Kreis
 # Näher als so liegt die Truhe unter dem Pfeil der Figur. Was weiter weg ist, gehört zu einer anderen.
 MINI_NEAR = 55
 MAX_FIGHTS = 5  # Kämpfe für eine Truhe
@@ -138,6 +143,23 @@ def map_chests(screen: Screen) -> list[Point]:
     return sorted(found, key=lambda p: np.hypot(p[0] - MIDDLE[0], p[1] - MIDDLE[1]))
 
 
+def map_bosses(screen: Screen) -> list[Point]:
+    """Braune Truhen mit weißen Hörnern, darunter steht das Level des Bosses."""
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image, cv2.COLOR_BGR2HSV))
+    lid = ((hue >= 7) & (hue <= 14) & (saturation > 140) & (value > 100) & (value < 150)).astype(np.uint8)
+    lid = cv2.morphologyEx(lid, cv2.MORPH_OPEN, np.ones((5, 9), np.uint8))
+    lid = cv2.morphologyEx(lid, cv2.MORPH_CLOSE, np.ones((3, 13), np.uint8))
+    left, top, right, bottom = AREA
+    found = []
+    for x, y, w, h in (row[:4] for row in cv2.connectedComponentsWithStats(lid)[2][1:]):
+        center = int(x + w // 2), int(y + 20)
+        horns = screen.image[y + 6 : y + 36, center[0] - 18 : center[0] + 22].min(axis=2) > 200
+        inside = left <= center[0] <= right and top <= center[1] <= bottom
+        if inside and 34 <= w <= 58 and 8 <= h <= 26 and 0.12 < horns.mean() < 0.6:
+            found.append(center)
+    return found
+
+
 def minimap_chest(screen: Screen) -> Point | None:
     """Richtung zur nächsten Truhe auf der kleinen Karte, von der Figur aus gesehen."""
     x, y = MINI_ME
@@ -152,12 +174,13 @@ def minimap_chest(screen: Screen) -> Point | None:
     return min(ways, key=lambda w: np.hypot(*w), default=None)
 
 
-def shoe(screen: Screen) -> Point | None:
+def shoe(screen: Screen, named: bool = True) -> Point | None:
     """Über einer angetippten Truhe stehen zwei weiße Knöpfe: links die Lupe, rechts der Schuh.
 
     Gesucht wird ihr weißer Rand. Große Gebietsnamen auf der Karte stören dabei nicht.
+    named: Darunter muss "Chest" stehen. Bei Boss-Truhen ist der Text noch nicht bekannt.
     """
-    if screen.find("Chest", contains=True) is None:
+    if named and screen.find("Chest", contains=True) is None:
         return None
     white = (screen.image[:1500].min(axis=2) > 205).astype(np.float32)
     white = cv2.resize(white, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
@@ -218,6 +241,14 @@ def formation_shown(screen: Screen) -> bool:
     return button is not None and len(screen.find_all("Lvl", contains=True)) >= 3
 
 
+def battlefield(screen: Screen) -> str:
+    """Oben steht zum Beispiel "Dark Forest (387, 244)". Leer, wenn es nicht lesbar ist."""
+    for line in screen.lines:
+        if line.y < 110 and (m := re.search(r"([A-Za-z][A-Za-z' ]+)\((\d+)\D+(\d+)", line.text)):
+            return f"{m[1].strip()} ({m[2]}, {m[3]})"
+    return ""
+
+
 def in_combat(screen: Screen) -> bool:
     if screen.is_overview():
         return False
@@ -241,9 +272,9 @@ def can_open(screen: Screen) -> bool:
     return screen.is_overview() and usable(screen) and chest_icon(screen) and not label
 
 
-def _zoomed(screen: Screen) -> bool:
+def _zoomed(screen: Screen, level: int = ZOOM) -> bool:
     knob = zoom_knob(screen)
-    return knob is not None and abs(knob - ZOOM) <= 25
+    return knob is not None and abs(knob - level) <= 25
 
 
 def _gray(screen: Screen) -> np.ndarray:
@@ -368,6 +399,8 @@ class View:
                 self.here[i] += shift[i]
             if max(map(abs, shift)) < NEAR or is_blank(self.screen):
                 return
+            if max(abs(goal[i] - self.here[i]) for i in (0, 1)) < 100:
+                return  # Die Ausschnitte überlappen sich um 200, genauer kostet nur Zeit.
 
     def _pan(self, dx: int, dy: int) -> Point:
         """Zeigt den Ausschnitt um (dx, dy) weiter. Dafür wandert die Karte in die Gegenrichtung."""
@@ -392,20 +425,53 @@ class Tried:
     opened: bool = False
 
 
+@dataclass
+class Memory:
+    """Was der Bot heute schon über die Karte weiß. Gilt bis zum nächsten Tag oder bis zum Neustart.
+
+    In spielen sucht er in Stücken von 30 Minuten. Am 27.12.2026 lief er dabei jedes Mal wieder zu
+    denselben Truhen, an denen er vorher gescheitert war.
+    """
+
+    day: date | None = None
+    tried: list[Tried] = field(default_factory=list)
+    gold_done: bool = False  # keine goldene Truhe mehr zu finden
+    lost_fields: set[str] = field(default_factory=set)  # Kampffelder, auf denen er verloren hat
+    lost_level: int = 9999  # so stark war der schwächste Boss, der ihn besiegt hat
+
+
+memory = Memory()
+
+
+def _memory() -> Memory:
+    global memory
+    if memory.day != date.today():
+        memory = Memory(date.today())
+    return memory
+
+
 class Hunt:
     def __init__(self, bot: Bot) -> None:
-        self.bot = bot
+        self.bot, self.memory = bot, _memory()
         minutes = bot.config["truhen"]["max_minuten"]
         self.end = bot.clock() + minutes * 60 if minutes else float("inf")
         self.pictures: Counter[str] = Counter()
         self.errors = 0
-        self.tried: list[Tried] = []
+        self.tried: list[Tried] = []  # in diesem Lauf versucht
+        self.patience = bot.config["truhen"]["geduld_minuten"] * 60
+        self.success = bot.clock()  # wann zuletzt etwas geklappt hat
+        self.boss_level = 0  # Level der Boss-Truhe, zu der er gerade läuft
+        self.bosses = 0
         self.me = ""  # eigene Position, wie sie auf der Karte steht
         self.opened = self.failures = self.fights = 0
         self.lost = self._again = False
+        self.costs = False  # unterwegs kam eine Rückfrage, die etwas kostet
+        self.field = ""  # Name und Ort des Kampffelds
 
     def run(self) -> str:
         while self.bot.clock() < self.end:
+            if self.patience and self.bot.clock() - self.success > self.patience:
+                return f"Seit {self.patience / 60:.0f} Minuten hat nichts mehr geklappt"
             try:
                 reason = self._next()
                 self.errors = 0
@@ -424,13 +490,17 @@ class Hunt:
     def _next(self) -> str:
         """Eine Truhe suchen und holen. Kommt ein Text zurück, ist die Suche damit zu Ende."""
         limit = self.bot.config["truhen"]["anzahl"]
-        self._open_map()
-        chest = self._search(RINGS) or self._other_regions()
+        self.boss_level = 0
+        chest = self._gold() or self._boss()
         if chest is None:
             return "" if self.bot.clock() >= self.end else "Keine weitere Truhe gefunden"
         fights = self.fights
-        if self._fetch(*chest):
+        opened = self._fetch(*chest)
+        if opened or self.fights > fights:
+            self.success = self.bot.clock()
+        if opened:
             self.opened += 1
+            self.bosses += self.boss_level != 0
             self.failures = 0
             return "Eingestellte Anzahl erreicht" if self.opened == limit else ""
         if self.fights > fights and self._again:
@@ -440,6 +510,41 @@ class Hunt:
         self.failures += 1
         self._picture("truhe_nicht_erreicht")
         return f"{MAX_FAILURES} Truhen hintereinander nicht erreicht" if self.failures >= MAX_FAILURES else ""
+
+    def _gold(self) -> tuple[Point, Tried] | None:
+        if self.memory.gold_done:
+            return None
+        self._open_map(ZOOM)
+        chest = self._search(RINGS) or self._other_regions()
+        if chest is None and self.bot.clock() < self.end:
+            log.info("Keine goldene Truhe mehr, jetzt kommen die Truhen mit Boss dran.")
+            self.memory.gold_done = True
+        return chest
+
+    def _boss(self) -> tuple[Point, Tried] | None:
+        """Die nächste Truhe mit Boss. Stärkere als der, gegen den er verloren hat, lässt er aus."""
+        if self.bot.clock() >= self.end:
+            return None
+        self._open_map(FAR)
+        return self._search(BOSS_RINGS, bosses=True)
+
+    def _targets(self, screen: Screen, bosses: bool) -> list[tuple[Point, int]]:
+        """Alle Truhen im Bild mit dem Level ihres Bosses, die schwächsten zuerst."""
+        if not bosses:
+            return [(chest, 0) for chest in map_chests(screen)]
+        found = [(chest, self._level(screen, chest)) for chest in map_bosses(screen)]
+        found = [target for target in found if target[1] < self.memory.lost_level]
+        return sorted(found, key=lambda target: (target[1] == UNKNOWN, target[1]))
+
+    def _level(self, screen: Screen, chest: Point) -> int:
+        """Liest "Lvl. 64" unter der Truhe. Manchmal liegt ein anderes Zeichen darüber."""
+        x, y = chest
+        top, left = max(y - 60, 0), max(x - 130, 0)
+        for line in self.bot.reader(screen.image[top : y + 70, left : x + 130]):
+            near = abs(line.x + left - x) < 40 and 10 < line.y + top - y < 50
+            if near and (level := re.match(r"L\D{0,4}(\d{1,3})$", line.text.strip())):
+                return int(level[1])
+        return UNKNOWN
 
     def _picture(self, name: str, screen: Screen | None = None) -> None:
         self.pictures[name] += 1
@@ -466,7 +571,7 @@ class Hunt:
             self.bot.sleep(0.5)
         return False
 
-    def _open_map(self) -> None:
+    def _open_map(self, level: int) -> None:
         bot = self.bot
         self.leave_map()
         bot.goto_overview()
@@ -475,9 +580,9 @@ class Hunt:
             bot.save_debug("truhen_karte")
             raise BotError("Die Karte hat sich nicht geöffnet")
         # Das Spiel merkt sich den Zoom und zeigt dann gleich die Umgebung der Figur.
-        if not _zoomed(bot.glance()):
+        if not _zoomed(bot.glance(), level):
             self._center_player()
-            self._zoom()
+            self._zoom(level)
 
     def _center_player(self) -> None:
         """Gezoomt wird zur Mitte hin, also kommt vorher die eigene Figur dorthin."""
@@ -485,33 +590,34 @@ class Hunt:
         if me and 60 < me.x < 980 and 440 < me.y < 1500:
             _drag(self.bot, (me.x, me.y - 40), MIDDLE)
 
-    def _zoom(self) -> None:
+    def _zoom(self, level: int) -> None:
         bot = self.bot
         for attempt in range(10):
             screen = bot.glance()
             knob = zoom_knob(screen)
             if knob is None:
                 break
-            if _zoomed(screen):
+            if _zoomed(screen, level):
                 return
-            if attempt < 2 or knob < ZOOM:
-                _drag(bot, (SLIDER_X, knob), (SLIDER_X, ZOOM))
+            if attempt < 2 or knob < level or level == FAR:
+                _drag(bot, (SLIDER_X, knob), (SLIDER_X, level))
             else:
                 bot.tap_point(ZOOM_IN, *ERAS)
         bot.save_debug("truhen_zoom")
         raise BotError("Die Karte lässt sich nicht zoomen")
 
-    def _search(self, rings: int, region: str = "") -> tuple[Point, Tried] | None:
+    def _search(self, rings: int, region: str = "", bosses: bool = False) -> tuple[Point, Tried] | None:
         """Sucht Ausschnitt für Ausschnitt, bis eine Truhe zu sehen ist, die noch nicht erledigt ist."""
         view = View(self.bot, rings)
         self.me = region or self._position(view.screen)
         count = 0
         for screen in view.screens():
             count += 1
-            for chest in map_chests(screen):
+            for chest, level in self._targets(screen, bosses):
                 place = self.me, (chest[0] + view.here[0], chest[1] + view.here[1])
                 entry = self._known(screen, chest, place)
-                if entry.tries < MAX_TRIES:
+                if entry.tries < MAX_TRIES and not (bosses and entry.opened):
+                    self.boss_level = level
                     return chest, entry
             if self.bot.clock() >= self.end:
                 return None
@@ -519,23 +625,42 @@ class Hunt:
         self._picture("truhen_ende", view.screen)
         return None
 
+    def _regions(self) -> list[tuple[str, int, int]]:
+        """Gebiete unten auf der Karte als (Name, Mitte des Bilds, erkundete Prozent).
+
+        Prozentzahl und Name liest die Texterkennung mal zusammen und mal einzeln.
+        """
+        lines = [ln for ln in self.bot.look().lines if abs(ln.y - REGION_NAMES_Y) < 25]
+        found = []
+        for line in sorted(lines, key=lambda ln: ln.x):
+            share = re.match(r"(\d{1,3})\s*%\s*(.*)", line.text)
+            if share and share[2]:
+                found.append((share[2], line.x, int(share[1])))
+            elif share:
+                name = min((ln for ln in lines if 0 < ln.x - line.x < 200), key=lambda ln: ln.x, default=None)
+                if name and "%" not in name.text:
+                    found.append((name.text, name.x - 44, int(share[1])))
+        return found
+
     def _other_regions(self) -> tuple[Point, Tried] | None:
         """Rund um die Figur ist nichts mehr. Unten auf der Karte stehen die anderen Gebiete."""
         bot = self.bot
-        for x in REGIONS:
-            if bot.clock() >= self.end:
+        title = bot.look().find_all("", region=TITLE, contains=True)
+        here = normalize(max(title, key=lambda ln: len(ln.text)).text) if title else ""
+        done = {here[:6]} if here else set()  # das eigene Gebiet hat er gerade ganz angesehen
+        while bot.clock() < self.end:
+            # Die Leiste verschiebt sich beim Antippen, deshalb liest er sie jedes Mal neu.
+            open_ = [r for r in self._regions() if 0 < r[2] < 100 and normalize(r[0])[:6] not in done]
+            if not open_:
                 return None
-            names = [ln for ln in bot.look().lines if abs(ln.x - x) < 130 and abs(ln.y - 1659) < 25]
-            shares = [int(m[1]) for ln in names if (m := re.match(r"(\d{1,3})\s*%", ln.text))]
-            if not shares or not 0 < shares[0] < 100:
-                continue  # gesperrt oder schon ganz erkundet
-            name = " ".join(ln.text for ln in names)
-            log.info("Suche im Gebiet %s.", name)
+            name, x, share = open_[0]
+            done.add(normalize(name)[:6])
+            log.info("Suche im Gebiet %s (%d %%).", name, share)
             if not bot.tap_point((x, REGIONS_Y), *ERAS, wait=2.5) or not on_map(bot.glance()):
                 raise BotError("Das Gebiet ließ sich auf der Karte nicht öffnen")
             if not _zoomed(bot.glance()):
-                self._zoom()
-            if chest := self._search(REGION_RINGS, region=re.sub(r"\d+\s*%", "", name).strip() or str(x)):
+                self._zoom(ZOOM)
+            if chest := self._search(REGION_RINGS, region=name):
                 return chest
         return None
 
@@ -557,7 +682,7 @@ class Hunt:
         around = _gray(screen)[y - size : y + size, x - size : x + size]
         mask = np.ones((2 * PATCH, 2 * PATCH), np.uint8)
         mask[PATCH - 28 : PATCH + 28, PATCH - 32 : PATCH + 32] = 0
-        for entry in self.tried:
+        for entry in self.memory.tried:
             if place[0] and any(
                 me == place[0] and np.hypot(*np.subtract(at, place[1])) < 15 for me, at in entry.places
             ):
@@ -572,28 +697,24 @@ class Hunt:
 
     def _fetch(self, chest: Point, entry: Tried) -> bool:
         bot = self.bot
-        if not any(entry is known for known in self.tried):
-            self.tried.append(entry)
+        for known in (self.memory.tried, self.tried):
+            if not any(entry is old for old in known):
+                known.append(entry)
         entry.tries += 1
-        self.lost = self._again = False
-        bot.tap(chest, wait=1)
-        for _ in range(3):
-            screen = bot.look()
-            button = None
-            if line := other_chosen(screen):
-                bot.tap(line, wait=0.7)  # sonst liefe die Figur zum Angelplatz statt zur Truhe
-            elif button := shoe(screen):
-                break
-            else:
-                bot.sleep(0.5)
+        self.lost = self._again = self.costs = False
+        screen, button = self._choose(chest)
         if button is None or bot.price_near(screen, button):
             log.info("Bei der Truhe %s gibt es keinen Schuh.", chest)
+            self._picture("truhe_ohne_schuh", screen)
             entry.tries = MAX_TRIES
             return False
-        log.info("Laufe zur Truhe %s.", chest)
+        if self.boss_level:
+            log.info("Laufe zur Truhe %s mit Boss, Level %s.", chest, max(self.boss_level, 0) or "unbekannt")
+        else:
+            log.info("Laufe zur Truhe %s.", chest)
         bot.tap(button, wait=1)
         fights = self.fights
-        if (self._arrive() or self._approach()) and self._open():
+        if (self._arrive() or (not self.costs and self._approach())) and self._open():
             entry.opened = True
             return True
         # Ein gewonnener Kampf zählt nicht als Fehlversuch. Danach kommt dieselbe Truhe noch einmal dran.
@@ -604,6 +725,21 @@ class Hunt:
         elif self.lost:
             entry.tries = MAX_TRIES
         return False
+
+    def _choose(self, chest: Point) -> tuple[Screen, Point | None]:
+        """Tippt die Truhe auf der Karte an und sucht den Schuh dazu."""
+        bot = self.bot
+        bot.tap(chest, wait=1)
+        for _ in range(3):
+            screen = bot.look()
+            button = None
+            if line := other_chosen(screen):
+                bot.tap(line, wait=0.7)  # sonst liefe die Figur zum Angelplatz statt zur Truhe
+            elif button := shoe(screen, named=not self.boss_level):
+                return screen, button
+            else:
+                bot.sleep(0.5)
+        return screen, None
 
     def _arrive(self) -> bool:
         """Wartet, bis die Figur steht. Sagt, ob der Knopf zum Öffnen da ist.
@@ -629,6 +765,8 @@ class Hunt:
                 if not self._answer(screen, popup):
                     return False
                 still = 0
+            elif bot.turn_guide_card(screen):
+                still = 0
             elif can_open(screen):
                 return True
             elif in_combat(screen) or enemy_button(screen) or (still >= 2 and enemy_way(screen)):
@@ -644,7 +782,8 @@ class Hunt:
             log.info("Teleportiere zum nächsten Wegstein.")
             self.bot.tap(popup.confirm, wait=8)
             return True
-        return self.bot.handle_popup(screen) is not PopupResult.COSTS
+        self.costs = self.bot.handle_popup(screen) is PopupResult.COSTS
+        return not self.costs
 
     def _approach(self) -> bool:
         """Die letzten Schritte: erst die Gegner davor besiegen, dann nach der kleinen Karte zur Truhe."""
@@ -654,7 +793,9 @@ class Hunt:
             if can_open(screen):
                 return True
             if enemy_button(screen) or in_combat(screen):
-                return self._fight(screen) and can_open(bot.look())
+                if not self._fight(screen):
+                    return False
+                continue  # Die Truhe steht jetzt gleich daneben.
             if not screen.is_overview():
                 return False
             if way := enemy_way(screen):
@@ -663,12 +804,21 @@ class Hunt:
             elif (way := minimap_chest(screen)) and np.hypot(*way) < MINI_NEAR:
                 duration = 30 * float(np.hypot(*way))
             else:
-                return False
+                return self._look_around()
             if push == 0:
                 log.info("Die Truhe ist in der Nähe, gehe selbst hin.")
                 self._picture("truhe_in_der_naehe", screen)
             self._push(way, duration)
         return can_open(bot.look())
+
+    def _look_around(self) -> bool:
+        """Die Truhe steht oft nur einen Schritt neben der Figur (27.12.2026). Geht einmal im Kreis."""
+        bot = self.bot
+        for way in AROUND:
+            self._push(way, 700)
+            if usable(bot.glance()) and ((screen := bot.look()) and (can_open(screen) or in_combat(screen))):
+                return can_open(screen)
+        return False
 
     def _push(self, way: Point, duration: float) -> None:
         x, y = JOYSTICK
@@ -717,6 +867,11 @@ class Hunt:
         if stages.is_defeat(screen):
             log.info("Kampf verloren, lasse diese Truhe aus.")
             self.lost = True
+            self.memory.lost_fields.add(self.field)
+            if self.boss_level > 0:
+                self.memory.lost_level = min(self.memory.lost_level, self.boss_level)
+        elif bot.turn_guide_card(screen):
+            pass
         elif close := screen.find("Tap to", contains=True):
             bot.tap(close, wait=2)
         elif stages.in_battle(screen):
@@ -730,10 +885,17 @@ class Hunt:
         if not formation_shown(screen):
             return False
         button = screen.find("Battle", region=BATTLE_AREA)
+        self.field = battlefield(screen)
+        if self.field and self.field in self.memory.lost_fields:
+            log.info("Hier habe ich heute schon verloren: %s", self.field)
+            self.lost = True
+            return True
         try:
             # Steht schon ein volles Team, kämpft er sofort. Umstellen dauert hier nur lange.
-            if lineup.few_slots(screen) or lineup.placed_heroes(screen) < lineup.TEAM_SIZE:
+            if lineup.few_slots(screen):
                 need_full_team(self.bot, screen)
+            elif not lineup.quick_fill(self.bot):
+                raise Stuck("Hier ließ sich kein Held aufstellen")
         except (Stuck, BotError) as stop:
             log.info("%s", stop)
             self.lost = True
@@ -769,6 +931,8 @@ def run(bot: Bot) -> None:
     finally:
         closed = sum(not entry.opened for entry in hunt.tried)
         bot.note(f"{hunt.opened} Truhen geöffnet, {closed} nicht")
+        if hunt.bosses:
+            bot.note(f"{hunt.bosses} davon mit Boss")
         if hunt.fights:
             bot.note(f"{hunt.fights} Gegner davor besiegt")
         if reason != "abgebrochen" and bot.config["truhen"]["melden"]:

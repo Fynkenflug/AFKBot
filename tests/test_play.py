@@ -23,7 +23,7 @@ TEXTS = {
     "ausruestung": "Ausrüstung bei {} Klassen verbessert",
     "tuerme": "Tower of Will: {} Stockwerke geschafft, Start bei Stockwerk 1",
     "beschwoeren": "{} Mal mit Einladungen beschworen",
-    "truhen": "{} Truhen geöffnet, 0 nicht",
+    "truhen": "{} Truhen geöffnet, 0 nicht. Zeit ist um",
     "story": "Story: {} Schritte, 1 Kämpfe, 0 Gespräche übersprungen",
 }
 

@@ -355,7 +355,8 @@ class Game:
         opened = step.count(CHESTS) if step else 0
         if opened:
             self.loot = self.active = True
-        else:
+        # Nur wenn die Zeit um war, gibt es noch Truhen. Sonst hat er alles abgesucht (27.12.2026).
+        if not opened or not any("Zeit ist um" in note for note in step.result.notes):
             self.lost_with["truhen"] = self.strength
         return opened > 0
 

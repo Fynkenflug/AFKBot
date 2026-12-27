@@ -81,6 +81,8 @@ minuten_je_quest = 12
 max_kaempfe = 20
 
 [truhen]
+# Klappt so lange keine Truhe und kein Kampf, hört er auf zu suchen. 0 = nie
+geduld_minuten = 10
 # Am Ende eine Nachricht auf Discord schicken.
 melden = true
 # So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte. 0 = bis keine mehr da ist
