@@ -49,7 +49,8 @@ def run(game, tmp_path):
 
 def test_looks_at_panel_but_never_confirms(hall, tmp_path):
     notes = run(hall, tmp_path)
-    assert notes == ["Gunnar: Mythic+ -> Supreme, laut Guide 2 weitere Kopien", "Das Fenster passt dazu"]
+    assert notes[:2] == ["Gunnar: Mythic+ -> Supreme, laut Guide 2 weitere Kopien", "Das Fenster passt dazu"]
+    assert notes[2].startswith("Bestätigen würde er: nein")
     assert [t for t in hall.taps if t[0] == "panel"] == []
     assert hall.state == "overview"
     assert list((tmp_path / "debug").glob("*aufstieg_vorschau.png"))
@@ -94,3 +95,153 @@ def test_not_part_of_the_standard_run():
 
     assert "aufstieg_vorschau" not in DEFAULTS["ablauf"]["aufgaben"]
     assert ascend.preview is TASKS["aufstieg_vorschau"][1]
+
+
+# ---- Wirklich aufsteigen, noch gesperrt ----
+
+THADOR = Step(Hero("Thador", "Elite+", 0), "Epic", "Epic", 3, 0, "")
+# Texte und Plätze aus dem echten Fenster (23.12.2026), dort allerdings mit "1/3"
+WINDOW = {
+    "title": ("ero Ascension", 405, 132), "now": ("Elite+", 354, 1306), "next": ("Epic", 720, 1312),
+    "stats": ("Basic Stats", 539, 1397), "button": ("Ascend", 626, 1771), "amount": ("3/3", 656, 1828),
+}  # fmt: skip
+
+
+@pytest.fixture
+def ready(hall, tmp_path, monkeypatch):
+    """Alle Sperren offen, Thador kann aufsteigen."""
+    monkeypatch.setattr(ascend, "APPROVED", True)
+    monkeypatch.setattr(advisor, "trust", lambda _root: advisor.Trust(3, "3 von 3"))
+    hall.heroes[1] = ("Thador", "Elite+")
+    names = [name for name, _ in hall.heroes]
+    monkeypatch.setattr(store, "hero_names", lambda _root: names)
+    hall.advice = advisor.Advice(THADOR, "Early Game")
+    hall.tiers = {"Thador": "S"}
+    monkeypatch.setattr(
+        guide, "load", lambda *_a, **_k: guide.State({"helden": hall.tiers}, [], {}, hall.advice, "")
+    )
+    hall.window, hall.grey, hall.ascended = dict(WINDOW), False, 0
+
+    def ascend_now():
+        hall.ascended += 1
+        hall.heroes[1] = ("Thador", "Epic")
+        hall.state = "hero"
+
+    hall.add("panel", [], {(626, 1771): ascend_now})
+    hall.screens["panel"]["texts"] = lambda: list(hall.window.values())
+    plain = hall.screenshot
+
+    def screenshot():
+        image = plain()
+        if hall.state == "panel" and not hall.grey and not hall.popup:
+            image[1735:1805, 480:780] = (60, 190, 90)
+        return image
+
+    hall.screenshot = screenshot
+    # Die Halle beginnt jedes Mal wieder beim ersten Helden.
+    hall.screens["hall"]["actions"][(130, 1050)] = lambda: (
+        setattr(hall, "index", 0),
+        setattr(hall, "state", "hero"),
+    )
+    return hall
+
+
+def go(game, tmp_path, automatic=True):
+    bot = game.bot(tmp_path, aufstieg={"automatisch": automatic})
+    TASKS["aufstieg"][1](bot)
+    return "\n".join(bot.notes)
+
+
+def test_is_locked_in_the_code_and_in_the_settings():
+    from afkbot.config import DEFAULTS
+
+    assert ascend.APPROVED is False
+    assert DEFAULTS["aufstieg"]["automatisch"] is False
+    assert "aufstieg" not in DEFAULTS["ablauf"]["aufgaben"]
+
+
+@pytest.mark.parametrize("closed", ["approved", "setting", "trust"])
+def test_every_lock_stops_before_the_game_is_touched(ready, tmp_path, monkeypatch, closed):
+    if closed == "approved":
+        monkeypatch.setattr(ascend, "APPROVED", False)
+    if closed == "trust":
+        monkeypatch.setattr(advisor, "trust", lambda _root: advisor.Trust(2, "2 von 3"))
+    with pytest.raises(NotAvailable, match="gesperrt"):
+        go(ready, tmp_path, automatic=closed != "setting")
+    assert ready.taps == []
+
+
+def test_ascends_once_and_checks_the_result(ready, tmp_path):
+    assert "Thador ist aufgestiegen: Elite+ -> Epic" in go(ready, tmp_path)
+    assert ready.ascended == 1
+    assert ready.state == "overview"
+    with pytest.raises(NotAvailable, match="heute gab es schon einen"):
+        go(ready, tmp_path)
+    assert ready.ascended == 1
+
+
+@pytest.mark.parametrize(
+    ("part", "text", "reason"),
+    [
+        ("amount", "1/3", "erst 1 von 3"),
+        ("amount", "5/5", "verlangt 5 Kopien"),
+        ("amount", "viele", "0 Mengenangaben"),
+        ("stats", "20/60", "2 Mengenangaben"),
+        ("next", "Mythic", "nicht genau"),
+        ("now", "Epic", "nicht genau"),
+        ("title", "Hero Shop", "nicht das Aufstiegsfenster"),
+        ("button", "Exchange", "kein Knopf"),
+        ("stats", "$4.99", ""),
+    ],
+)
+def test_any_difference_in_the_window_stops(ready, tmp_path, part, text, reason):
+    x, y = WINDOW[part][1:]
+    ready.window[part] = (text, x, 1700 if "$" in text else y + (30 if part == "stats" else 0))
+    try:
+        assert reason in go(ready, tmp_path)
+    except BotError:
+        assert not reason
+    assert ready.ascended == 0
+    assert ready.state == "overview"
+
+
+def test_grey_button_and_acorns_stop(ready, tmp_path):
+    ready.grey = True
+    assert "Knopf ist grau" in go(ready, tmp_path)
+    ready.grey = False
+    ready.advice = advisor.Advice(Step(THADOR.hero, "Epic", "Epic", 3, 20, ""), "Early Game")
+    assert "nicht nur Kopien" in go(ready, tmp_path)
+    assert ready.ascended == 0
+
+
+def test_only_heroes_at_the_top_of_the_ranking(ready, tmp_path):
+    ready.tiers["Thador"] = "B"
+    assert "nur auf Stufe B" in go(ready, tmp_path)
+    assert ready.taps == []
+
+
+def test_question_or_missing_result_locks_until_someone_looked(ready, tmp_path):
+    ready.screens["panel"]["actions"][(626, 1771)] = lambda: ready.ask("Use 50 to ascend?")
+    with pytest.raises(BotError, match="Rückfrage"):
+        go(ready, tmp_path)
+    assert ready.confirmed == []
+    with pytest.raises(NotAvailable, match="ungeklärt"):
+        go(ready, tmp_path)
+    (tmp_path / ascend.LOG_FILE).write_text("kaputt")
+    with pytest.raises(NotAvailable, match="nicht lesbar"):
+        go(ready, tmp_path)
+
+
+def test_tap_without_effect_is_not_reported_as_success(ready, tmp_path):
+    ready.screens["panel"]["actions"][(626, 1771)] = lambda: None
+    with pytest.raises(BotError):
+        go(ready, tmp_path)
+    with pytest.raises(NotAvailable, match="ungeklärt"):
+        go(ready, tmp_path)
+
+
+def test_preview_says_whether_it_would_confirm(ready, tmp_path):
+    assert run(ready, tmp_path)[-1] == "Bestätigen würde er: ja"
+    ready.state, ready.window["amount"] = "overview", ("1/3", 656, 1828)
+    assert run(ready, tmp_path)[-1] == "Bestätigen würde er: nein, erst 1 von 3 Kopien da"
+    assert ready.ascended == 0

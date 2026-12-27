@@ -12,7 +12,7 @@ paket = "com.farlightgames.igame.gp"
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
-#          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
+#          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
 #          beschwoeren, story, nebenquests, sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
@@ -44,6 +44,11 @@ max_kaempfe = 7
 
 [arena]
 max_kaempfe = 5
+
+[aufstieg]
+# Aufgabe "aufstieg": höchstens ein Aufstieg am Tag nach dem Guide. Zurzeit im Code gesperrt, auch mit
+# true passiert nichts, bis Fynkenflug sie freigibt. Danach braucht es noch drei bestätigte Vorschläge.
+automatisch = false
 
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.

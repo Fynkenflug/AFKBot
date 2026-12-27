@@ -140,9 +140,15 @@ def test_trust_counts_human_answers(tmp_path):
     none = f"22.12.2026 18:00;;;{advisor.NO_ADVICE};;;Grund;\n"
     assert advisor.trust(tmp_path).confirmed == 0
     path.write_text(
-        "Kopf\n" + line.format("ja") + none + line.format("") + line.format("Ja "), encoding="utf-8"
+        "Kopf\n"
+        + line.format("ja")
+        + none
+        + line.format("")
+        + line.format("ja")
+        + line.format("Ja ").replace("Rolan", "Fay"),
+        encoding="utf-8",
     )
-    assert advisor.trust(tmp_path).confirmed == 2
+    assert advisor.trust(tmp_path).confirmed == 2  # Rolan zählt nur einmal
     assert "2 von 3" in advisor.trust(tmp_path).text
     with path.open("a", encoding="utf-8") as file:
         file.write(line.format("nein") + line.format("ja"))

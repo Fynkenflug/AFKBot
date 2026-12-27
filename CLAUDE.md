@@ -32,7 +32,7 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 - Der Ausgabenschutz bleibt. Neue Popups nur in `HARMLESS` aufnehmen, wenn ihr Text aus dem echten Spiel stammt und sie nichts kosten.
 - Der Bot gibt keine Diamanten und kein echtes Geld aus. Er kauft nichts, bis die Shops (Aufgabe 20 in `AUSTAUSCH.md`) mit den Bedingungen dort gebaut sind.
 - Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben aus, mit Probelauf. Ein Tageslimit ist freiwillig (`pro_tag`, 0 = keins).
-- Aufstiege bleiben Handarbeit, bis sich der Bot nachweislich selbst an den Guide halten kann (Aufgabe 17 in `AUSTAUSCH.md`) und Fynkenflug zugestimmt hat. `aufstieg_vorschau` darf das Aufstiegsfenster öffnen und lesen, aber nichts darin antippen. Exklusive Ausrüstung bleibt Handarbeit.
+- Aufstiege bleiben Handarbeit, bis sich der Bot nachweislich selbst an den Guide halten kann (Aufgabe 17 in `AUSTAUSCH.md`) und Fynkenflug zugestimmt hat. `aufstieg_vorschau` darf das Aufstiegsfenster öffnen und lesen, aber nichts darin antippen. Die Aufgabe `aufstieg` ist mit `APPROVED = False` in `tasks/ascend.py` gesperrt. Das ändert nur Fynkenflug. Exklusive Ausrüstung bleibt Handarbeit.
 - Keine Tarnung vor der Boterkennung des Spiels.
 - Zu jeder Änderung am Verhalten gehört ein Test. Texte, Kommentare und Commits sind auf Deutsch.
 - `requirements.txt` ist erzeugt. Geändert wird `requirements.in`.

@@ -43,6 +43,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen und ihre Bilder für die Aufstellung merken, nur auf eurem PC (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
+| `aufstieg` | höchstens einen Aufstieg am Tag nach dem Guide ausführen. Noch gesperrt, siehe „Probelauf für Aufstiege“ |
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. Abschalten: `automatisch = false` unter `[team]` |
@@ -131,7 +132,9 @@ Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln steh
 
 Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Er tippt dafür im Spiel nichts an. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.
 
-`starten.bat aufstieg_vorschau` geht einen Schritt weiter: Der Bot aktualisiert den Guide, sucht den Helden im Spiel, prüft seinen Aufstieg noch einmal und öffnet das Aufstiegsfenster. Er liest es, speichert ein Bild und geht zurück. Bestätigen kann er noch nicht.
+`starten.bat aufstieg_vorschau` geht einen Schritt weiter: Der Bot aktualisiert den Guide, sucht den Helden im Spiel, prüft seinen Aufstieg noch einmal und öffnet das Aufstiegsfenster. Er liest es, speichert ein Bild und geht zurück. Dabei nennt er auch, ob er bestätigen würde und was dagegen spricht.
+
+Die Aufgabe `aufstieg` kann wirklich bestätigen, ist aber gesperrt. Sie läuft erst, wenn Fynkenflug sie im Code freigibt, `automatisch = true` unter `[aufstieg]` steht und drei verschiedene Vorschläge mit „ja“ bestätigt sind.
 
 Keinen Vorschlag gibt es, wenn etwas unklar ist, zum Beispiel:
 

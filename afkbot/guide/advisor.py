@@ -182,14 +182,15 @@ def trust(root: Path) -> Trust:
         rows, _ = _read_history(root / FILE)
     except (OSError, csv.Error):
         rows = []
-    confirmed = 0
+    good: set[tuple[str, ...]] = set()  # derselbe Vorschlag zählt nur einmal
     for row in rows[1:]:
         answer = row[7].strip().lower() if len(row) > 7 else ""
         if row[3:4] == [NO_ADVICE]:
             continue
         if answer in ("ja", "j"):
-            confirmed += 1
+            good.add(tuple(row[1:4]))
         elif answer:
-            confirmed = 0
+            good.clear()
+    confirmed = len(good)
     shown = min(confirmed, NEEDED_CONFIRMATIONS)
     return Trust(confirmed, f"Von euch bestätigte Vorschläge: {shown} von {NEEDED_CONFIRMATIONS} ({FILE})")

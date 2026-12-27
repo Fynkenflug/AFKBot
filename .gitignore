@@ -8,6 +8,7 @@ guide.txt
 helden.json
 heldennamen.json
 heldenbilder/
+aufstiege.json
 *.tmp
 discord.txt
 eigene-config.toml

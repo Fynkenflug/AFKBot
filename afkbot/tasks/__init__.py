@@ -37,6 +37,7 @@ TASKS = {
     "leveln": ("Haupthelden gemeinsam leveln", heroes.level_up),
     "ausruestung": ("Bessere Ausrüstung anlegen", heroes.equip),
     "helden_scan": ("Eigene Helden für den Guide auslesen", roster.scan),
+    "aufstieg": ("Einen Aufstieg nach dem Guide ausführen (noch gesperrt)", ascend.run),
     "aufstieg_vorschau": ("Nächsten Aufstieg im Spiel ansehen, ohne ihn zu bestätigen", ascend.preview),
     "team_vorschau": ("Bestes Team vorschlagen, ohne es aufzustellen", formation.preview),
     "shop_vorschau": ("Shops lesen und Einkäufe vorschlagen, ohne zu kaufen", shops.preview),
