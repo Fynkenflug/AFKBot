@@ -78,6 +78,7 @@ class Run:
         log.info("== %s ==", TASKS[name][0])
         bot.notes.clear()
         bot.stay = False
+        bot.picture = None
         error, picture = "", None
         try:
             TASKS[name][1](bot)
@@ -97,7 +98,7 @@ class Run:
             picture = bot.save_debug(f"fehler_{name}")
         if not error:
             bot.done.add(name)
-        self.results[name] = Result(name, not error, list(bot.notes), error, picture, attempts)
+        self.results[name] = Result(name, not error, list(bot.notes), error, picture or bot.picture, attempts)
         return not error
 
 

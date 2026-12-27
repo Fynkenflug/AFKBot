@@ -119,7 +119,7 @@ def test_old_team_comes_back_if_dragging_fails(game, world, tmp_path):
 def test_story_uses_the_best_team(game, world, tmp_path):
     field = world()
     bot = game.bot(tmp_path)
-    story._need_full_team(bot, bot.look())
+    story.need_full_team(bot, bot.look())
     assert set(field.standing) == set(BEST)
 
 
@@ -211,3 +211,81 @@ def test_list_is_back_at_the_top_if_someone_further_down_is_unknown(game, world,
         lineup.arrange(game.bot(tmp_path))
     assert field.row == 0
     assert field.standing == standing
+
+
+class Given(LongList):
+    """Die ersten count Helden gibt das Spiel vor: türkis, mit Schloss (25.12.2026)."""
+
+    def __init__(self, game, standing, count):
+        self.count = count
+        super().__init__(game, standing)
+        for i, place in enumerate(lineup.PORTRAITS[:count]):
+            game.screens["prep"]["actions"][place] = lambda i=i: pytest.fail(
+                f"Vorgegebener Held {i} angetippt"
+            )
+
+    def image(self):
+        image = super().image()
+        if self.row == 0:
+            for x, y in lineup.PORTRAITS[: self.count]:
+                area = image[y - 90 : y + 90, x - 70 : x + 70]
+                area[:] = cv2.addWeighted(area, 0.25, np.full_like(area, (140, 140, 40)), 0.75, 0)
+                if x == 285:  # rote Haare: Das Bild wirkt grau statt türkis, nur das Schild bleibt
+                    area[:] = (110, 100, 105)
+                area[:26, :70] = (168, 160, 59)  # Schild "Ally", Farbe aus dem echten Spiel
+        return image
+
+
+def test_team_given_by_the_game_is_kept(game, world, tmp_path):
+    world()
+    Given(game, {}, 5)
+    bot = game.bot(tmp_path)
+    story.need_full_team(bot, bot.look())
+    assert game.taps == []
+    assert bot.notes == ["Das Spiel hat das Team vorgegeben"]
+
+
+def test_three_given_heroes_leave_two_places(game, world, tmp_path):
+    """Strange Situation, Defeat Thorned Guards (25.12.2026): Der zweite wurde nicht erkannt."""
+    world()
+    field = Given(game, {}, 3)
+    assert lineup.given_heroes(game.bot(tmp_path).look()) == 3
+    lineup.arrange(game.bot(tmp_path))
+    assert len(field.standing) == 2
+
+
+def test_fights_with_the_old_team_if_the_best_does_not_fit(game, world, tmp_path):
+    field = world()
+    field.draggable = False
+    bot = game.bot(tmp_path)
+    story.need_full_team(bot, bot.look())
+    assert set(field.standing) == set(OLD)
+
+
+def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):
+    world()
+    Given(game, {}, 5)
+    bot = game.bot(tmp_path, team={"automatisch": False})
+    story.need_full_team(bot, bot.look())
+    assert game.taps == []
+
+
+def test_only_free_places_are_filled_beside_given_heroes(game, world, tmp_path):
+    world()
+    field = Given(game, {}, 2)
+    lineup.arrange(game.bot(tmp_path))
+    assert set(field.standing) == set(BEST[:3])
+
+
+def test_faction_with_few_ranked_heroes(world, game, tmp_path, monkeypatch):
+    """Lightbearer: nur drei stehen in der Rangliste, den Rest füllt fill_unlocked auf (26.12.2026)."""
+    field = world({})
+    ranked = [entry(n, "S", f"Lightbearer {ROLES[n]}") for n in ("Silven", "Valen", "Lucius")]
+    ranked += [entry(n, "S", f"Wilder {ROLES[n]}") for n in ("Hewynn", "Faramor")]
+    monkeypatch.setattr(lineup.formation, "own_heroes", lambda _bot, _mode=STAGES: ("heute", ranked))
+    lineup.arrange(game.bot(tmp_path), STAGES, "Lightbearer")
+    assert set(field.standing) == {"Silven", "Valen", "Lucius"}
+    field.toggle("Fay")
+    taps = len(game.taps)
+    lineup.arrange(game.bot(tmp_path), STAGES, "Lightbearer")  # steht schon, mit einem Helden mehr
+    assert len(game.taps) == taps

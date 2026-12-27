@@ -38,6 +38,7 @@ COPY_POPUPS = re.compile(r"formation|line-?up|artifact|overwrite|replace", re.I)
 NETWORK_POPUPS = re.compile(r"network|connection|reconnect|battle data", re.I)
 # Harmlose Rückfragen, die bestätigt werden dürfen.
 HARMLESS = (
+    "has been refreshed. Please",  # Tageswechsel im Legend Trial, nur ein Hinweis
     "activated any Season Faction Talent",
     "No hero is placed on the Talent Buff",
     "Your formation is incomplete",
@@ -45,6 +46,7 @@ HARMLESS = (
     "Skip this battle",
     "Use a free Instant AFK attempt",
     "Keep challenging this stage",
+    "Are you sure you want to skip this part of the story line",
 )
 # Zahlen, die kein Preis sind: "120 minutes", "Remaining attempts: 3", "2/5" und
 # "Free attempt +2 in 03:44:59" (Sanduhr im echten Spiel, 22.12.2026).
@@ -89,6 +91,7 @@ class Bot:
         self.debug_dir = debug_dir
         self.data_dir = debug_dir.parent
         self.notes: list[str] = []  # Ergebnisse der laufenden Aufgabe für den Bericht
+        self.picture: Path | None = None  # Bild zu einer Bitte um Hilfe
         self.stay = False  # am Ende des Laufs nicht zur Hauptansicht, hier spielt ein Mensch weiter
         self.done: set[str] = set()  # Aufgaben, die in diesem Lauf schon geklappt haben
         self.sleep = sleep
@@ -119,19 +122,28 @@ class Bot:
             )
         return Screen(image, self.reader(image))
 
+    def glance(self) -> Screen:
+        """Nur das Bild ohne Texterkennung. Das geht viel schneller, etwa beim Warten und Suchen."""
+        return Screen(self.device.screenshot())
+
     def tap(self, target: Line | tuple[int, int], wait: float = 1.5) -> None:
         x, y = (target.x, target.y) if isinstance(target, Line) else target
         self.device.tap(x, y)
         self.sleep(wait)
 
     @staticmethod
-    def price_near(screen: Screen, point: tuple[int, int]) -> bool:
+    def price_near(screen: Screen, point: tuple[int, int], sideways: int = WIDTH) -> bool:
+        """Ein Preisschild zählt auf gleicher Höhe in der ganzen Breite, außer sideways ist kleiner."""
         return any(
-            PRICE.search(ln.text) and abs(ln.y - point[1]) < PRICE_DISTANCE
+            PRICE.search(ln.text)
+            and abs(ln.y - point[1]) < PRICE_DISTANCE
+            and abs(ln.x - point[0]) <= sideways
             for ln in (*screen.lines, *screen.faint)
         )
 
-    def tap_point(self, point: tuple[int, int], *expected: str, wait: float = 1.5) -> bool:
+    def tap_point(
+        self, point: tuple[int, int], *expected: str, wait: float = 1.5, sideways: int = WIDTH
+    ) -> bool:
         """Tippt auf einen festen Punkt, aber nur auf dem erwarteten Bildschirm.
 
         Ohne einen der erwarteten Texte oder mit einem Preisschild in der Nähe passiert nichts.
@@ -141,7 +153,7 @@ class Bot:
         if expected and screen.find(*expected, contains=True) is None:
             log.info("Unerwarteter Bildschirm, tippe nicht auf %s.", point)
             return False
-        if self.price_near(screen, point):
+        if self.price_near(screen, point, sideways):
             log.warning("Preisschild in der Nähe, tippe nicht auf %s.", point)
             return False
         self.tap(point, wait)
@@ -277,7 +289,11 @@ class Bot:
         raise BotError("Das Spiel ist nach 5 Minuten noch nicht bereit.")
 
     def _close(self, screen: Screen) -> bool:
-        hit = screen.find("Tap to close", contains=True) or screen.find("Close", region=(0, 0.4, 1, 1))
+        hit = (
+            screen.find("Tap to close", contains=True)
+            or screen.find("Close", region=(0, 0.4, 1, 1))
+            or screen.find("Skip", region=(0.8, 0.9, 1, 1))  # Zwischenszene der Story
+        )
         if hit:
             self.tap(hit)
         return hit is not None

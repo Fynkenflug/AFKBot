@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .. import team
-from ..invest import Entry
+from ..invest import TEAM_SIZE, Entry
 from .modes import ARENA, STAGES
 from .store import key
 
@@ -86,12 +86,20 @@ def almost_complete(names: Iterable[str]) -> list[str]:
 
 
 def choose(
-    mode: str, entries: list[Entry], kinds: dict[str, str], faction: str = "", today: date | None = None
+    mode: str,
+    entries: list[Entry],
+    kinds: dict[str, str],
+    faction: str = "",
+    size: int = TEAM_SIZE,
+    today: date | None = None,
 ) -> tuple[list[Entry], str]:
     """Das beste Team aus den eigenen Helden und woher es stammt."""
     own = {key(entry[0].name): entry for entry in entries}
-    # In einem Turm ist nur eine Fraktion erlaubt, dafür gibt es keine fertigen Teams.
-    candidates = [] if faction else [(t, _missing(t, set(own))) for t in current(mode, today)]
+    # In einem Turm ist nur eine Fraktion erlaubt, und manchmal gibt das Spiel Helden vor.
+    # Dafür gibt es keine fertigen Teams.
+    candidates = (
+        [] if faction or size < TEAM_SIZE else [(t, _missing(t, set(own))) for t in current(mode, today)]
+    )
     for guide_team, lost in candidates:
         if not lost:
             return [own[key(n)] for n in guide_team.heroes], f"Guide {guide_team.source}"
@@ -105,4 +113,4 @@ def choose(
         if spare:
             why = f"Guide {guide_team.source}, {spare[0].name} statt {lost[0]}"
             return [*there, spare], why
-    return team.choose(entries, faction), "Rangliste, kein Guide-Team passt zu euren Helden"
+    return team.choose(entries, faction, size), "Rangliste, kein Guide-Team passt zu euren Helden"

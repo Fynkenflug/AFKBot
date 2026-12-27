@@ -1,6 +1,6 @@
 """Story weiterspielen: zum Ziel laufen, Gespräche überspringen, Kämpfe bestreiten.
 
-Rätsel löst der Bot nur, wenn man einen Gegenstand einsetzen muss. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
+Rätsel löst der Bot nur, wenn man einen Gegenstand einsetzen oder einen Knopf halten muss. Spricht er eine Figur an, wählt er zuerst die verfolgte Quest, sonst der
 Reihe nach die anderen Knöpfe. Den letzten zum Gehen nimmt er erst, wenn alles andere gesagt ist. Geht es nicht weiter oder kommt ein
 unbekannter Bildschirm, speichert er ein Bild, meldet sich und lässt das Spiel so stehen.
 Alle Texte und Positionen stammen aus dem echten Spiel vom 23.12.2026.
@@ -43,7 +43,13 @@ WORLD = (slice(260, 1100), slice(150, 930))
 MOVING = 10  # Änderung des Bildes: beim Laufen 46, im Stehen 3
 # Hier zeigt das Spiel Gegenstände, die man für die Quest einsetzen muss.
 ITEMS = [(391, 1225), (535, 1225), (678, 1225)]
+WAITING = "Das Gebiet öffnet erst in"  # daran erkennt play.py, dass Warten nötig ist
 MAX_ITEMS = 9
+# "TAP & HOLD" steht im Bogen über einem goldenen Knopf an der Stelle von USE (25.12.2026).
+HOLD_LABEL = (0.35, 0.55, 0.65, 0.63)
+HOLD_TIMES = (4000, 7000, 10000)  # Millisekunden, jeder Versuch etwas länger
+# Findet "Track" nichts, sieht sich der Bot in alle vier Richtungen um.
+AROUND = [(0, -130), (130, 0), (0, 130), (-130, 0)]
 # Rätsel, die der Bot nicht selbst löst. Quelle: afk-journey.fandom.com/wiki/Golden_Banquet
 SOLUTIONS = {
     "trap door": "Die drei Hebel ziehen, bis an der Wand oben der Kopf, in der Mitte die Hand und "
@@ -66,7 +72,8 @@ class Story:
         self.quest: tuple[str, ...] = ()
         self.said: set[str] = set()  # schon gewählte Knöpfe bei Figuren
         self.talked_out = False  # bei der Figur hier ist alles gesagt
-        self.idle = self.events = self.unknown = self.approaches = self.items = 0
+        self.idle = self.events = self.unknown = self.approaches = self.items = self.holds = 0
+        self.searched = False
         self.end = 0.0
         self.fighting = False
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
@@ -165,13 +172,13 @@ class Story:
             return False
         if self.fights >= max_fights:
             raise Stuck(f"Obergrenze von {max_fights} Kämpfen erreicht")
-        _need_full_team(self.bot, screen)
+        need_full_team(self.bot, screen)
         log.info("Kampf in der Story")
         self.fighting = True
         self.bot.tap(button, wait=5)
         self._event("Kampf gestartet")
         # Den Kampf selbst muss der Bot nicht erkennen, nur sein Ende.
-        self.bot.wait_until(_fight_over, timeout=MAX_FIGHT)
+        self.bot.wait_until(fight_over, timeout=MAX_FIGHT)
         return True
 
     # ---- Spielwelt ----
@@ -182,7 +189,12 @@ class Story:
             self._unlock_area(screen)
             return
         if screen.find("Track", region=TRACK_AREA) is None:
-            raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+            # Beim Klettern oder gleich nach einem Gespräch ist er kurz ausgeblendet (25.12.2026).
+            if not self.bot.wait_until(_ready, timeout=12):
+                raise Stuck("Der Knopf 'Track' ist nicht zu sehen")
+            return
+        if self._hold(screen):
+            return
         if self._open_chest(screen) or (self._use_item(screen) and not self.bot.look().is_overview()):
             return
         self.bot.tap_point(TRACK, "Track", wait=2)
@@ -193,7 +205,9 @@ class Story:
 
     def _at_goal(self, after: Screen) -> None:
         """Die Figur steht wieder. Entweder ist hier etwas zu tun, oder "Track" hat nichts gebracht."""
-        if not after.is_overview() or (not usable(after) and self._approach_enemy(after)):
+        if not after.is_overview() or self._hold(after):
+            return
+        if not usable(after) and self._approach_enemy(after):
             return
         if usable(after) and not self.talked_out:
             self.bot.tap_point(USE, "Track", wait=3)
@@ -202,23 +216,59 @@ class Story:
                 self.idle = 0
                 return
         self.idle += 1
-        if self.idle >= MAX_IDLE:
+        if self.idle >= MAX_IDLE and not self._search_around():
             raise Stuck(f"'Track' bringt uns nicht weiter, vielleicht ein Rätsel{solution(self.quest)}")
+
+    def _hold(self, screen: Screen) -> bool:
+        """Hält den goldenen Knopf gedrückt, wenn "TAP & HOLD" darüber steht."""
+        if self.holds >= len(HOLD_TIMES) or not must_hold(screen) or self.bot.price_near(screen, USE):
+            return False
+        duration = HOLD_TIMES[self.holds]
+        self.holds += 1
+        self._event(f"Halte den Knopf {duration // 1000} Sekunden gedrückt")
+        self.bot.device.swipe(*USE, *USE, duration)
+        self.bot.sleep(2)
+        if must_hold(self.bot.look()):
+            self.bot.save_debug("story_halten")
+        else:
+            # Es können mehrere sein, etwa verdorbene Pflanzen in "Whispering Woods".
+            self.idle = self.holds = 0
+        return True
+
+    def _search_around(self) -> bool:
+        """Geht einmal je Aufgabe ein Stück in jede Richtung und benutzt, was dabei auftaucht."""
+        if self.searched:
+            return False
+        self.searched = True
+        log.info("'Track' bringt uns nicht weiter, sehe mich um.")
+        x, y = JOYSTICK
+        for dx, dy in AROUND:
+            self.bot.device.swipe(x, y, x + dx, y + dy, 1200)
+            self.bot.sleep(1)
+            screen = self.bot.look()
+            if not screen.is_overview() or self._hold(screen):
+                return True
+            if usable(screen):
+                self.bot.tap_point(USE, "Track", wait=3)
+                self._event("Beim Umsehen einen Knopf gefunden")
+                return True
+        return True  # von hier aus "Track" noch einmal versuchen
 
     def _unlock_area(self, screen: Screen) -> None:
         """Das nächste Gebiet ist gesperrt. Fehlen dafür AFK Stages, kämpft der Bot sie frei."""
-        needed = missing_stage(screen)
+        needed, hours = missing_stage(screen), unlock_time(screen)
+        wait = f". {WAITING} {hours}" if hours else ""
         if needed is None:
-            raise Stuck("Das nächste Gebiet ist noch gesperrt")
+            raise Stuck(f"Das nächste Gebiet ist noch gesperrt{wait}")
         have, goal = needed
         if self.stages_for == goal or not self.bot.config["story"]["stages_freispielen"]:
-            raise Stuck(f"Für das nächste Gebiet fehlt AFK Stage {goal}, geschafft ist {have}")
+            raise Stuck(f"Für das nächste Gebiet fehlt AFK Stage {goal}, geschafft ist {have}{wait}")
         self.stages_for = goal
         self.bot.note(f"Für das nächste Gebiet fehlt AFK Stage {goal}, spiele ab Stage {have + 1}")
         start = self.bot.clock()
         try:
             stages.open_afk_formation(self.bot)
-            _need_full_team(self.bot, self.bot.look())
+            need_full_team(self.bot, self.bot.look())
             stages.push(self.bot, "AFK Stages", goal=goal - have)
         except BotError as error:
             raise Stuck(f"AFK Stages gingen nicht: {error}") from error
@@ -295,10 +345,11 @@ class Story:
 
     def _read_quest(self, screen: Screen) -> None:
         text = quest_text(screen)
-        if text and text != self.quest:
+        if text and quest_key(text) != quest_key(self.quest):
             if self.quest:
                 self.steps += 1
             self.quest, self.events, self.idle, self.approaches, self.items = text, 0, 0, 0, 0
+            self.holds, self.searched = 0, False
             self.said.clear()
             self.talked_out = False
             log.info("Story: %s", " | ".join(text))
@@ -313,10 +364,26 @@ class Story:
 
     def _wait_unknown(self, screen: Screen) -> None:
         """Ladebildschirme und Filme gehen von allein weiter, alles andere ist ein Fall für Menschen."""
+        if screen.find("Cairn Posting"):
+            # Ein Steinhaufen mit Nachrichten anderer Spieler, der hat nichts mit der Quest zu tun.
+            self._event("Schwarzes Brett geschlossen")
+            self.talked_out = True
+            self.bot.back(wait=2)
+            return
         self.unknown += 1
         if self.unknown >= MAX_UNKNOWN:
             raise Stuck("Unbekannter Bildschirm")
         self.bot.sleep(3)
+
+
+def _ready(screen: Screen) -> bool:
+    return not screen.is_overview() or screen.find("Track", region=TRACK_AREA) is not None
+
+
+def quest_key(quest: tuple[str, ...]) -> tuple[str, str]:
+    """Gleicht Lesefehler aus: "(0/" und "(0/1)" oder fehlende Leerzeichen sind dieselbe Aufgabe."""
+    text = " ".join(quest).lower()
+    return re.sub(r"[^a-z]", "", text), ",".join(re.findall(r"(\d+)\s*/", text))
 
 
 def solution(quest: tuple[str, ...]) -> str:
@@ -379,7 +446,7 @@ def _in_story(screen: Screen) -> bool:
     return bool(talking or screen.find("Victory Rewards", contains=True))
 
 
-def _fight_over(screen: Screen) -> bool:
+def fight_over(screen: Screen) -> bool:
     ended = stages.is_defeat(screen) or screen.find("Tap to", contains=True) or screen.popup()
     return bool(ended) or screen.is_overview()
 
@@ -393,6 +460,18 @@ def usable(screen: Screen) -> bool:
     radius = np.hypot(rows, columns)
     # Außen herum liegt ein dunkler Ring. Helles Pflaster ist dagegen überall hell.
     return bool(light[(radius > 30) & (radius < 80)].mean() > 0.7 and light[radius > 88].mean() < 0.5)
+
+
+def must_hold(screen: Screen) -> bool:
+    """Ein goldener Knopf mit Hand, darüber im Bogen "TAP & HOLD"."""
+    if any(re.search(r"hold", ln.text, re.I) for ln in screen.find_all("", region=HOLD_LABEL, contains=True)):
+        return True
+    x, y = USE
+    patch = cv2.cvtColor(screen.image[y - 80 : y + 81, x - 80 : x + 81], cv2.COLOR_BGR2HSV)
+    rows, columns = np.mgrid[-80:81, -80:81]
+    radius = np.hypot(rows, columns)
+    gold = (patch[:, :, 0] > 15) & (patch[:, :, 0] < 30) & (patch[:, :, 1] > 130) & (patch[:, :, 2] > 190)
+    return bool(gold[(radius > 50) & (radius < 78)].mean() > 0.7 and screen.is_overview())
 
 
 def quest_items(screen: Screen) -> list[tuple[int, int]]:
@@ -431,8 +510,20 @@ def missing_stage(screen: Screen) -> tuple[int, int] | None:
     return None
 
 
-def _need_full_team(bot: Bot, screen: Screen) -> None:
+def unlock_time(screen: Screen) -> str:
+    """Manche Gebiete öffnen erst zu einer festen Zeit: "Unlocks in 8h 31m" (25.12.2026)."""
+    found = [m for line in screen.lines if (m := re.search(r"Unlocks in\s*(\d.*)", line.text))]
+    return found[0][1].strip() if found else ""
+
+
+def need_full_team(bot: Bot, screen: Screen) -> None:
     """Stellt das beste Team auf, füllt sonst freie Plätze und kämpft nur mit vollem Team."""
+    if lineup.few_slots(screen):
+        try:
+            lineup.fill_slots(bot)
+        except BotError as error:
+            raise Stuck(str(error)) from error
+        return
     if bot.config["team"]["automatisch"]:
         try:
             lineup.arrange(bot)
@@ -440,8 +531,13 @@ def _need_full_team(bot: Bot, screen: Screen) -> None:
         except lineup.NotChanged as error:
             log.info("Team bleibt wie es ist: %s", error)
         except BotError as error:
-            raise Stuck(str(error)) from error
-    count, why = lineup.placed_heroes(screen), ""
+            # Steht trotzdem wieder ein volles Team, kämpft der Bot damit, statt stehen zu bleiben.
+            screen = bot.look()
+            if lineup.placed_heroes(screen) + lineup.given_heroes(screen) < lineup.TEAM_SIZE:
+                raise Stuck(str(error)) from error
+            log.info("%s Kämpfe mit dem bisherigen Team.", error)
+            return
+    count, why = lineup.placed_heroes(screen) + lineup.given_heroes(screen), ""
     if count < TEAM_SIZE and bot.config["story"]["team_auffuellen"]:
         try:
             count = lineup.fill(bot)
@@ -494,7 +590,7 @@ def run(bot: Bot) -> None:
     except Stuck as stop:
         bot.stay = True
         reason = f"{stop}. {CALL_FOR_HELP}, Bild siehe Ordner debug"
-        bot.save_debug("story")
+        bot.picture = bot.save_debug("story")
     bot.note(f"Story: {story.steps} Schritte, {story.fights} Kämpfe, {story.skips} Gespräche übersprungen")
     if story.chests:
         bot.note(f"{story.chests} Mal eine Truhe angetippt")

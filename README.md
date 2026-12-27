@@ -46,9 +46,12 @@ Abbrechen geht jederzeit mit Strg+C.
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. Abschalten: `automatisch = false` unter `[team]` |
+| `tuerme` | Legend Trial: in jedem offenen Turm das beste Team der Fraktion aufstellen und hochkämpfen. Doppelklick auf `tuerme.bat`, auch in `spielen.bat` enthalten |
+| `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Doppelklick auf `truhen.bat` (nicht im Standardlauf, noch in Erprobung) |
 | `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
+| `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht |
 | `saison_stages` | Saison-Stages |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.
@@ -64,7 +67,7 @@ Mit `auto_battle = true` im selben Abschnitt tippt der Bot auf „Auto Battle“
 
 ## Autonom laufen lassen
 
-1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert.
+1. **Bericht einrichten (optional):** In Discord im gewünschten Kanal unter **Kanal bearbeiten > Integrationen > Webhooks** einen Webhook anlegen und die Adresse kopieren. Dann `discord-einrichten.bat` starten und sie einfügen. Die Adresse ist geheim: Wer sie kennt, kann in den Kanal schreiben. Sie wird nur in `discord.txt` gespeichert. `spielen.bat` meldet sich dann sofort mit Bild, wenn der Bot Hilfe braucht, und schickt am Ende einen kurzen Bericht.
 2. **Ausprobieren:** BlueStacks schließen und `auto.bat` starten. Der Bot startet BlueStacks und das Spiel, erledigt alle Aufgaben, schickt den Bericht und schließt BlueStacks wieder.
 3. **Täglich starten:** `zeitplan.bat` starten und eine Uhrzeit eingeben. Mit `aus` schaltet ihr den Zeitplan wieder ab.
 
@@ -147,7 +150,7 @@ Das senkt das Risiko, ist aber keine Garantie. Ein zusätzlicher Schutz ist, Kä
 
 Bei Fehlern speichert der Bot ein Bildschirmfoto und die erkannten Texte im Ordner `debug`. Dort sieht man meist sofort, welcher Knopf anders heißt oder woanders liegt. Auf den Bildern kann der Spielername stehen, also vor dem Weitergeben kurz ansehen.
 
-- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel, holt Belohnungen ab und spielt Story und AFK Stages. Nach jedem Schritt entscheidet der Bot selbst, was als Nächstes dran ist. Am Ende steht in `spielbericht.txt`, was allein klappte und wo er Hilfe brauchte.
+- **Allein spielen lassen:** `spielen.bat` startet BlueStacks und das Spiel und geht immer wieder denselben Ablauf durch: Belohnungen und Beschwören, Story, AFK Stages, Türme, Arena und Dream Realm, dann leveln und ausrüsten. Geht nichts mehr, macht er eine Stunde Pause und versucht es mit neuen Belohnungen wieder. Er hört auf, wenn du das Fenster schließt. Wer ein Limit möchte, setzt `max_minuten` unter `[spielen]`. In `spielbericht.txt` steht nach jedem Schritt, was allein klappte und wo er Hilfe brauchte. Alle drei Stunden kommt ein Zwischenstand auf Discord.
 - **Einen Bildschirm zeigen:** `bild.bat` speichert den aktuellen Bildschirm im Ordner `debug`.
 - **Kein passender Emulator gefunden:** Die Adresse aus BlueStacks (**Einstellungen > Erweitert**) in `eigene-config.toml` unter `[geraet]` als `adresse` eintragen.
 - **Harmloses Popup wird abgelehnt:** Seinen Text in `afkbot/bot.py` bei `HARMLESS` ergänzen.

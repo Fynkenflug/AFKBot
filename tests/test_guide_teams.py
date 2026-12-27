@@ -60,6 +60,12 @@ def test_tower_and_other_mode_do_not_use_the_stages_team():
     assert "Rangliste" in teams.choose(ARENA, own(), KINDS, today=TODAY)[1]
 
 
+def test_given_heroes_leave_no_room_for_a_guide_team():
+    result = teams.choose(STAGES, own(), KINDS, size=2, today=TODAY)
+    assert len(result[0]) == 2
+    assert "Rangliste" in result[1]
+
+
 def test_teams_are_well_formed():
     known = {name for tiers in TIERS.values() for name in tiers}
     known |= {"senea", "velara"}  # neuer als die Einstufung je Modus

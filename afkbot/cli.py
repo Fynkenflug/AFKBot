@@ -52,6 +52,7 @@ def play_alone(config: dict) -> None:
     """Startet BlueStacks, falls nötig, und lässt den Bot selbst entscheiden."""
     config = play.settings(config)
     player, reader = BlueStacks(config["geraet"]), make_ocr_reader()
+    with_pictures = config["auto"]["bilder_senden"]
     keep_awake(True)
     try:
         path = play.run(
@@ -59,6 +60,7 @@ def play_alone(config: dict) -> None:
             ROOT,
             config["spielen"]["max_minuten"],
             scan_days=config["guide"]["scan_tage"],
+            notify=lambda text, files: discord.notify(ROOT, text, files if with_pictures else []),
         )
     finally:
         keep_awake(False)
@@ -68,7 +70,10 @@ def play_alone(config: dict) -> None:
 def setup_discord() -> None:
     url = input("Webhook-Adresse aus Discord einfügen und Enter drücken: ")
     discord.save_url(ROOT, url)
-    discord.send(url.strip(), "AFKBot ist verbunden. Hier kommen ab jetzt die Berichte.")
+    discord.send(
+        url.strip(),
+        "AFKBot ist verbunden. Hier meldet er sich, wenn er Hilfe braucht und wenn er fertig ist.",
+    )
     print("Klappt. In Discord sollte eine Testnachricht stehen.")
 
 
@@ -186,7 +191,11 @@ def _play(args: argparse.Namespace, config: dict) -> int:
         if args.command in BOT_COMMANDS:
             BOT_COMMANDS[args.command](bot)
             return 0
-        failed = run_tasks(bot, names)
+        keep_awake(True)  # sonst schläft der PC in einem langen Lauf ein
+        try:
+            failed = run_tasks(bot, names)
+        finally:
+            keep_awake(False)
         if config["guide"]["aktiv"]:
             update_guide(config, ROOT)
     if failed:

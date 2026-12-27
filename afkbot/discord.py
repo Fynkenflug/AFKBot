@@ -7,6 +7,7 @@ Sie steht deshalb nur in discord.txt und nie in config.toml, im Log oder auf Git
 from __future__ import annotations
 
 import json
+import logging
 import re
 import urllib.error
 import urllib.request
@@ -16,6 +17,8 @@ from pathlib import Path
 from .errors import BotError
 from .runner import Run
 from .tasks import TASKS
+
+log = logging.getLogger("afkbot")
 
 WEBHOOK = re.compile(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+")
 FILE = "discord.txt"
@@ -44,6 +47,19 @@ def save_url(root: Path, url: str) -> None:
     (root / FILE).write_text(url.strip() + "\n", encoding="utf-8")
 
 
+def notify(root: Path, text: str, files: list[Path]) -> None:
+    """Schickt eine Nachricht, wenn Discord eingerichtet ist. Klappt es nicht, spielt der Bot weiter."""
+    try:
+        if url := load_url(root):
+            send(url, text if len(text) <= MAX_TEXT else text[: MAX_TEXT - 1] + "…", _sendable(files))
+    except (DiscordError, OSError) as error:
+        log.warning("Keine Nachricht an Discord: %s", error)
+
+
+def _sendable(files: list[Path]) -> list[Path]:
+    return [p for p in files if p.is_file() and p.stat().st_size <= MAX_PICTURE_BYTES][:MAX_PICTURES]
+
+
 def report(run: Run, minutes: float) -> str:
     good = sum(r.ok and not r.skipped for r in run.results.values())
     skipped = sum(r.skipped for r in run.results.values())
@@ -67,8 +83,7 @@ def report(run: Run, minutes: float) -> str:
 
 
 def pictures(run: Run) -> list[Path]:
-    found = [r.picture for r in run.results.values() if not r.ok and r.picture and r.picture.is_file()]
-    return [p for p in found if p.stat().st_size <= MAX_PICTURE_BYTES][:MAX_PICTURES]
+    return _sendable([r.picture for r in run.results.values() if not r.ok and r.picture])
 
 
 def build_body(text: str, files: list[Path]) -> tuple[bytes, str]:

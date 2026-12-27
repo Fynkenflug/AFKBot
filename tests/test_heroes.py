@@ -1,6 +1,8 @@
+import cv2
 import pytest
 
 from afkbot.tasks import TASKS
+from afkbot.tasks import heroes as heroes_task
 
 
 class Hall:
@@ -20,8 +22,18 @@ class Hall:
         ascend = lambda: pytest.fail("Ascend angetippt")  # noqa: E731
         game.add("hero", [], {(778, 1767): self.level_up, (409, 1781): ascend})
         game.screens["hero"]["texts"] = self.hero
+        shot = game.screenshot
+        game.screenshot = lambda: self.paint(shot())
         plain = game.back
         game.back = lambda: setattr(game, "state", "hall") if game.state == "hero" else plain()
+
+    def paint(self, image):
+        """Der Knopf "Level Up" ist grün, ohne Rohstoffe grau. Farben aus dem echten Spiel."""
+        if self.game.state in ("hero", "upgrade"):
+            image = image.copy()
+            color = (92, 157, 103) if self.gold else (150, 150, 150)
+            cv2.rectangle(image, (430, 1725), (1050, 1860), color, -1)
+        return image
 
     def show(self, index):
         self.open, self.game.state = index, "hero"
@@ -30,7 +42,7 @@ class Hall:
         level = self.levels[self.open]
         button = "Level Up" if level < self.cap else "No Need to Level Up"
         return [("Cecia", 264, 109), ("Level", 789, 1499), (str(900 + level), 889, 1585), ("Ascend", 409, 1781),
-                (button, 778, 1767), (f"{self.gold}K/580", 716, 1833)]  # fmt: skip
+                (button, 778, 1767), ("0/1", 401, 1833), (f"{self.gold}K/580", 716, 1833)]  # fmt: skip
 
     def level_up(self):
         if self.gold and self.levels[self.open] < self.cap:
@@ -87,3 +99,113 @@ def test_first_back_only_closes_something_on_the_hero_page(game, tmp_path):
     game.back = back
     assert run(game, tmp_path) == ["0 Levelschritte"]
     assert presses[:2] == ["hero", "hero"]
+
+
+def add_upgrade_page(game, hall, at=60):
+    """Von Level 60 auf 61 öffnet "Level Up" erst eine eigene Seite. Texte vom 24.12.2026."""
+    plain = hall.level_up
+
+    def level_up():
+        if hall.levels[hall.open] == at:
+            game.state = "upgrade"
+        else:
+            plain()
+
+    def confirm():
+        plain()
+        game.state = "hero"
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    game.add("upgrade", [], {(621, 1775): confirm})
+    game.screens["upgrade"]["texts"] = lambda: [
+        ("Level", 395, 1231), ("60", 395, 1311), ("61", 700, 1314),
+        ("This level-up will greatly increase your stats", 541, 1409),
+        ("Level Up", 621, 1775), ("983K/2480", 482, 1830), ("1518/745", 815, 1830),
+    ]  # fmt: skip
+    leave = game.back
+    game.back = lambda: setattr(game, "state", "hero") if game.state == "upgrade" else leave()
+
+
+def test_upgrade_page_at_level_60_is_confirmed(game, tmp_path):
+    hall = Hall(game, [60, 60, 60, 60, 61], gold=4)
+    add_upgrade_page(game, hall)
+    assert run(game, tmp_path) == ["4 Levelschritte"]
+    assert hall.levels == [61] * 5
+
+
+def test_grey_button_is_never_tapped(game, tmp_path):
+    hall = Hall(game, [60, 60, 60, 60, 61], gold=0)
+    add_upgrade_page(game, hall)
+    assert run(game, tmp_path) == ["0 Levelschritte"]
+    assert [t for t in game.taps if t[0] == "hero"] == []
+
+
+def test_stops_if_no_level_is_gained(game, tmp_path):
+    """Der Bot öffnete denselben Helden 126 Mal, 45 Minuten lang (24.12.2026)."""
+    hall = Hall(game, [60, 60, 60, 60, 61], gold=9)
+    game.screens["hero"]["actions"][(778, 1767)] = lambda: setattr(hall, "gold", hall.gold - 1)
+    assert run(game, tmp_path) == ["0 Levelschritte"]
+    # Je Level ein Versuch. 60 ist ein Zehner und braucht Essence, 61 nicht.
+    assert len([t for t in game.taps if t[0] == "hall"]) == 2
+
+
+def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
+    """Lifebloom Buds Level 2: Das Fenster kam erst nach einer Animation (25.12.2026)."""
+    hall = Hall(game, [66, 70, 70, 70, 70], gold=9)
+    plain = hall.level_up
+    shown = []
+
+    def level_up():
+        plain()
+        if hall.levels[0] == 68 and not shown:
+            shown.append(game.now)
+            game.state = "skill"
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    game.add("skill", [], {(540, 1790): lambda: setattr(game, "state", "hero")})
+    game.screens["skill"]["texts"] = lambda: (
+        [("Lifebloom Buds Level 2", 538, 1381)]
+        + ([("Tap to close", 540, 1790)] if game.now > shown[0] + 3 else [])
+    )
+    leave = game.back
+    game.back = lambda: None if game.state == "skill" else leave()
+    run(game, tmp_path)
+    assert shown
+    assert min(hall.levels) >= 70
+
+
+@pytest.mark.parametrize(
+    ("levels", "blocked", "expected"),
+    [
+        ([80, 81, 81, 81, 84], set(), (84, 1)),  # der niedrigste zuerst
+        ([80, 81, 81, 81, 84], {80}, (84, 2)),  # ohne Essence der nächste
+        ([80, 88, 89, 89, 93], {80}, (90, 2)),  # aber nicht über den Zehner
+        ([80, 80, 90, 90, 90], {80}, None),  # 90 auf 91 braucht auch Essence, die ist für 80 gespart
+        ([80, 81, 90, 90, 90], {80, 81}, None),
+    ],
+)
+def test_next_hero_to_level(levels, blocked, expected):
+    heroes = [(level, number, 868) for number, level in enumerate(levels, 1)]
+    assert heroes_task.next_to_level(heroes, blocked) == (expected and (*expected, 868))
+
+
+def test_others_are_levelled_when_essence_is_missing(game, tmp_path):
+    """Faramor brauchte für 81 noch 1100 Hero Essence, da war 812. Hugin auf 81 brauchte keine."""
+    hall = Hall(game, [80, 81, 81, 82, 80], gold=999)
+    plain, paint = hall.level_up, hall.paint
+
+    def level_up():
+        if hall.levels[hall.open] % 10:
+            plain()
+
+    def grey(image):
+        if game.state == "hero" and hall.levels[hall.open] % 10 == 0:
+            gold, hall.gold = hall.gold, 0
+            image, hall.gold = paint(image), gold
+            return image
+        return paint(image)
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    hall.paint = grey
+    assert run(game, tmp_path) == ["26 Levelschritte"]
+    assert hall.levels == [80, 90, 90, 90, 80]

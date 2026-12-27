@@ -8,6 +8,7 @@ from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
 from afkbot.errors import BotError, DeviceError, NotAvailable
 from afkbot.tasks import TASKS
+from afkbot.tasks import arena as arena_task
 
 
 def run(game, tmp_path, name, **config):
@@ -227,6 +228,27 @@ def test_arena_takes_left_opponent_until_empty(game, tmp_path):
     assert all(x < 432 for s, x, _ in game.taps if s == "choose")
 
 
+def test_arena_takes_the_opponent_with_the_lowest_power(game, tmp_path):
+    """Drei Gegner mit grauer Kampfkraft über dem Knopf. Einer hieß "Challenger" (26.12.2026)."""
+    left = arena(game, 2)
+    spots = ((186, 1444), (549, 1384), (903, 1325))
+    texts = [
+        ("Select Opponent", 535, 156), ("1300", 929, 1055), ("1207", 574, 1115), ("Challenger", 186, 1236),
+        ("Merlin", 549, 1177), ("Sarah", 908, 1116), ("52K", 192, 1282), ("26K", 555, 1222),
+        ("7391", 908, 1163), ("Refresh: 6/6", 966, 1833),
+    ]  # fmt: skip
+    game.add("choose", texts, {spots[2]: "prep"}, spots)
+    run(game, tmp_path, "arena")
+    assert left == [0]
+    assert {(x, y) for s, x, y in game.taps if s == "choose"} == {spots[2]}
+
+
+def test_power_is_read():
+    assert [arena_task.power(t) for t in ("7391", "7,391", "26K", "1.2M", "Sarah", "6/6")] == [
+        7391, 7391, 26000, 1.2e6, None, None,
+    ]  # fmt: skip
+
+
 def test_arena_respects_limit(game, tmp_path):
     left = arena(game, 9)
     run(game, tmp_path, "arena", arena={"max_kaempfe": 2})
@@ -283,6 +305,17 @@ def test_stages_try_formations_after_losses(game, tmp_path):
     log = stages(game, ["loss", "loss", "loss", "win", "loss", "loss", "loss", "loss"])
     run(game, tmp_path, "stages", kampf={"aufstellungen": 1, "versuche": 2})
     assert log == ["afk", "loss", "loss", "copy", "loss", "win", "loss", "loss", "copy", "loss", "loss"]
+
+
+def test_recommended_teams_as_last_try(game, tmp_path):
+    """Kopiert sofort, auch wenn sonst nach einer Niederlage Schluss ist. Danach gilt wieder das Alte."""
+    log = stages(game, ["loss", "win", "loss", "loss"])
+    own = {"aufstellungen": 2, "versuche": 2, "auto_battle": True, "bei_niederlage_aufhoeren": True}
+    bot = game.bot(tmp_path, kampf=own)
+    TASKS["stages_empfohlen"][1](bot)
+    assert log == ["afk", "copy", "loss", "next", "copy", "win", "copy", "loss", "next", "copy", "loss"]
+    assert "1 Stages geschafft" in bot.notes
+    assert bot.config["kampf"]["auto_battle"] is True
 
 
 def test_second_formation_is_selected(game, tmp_path):
@@ -968,3 +1001,18 @@ def test_misread_stage_numbers_are_ignored(game, tmp_path):
 
     game.screens["auto"]["texts"] = texts
     assert "4 Stages geschafft" in run_auto(game, tmp_path).notes
+
+
+def test_cutscene_is_skipped_on_the_way_back(game, tmp_path):
+    """Nach einem Kampf lief eine Zwischenszene, der Bot startete das Spiel neu (25.12.2026)."""
+    question = "Are you sure you want to skip this part of the story line?"
+    game.add(
+        "scene",
+        [("Skip", 997, 1851)],
+        {(997, 1851): lambda: game.ask(question, then=lambda: setattr(game, "state", "overview"))},
+    )
+    plain = game.back
+    game.back = lambda: None if game.state == "scene" else plain()
+    game.state = "scene"
+    game.bot(tmp_path, ablauf={"neustart_erlaubt": False}).goto_overview()
+    assert game.state == "overview"

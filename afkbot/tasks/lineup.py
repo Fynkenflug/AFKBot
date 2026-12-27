@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import cv2
@@ -21,7 +22,7 @@ from ..guide import teams
 from ..guide.modes import STAGES
 from ..guide.store import key, load_kinds
 from ..invest import TEAM_SIZE, Entry
-from ..vision import Screen
+from ..vision import WIDTH, Screen
 from . import formation, portraits
 
 log = logging.getLogger("afkbot")
@@ -32,6 +33,7 @@ FIRST_ROW, ROW_HEIGHT = 1290, 245
 PORTRAITS = [(x, y) for y in (FIRST_ROW, FIRST_ROW + ROW_HEIGHT) for x in COLUMNS]
 LIST_GAP = 200  # zwischen zwei Heldenbildern, dort wischt der Bot, ohne einen Helden zu ziehen
 MAX_PAGES = 12
+MAX_CHOICES = 4  # so viele Helden sucht er, wenn nur wenige kämpfen dürfen
 BACK_ROLES = ("Support", "Mage", "Marksman")
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
 # Plätze auf dem eigenen Feld, gleich in AFK Stage 22, 47 und 60 (Bilder vom 23. und 24.12.2026)
@@ -61,6 +63,77 @@ def placed_heroes(screen: Screen, row: int = FIRST_ROW) -> int:
     return sum(is_placed(screen, (x, y)) for y in rows for x in COLUMNS)
 
 
+def slots(screen: Screen) -> tuple[int, int] | None:
+    """Manchmal dürfen nur wenige Helden kämpfen, in "Solo Crucible" nur einer.
+
+    Oft stehen über der Heldenliste kleine Männchen in einem hellen Reiter, eins je erlaubtem Helden:
+    grün heißt aufgestellt, grau noch frei (Hinweis von MarmeladenSoos, 25.12.2026). Zurück kommt
+    (aufgestellt, erlaubt). Ohne Reiter gibt es keine besondere Grenze.
+    """
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image[1112:1152], cv2.COLOR_BGR2HSV))
+    light = (saturation < 40) & (value > 200)
+    edge = light[1:6].all(axis=0)  # oberhalb der Köpfe
+    if not edge[540]:
+        return None
+    left = right = 540
+    while left > 0 and edge[left - 1]:
+        left -= 1
+    while right < WIDTH - 1 and edge[right + 1]:
+        right += 1
+    figures = (~light[:, left : right + 1]).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(figures)
+    green = (hue > 65) & (hue < 95) & (saturation > 90)
+    found = [
+        bool(green[:, left : right + 1][labels == i].mean() > 0.5)
+        for i in range(1, count)
+        if 26 <= stats[i][2] <= 36 and stats[i][3] >= 26
+    ]
+    # Gemessen: ein Männchen 57 Punkte breit, fünf 209. Andere helle Flächen passen dazu nicht.
+    fits = abs(right - left - (57 + 38 * (len(found) - 1))) < 15
+    return (sum(found), len(found)) if found and fits else None
+
+
+def few_slots(screen: Screen) -> bool:
+    """Dürfen hier weniger als fünf Helden kämpfen?"""
+    state = slots(screen)
+    return state is not None and state[1] < TEAM_SIZE
+
+
+def is_locked(screen: Screen, place: Point) -> bool:
+    """Im Legend Trial sind Helden anderer Fraktionen dunkel und tragen ein Schloss.
+
+    Gemessen am 26.12.2026: helle Punkte bei gesperrten höchstens 4 %, bei freien ab 28 %, bei
+    aufgestellten 12 %.
+    """
+    x, y = place
+    return bool((screen.image[y - 60 : y + 40, x - 55 : x + 55].max(axis=2) > 150).mean() < 0.08)
+
+
+def is_given(screen: Screen, place: Point) -> bool:
+    """Türkises Schild "Ally" oben links am Bild: Diesen Helden gibt das Spiel vor, mit Schloss.
+
+    Die Farbe des ganzen Bildes reicht nicht, rote Haare verfälschen sie. Gemessen am 25.12.2026:
+    Schild vorhanden ab 0,90, in allen anderen Aufstellungen 0,00.
+    """
+    x, y = place
+    best = 0.0
+    for dy in (-12, -6, 0, 6):  # die Liste ist manchmal leicht verschoben
+        patch = screen.image[y - 88 + dy : y - 68 + dy, max(0, x - 70) : x - 15]
+        teal = cv2.inRange(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), (80, 100, 100), (95, 255, 255))
+        best = max(best, (teal > 0).mean())
+    return bool(best > 0.6)
+
+
+def given_heroes(screen: Screen) -> int:
+    """So viele Helden gibt das Spiel vor. Sie stehen immer lückenlos am Anfang der Liste."""
+    count = 0
+    for place in PORTRAITS:
+        if not is_given(screen, place):
+            break
+        count += 1
+    return count
+
+
 @dataclass(frozen=True)
 class Card:
     """Das Bild eines Helden in der Liste. page: so viele Reihen muss man dafür weiterwischen."""
@@ -81,6 +154,8 @@ def cards(screen: Screen, pictures: dict[str, np.ndarray], page: int = 0) -> dic
             continue
         if any(card.x == x and abs(card.y - hit.y) < 100 for card in found.values()):
             continue  # an einer Stelle steht nur ein Held, der ähnlichste gewinnt
+        if is_given(screen, (x, hit.y)):
+            continue
         placed = is_placed(screen, (x, hit.y))
         # Gemessen am 24.12.2026: überdeckt ab 0,80, sonst ab 0,87. Fremde Helden bis 0,77.
         if hit.score >= (0.75 if placed else portraits.FOUND):
@@ -102,12 +177,12 @@ class HeroList:
             self.bot.sleep(1)
         self.page += rows
 
-    def survey(self, wanted: set[str]) -> dict[str, Card]:
+    def survey(self, wanted: set[str], size: int = TEAM_SIZE) -> dict[str, Card]:
         """Sieht die Liste durch, bis die gesuchten und alle aufgestellten Helden gefunden sind."""
         try:
             found = self._read()
             while self.page < MAX_PAGES:
-                if wanted <= set(found) and sum(card.placed for card in found.values()) >= TEAM_SIZE:
+                if wanted <= set(found) and sum(card.placed for card in found.values()) >= size:
                     break
                 self._scroll(1)
                 here = self._read()
@@ -152,6 +227,31 @@ def prepare(bot: Bot, mode: str) -> None:
         log.info("Team bleibt wie es ist: %s", error)
 
 
+def prepare_faction(bot: Bot, faction: str) -> None:
+    """Stellt für einen Turm die besten Helden der Fraktion auf und füllt mit den übrigen auf."""
+    if bot.config["team"]["automatisch"]:
+        try:
+            arrange(bot, STAGES, faction)
+        except BotError as error:
+            log.info("Kein Team nach Rangliste: %s", error)
+    if (count := fill_unlocked(bot)) == 0:
+        raise BotError("Es ließ sich kein Held aufstellen")
+    log.info("%d Helden stehen bereit.", count)
+
+
+def fill_unlocked(bot: Bot) -> int:
+    """Füllt freie Plätze mit den ersten Helden der Liste, die hier kämpfen dürfen."""
+    screen = _formation(bot)
+    for place in PORTRAITS:
+        if (count := placed_heroes(screen)) >= TEAM_SIZE:
+            return count
+        if is_placed(screen, place) or is_locked(screen, place):
+            continue
+        bot.tap(place)
+        screen = _formation(bot)
+    return placed_heroes(screen)
+
+
 def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wie viele stehen.
 
@@ -161,9 +261,15 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     pictures = portraits.load(bot.data_dir)
     if not pictures:
         raise NotChanged("noch keine Heldenbilder, bitte helden_scan starten")
+    if _all_given(bot):
+        log.info("Das Spiel gibt alle Helden vor, das Team bleibt so.")
+        bot.note("Das Spiel hat das Team vorgegeben")
+        return TEAM_SIZE
     heroes, goal, before, seen, power, why = _plan(bot, mode, faction, pictures)
     names = [entry[0].name for entry in goal]
-    if set(before) == {key(name) for name in names}:
+    wanted = {key(name) for name in names}
+    # Bei einer Fraktion mit weniger als fünf Helden in der Rangliste steht noch jemand anders dabei.
+    if set(before) == wanted or (faction and wanted <= set(before)):
         log.info("Das beste Team für %s steht schon.", mode)
         return TEAM_SIZE
     log.info("Stelle das Team für %s auf: %s", mode, ", ".join(names))
@@ -185,6 +291,13 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     return TEAM_SIZE
 
 
+def _all_given(bot: Bot) -> bool:
+    try:
+        return given_heroes(_formation(bot)) >= TEAM_SIZE
+    except BotError as error:
+        raise NotChanged(str(error)) from error
+
+
 def is_best(bot: Bot, mode: str = STAGES) -> bool:
     """Sieht nur nach, ob das beste Team schon steht."""
     try:
@@ -200,15 +313,16 @@ def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
         ranked = formation.own_heroes(bot, mode)[1]
         ranked = [e for e in ranked if key(e[0].name) in pictures]
         screen = _formation(bot)
+        free = TEAM_SIZE - given_heroes(screen)
         heroes = HeroList(bot, pictures)
         kinds = load_kinds(bot.data_dir)
-        first, _ = teams.choose(mode, ranked, kinds, faction)
-        seen = heroes.survey({key(e[0].name) for e in first})
+        first, _ = teams.choose(mode, ranked, kinds, faction, free)
+        seen = heroes.survey({key(e[0].name) for e in first}, free)
     except BotError as error:
         raise NotChanged(str(error)) from error
-    goal, why = teams.choose(mode, [e for e in ranked if key(e[0].name) in seen], kinds, faction)
+    goal, why = teams.choose(mode, [e for e in ranked if key(e[0].name) in seen], kinds, faction, free)
     log.info("Team für %s nach %s", mode, why)
-    if len(goal) < TEAM_SIZE:
+    if len(goal) < (1 if faction else free):
         raise NotChanged(f"nur {len(goal)} passende Helden gefunden")
     before = [name for name, card in seen.items() if card.placed]
     return heroes, goal, before, seen, _power(screen), why
@@ -239,7 +353,8 @@ def _belongs_back(entry: Entry) -> bool:
 def fill(bot: Bot) -> int:
     """Füllt freie Plätze mit den besten freien Helden. Gibt zurück, wie viele danach stehen."""
     screen = _formation(bot)
-    if (count := placed_heroes(screen)) >= TEAM_SIZE:
+    given = given_heroes(screen)
+    if (count := given + placed_heroes(screen)) >= TEAM_SIZE:
         return count
     if not (pictures := portraits.load(bot.data_dir)):
         log.info("Ohne Heldenbilder kann ich das Team nicht auffüllen, bitte helden_scan starten.")
@@ -256,11 +371,50 @@ def fill(bot: Bot) -> int:
             continue
         if _place(bot, entry, (hit.x, hit.y), []):
             added.append(entry[0].name)
-        count = placed_heroes(_formation(bot))
+        count = given + placed_heroes(_formation(bot))
     if added:
         bot.note(f"Team aufgefüllt mit {', '.join(added)}")
         bot.save_debug("aufgefuellt")
     return count
+
+
+def fill_slots(bot: Bot) -> None:
+    """Stellt so viele Helden auf, wie die Männchen erlauben, Schadenshelden zuerst."""
+    state = slots(_formation(bot))
+    if state is None or state[0] >= state[1]:
+        return
+    log.info("Hier dürfen nur %d Helden kämpfen.", state[1])
+    for name, place in _slot_choices(bot):
+        screen = _formation(bot)
+        if is_placed(screen, place):
+            continue
+        bot.tap(place)
+        now = slots(_formation(bot))
+        if now is None or now[0] > state[0]:
+            log.info("Aufgestellt: %s", name)
+            state = now or (state[1], state[1])
+        if state[0] >= state[1]:
+            return
+    raise BotError(f"Nur {state[0]} von {state[1]} Helden ließen sich aufstellen.")
+
+
+def _slot_choices(bot: Bot) -> Iterator[tuple[str, Point]]:
+    """Die besten eigenen Helden. Ohne Rangliste oder Bilder die ersten der Liste, das sind die stärksten."""
+    try:
+        ranked = formation.own_heroes(bot)[1]
+        # Allein nützt ein Tank oder Unterstützer wenig.
+        ranked = sorted(ranked, key=lambda e: bool(e[2]) and e[2].split()[-1] in team.ROLES)
+        heroes = HeroList(bot, portraits.load(bot.data_dir))
+        names = {key(e[0].name): e[0].name for e in ranked[:MAX_CHOICES]}
+        seen = heroes.survey(set(names), 0)
+        for name in names:
+            if name in seen:
+                yield names[name], heroes.show(name, seen[name])
+        heroes.top()
+    except (BotError, NotChanged) as error:
+        log.info("Kein Held nach Rangliste möglich: %s", error)
+    for number, place in enumerate(PORTRAITS, 1):
+        yield f"Held {number} der Liste", place
 
 
 def _formation(bot: Bot) -> Screen:

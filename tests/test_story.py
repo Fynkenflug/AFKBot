@@ -1,3 +1,5 @@
+import sys
+
 import cv2
 import numpy as np
 import pytest
@@ -468,7 +470,8 @@ def test_enemy_in_the_way_is_approached_and_fought(game, tmp_path):
 
     game.swipe = swipe
     notes = run(game, tmp_path)
-    assert len(walks) == 2
+    # Danach fehlt das nächste Ziel, dort sieht sich der Bot noch einmal um.
+    assert walks[2:] == story.AROUND
     assert walks[0][0] > 100 and walks[0][1] < 0  # nach rechts oben, dort steht er
     assert world.done == 1
     assert notes[0].startswith("Story: 1 Schritte, 1 Kämpfe")
@@ -482,7 +485,7 @@ def test_enemy_out_of_reach_does_not_trap_the_bot(game, tmp_path):
     walks = []
     game.swipe = lambda *args: walks.append(args)
     assert "Rätsel" in run(game, tmp_path)[-1]
-    assert len(walks) == story.MAX_APPROACHES
+    assert len(walks) == story.MAX_APPROACHES + len(story.AROUND)
 
 
 def card(image, x, y):
@@ -543,3 +546,169 @@ def test_known_puzzle_comes_with_its_solution():
     text = story.solution(("Starter Story", "Golden Banquet", "Adjust Trap Door (0/1)"))
     assert "oben der Kopf, in der Mitte die Hand und unten das Schwert" in text
     assert story.solution(("Starter Story", "Set the Circle (0/3)")) == ""
+
+
+def fade_track(game, world, seconds):
+    """Nach dem ersten Schritt ist "Track" eine Weile ausgeblendet."""
+    since = []
+
+    def texts():
+        if world.done == 1:
+            since.append(game.now)
+            if game.now < since[0] + seconds:
+                return world.texts()[:-1]
+        return world.texts()
+
+    game.screens["overview"]["texts"] = texts
+
+
+def test_waits_while_track_is_faded_out(game, tmp_path):
+    """Beim Klettern war der Knopf kurz ausgeblendet, der Bot gab sofort auf (25.12.2026)."""
+    world = World(game, ["talk", "talk", "nichts"])
+    fade_track(game, world, 6)
+    assert run(game, tmp_path)[0].startswith("Story: 2 Schritte")
+
+
+def test_stops_if_track_never_comes_back(game, tmp_path):
+    fade_track(game, World(game, ["talk", "talk"]), 9999)
+    assert "'Track' ist nicht zu sehen" in run(game, tmp_path)[-1]
+
+
+def add_hold_button(game, world, needed, readable=True):
+    """Fix Merlin's Seal (0/1): goldener Knopf, darüber "TAP & HOLD" (25.12.2026)."""
+    holds = []
+
+    def shown():
+        return world.done == 0 and game.state == "overview" and not game.popup
+
+    def swipe(x1, y1, x2, y2, ms):
+        if (x1, y1) == (x2, y2) == story.USE and shown():
+            holds.append(ms)
+            if ms >= needed:
+                world.done = 1
+
+    shot, texts = game.screenshot, world.texts
+
+    def screenshot():
+        image = shot()
+        if shown():
+            cv2.circle(image, story.USE, 82, (50, 180, 240), -1)
+        return image
+
+    game.swipe, game.screenshot = swipe, screenshot
+    label = [("TAP&HOLD", 538, 1115)] if readable else []
+    game.screens["overview"]["texts"] = lambda: texts() + (label if shown() else [])
+    return holds
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_button_is_held(game, tmp_path, readable):
+    world = World(game, ["nichts"])
+    holds = add_hold_button(game, world, needed=3000, readable=readable)
+    assert run(game, tmp_path)[0].startswith("Story: 1 Schritte")
+    assert holds == [4000]
+
+
+def test_button_is_held_longer_if_needed(game, tmp_path):
+    holds = add_hold_button(game, World(game, ["nichts"]), needed=6000)
+    run(game, tmp_path)
+    assert holds == [4000, 7000]
+
+
+def test_holding_without_effect_ends(game, tmp_path):
+    holds = add_hold_button(game, World(game, ["nichts"]), needed=99999)
+    assert "Bitte hier selbst weiterspielen" in run(game, tmp_path)[-1]
+    assert holds == [4000, 7000, 10000]
+
+
+def test_looks_around_before_giving_up(game, tmp_path):
+    """Steht der Knopf ein paar Schritte neben dem Ziel, findet ihn der Bot beim Umsehen."""
+    world = World(game, ["nichts", "talk", "nichts"])
+    moves = []
+
+    def swipe(x1, y1, x2, y2, _ms):
+        if (x1, y1) == story.JOYSTICK:
+            moves.append((x2 - x1, y2 - y1))
+            if len(moves) == 2:
+                world.plan.pop(0)
+                world.at_goal = True
+
+    game.swipe = swipe
+    assert run(game, tmp_path)[0].startswith("Story: 1 Schritte")
+    assert moves[:2] == story.AROUND[:2]
+    assert len(moves) == 2 + len(story.AROUND)  # je Aufgabe nur einmal
+
+
+def test_several_plants_are_cleansed_one_after_another(game, tmp_path):
+    """Clear out Corruption: Jede geschaffte Pflanze zählt neu, auch wenn der Text gleich bleibt."""
+    world = World(game, ["nichts"])
+    plants, holds = [5], []
+
+    def swipe(x1, y1, x2, y2, ms):
+        if (x1, y1) == (x2, y2) == story.USE:
+            holds.append(ms)
+            plants[0] -= 1
+            world.at_goal = False
+
+    def button():
+        # Nach jeder Pflanze muss die Figur erst mit "Track" zur nächsten laufen.
+        return plants[0] and world.at_goal and game.state == "overview" and not game.popup
+
+    def track():
+        world.at_goal = True
+        world.walk_until = game.now + 5
+
+    shot = game.screenshot
+
+    def screenshot():
+        image = shot()
+        if button():
+            cv2.circle(image, story.USE, 82, (50, 180, 240), -1)
+        return image
+
+    game.screens["overview"]["actions"][story.TRACK] = track
+    game.swipe, game.screenshot = swipe, screenshot
+    run(game, tmp_path)
+    assert holds == [4000] * 5
+
+
+def test_reading_errors_are_not_a_new_quest():
+    """Lesefehler aus dem Lauf vom 25.12.2026, dadurch fing das Zählen immer wieder von vorn an."""
+    base = ("Starter Story", "Whispering Woods", "Explore Human Camp (0/1)")
+    for text in ("Explore Human Camp (0/", "Explore Human Camp (0/)", "Explore HumanCamp (0/1)"):
+        assert story.quest_key((*base[:2], text)) == story.quest_key(base)
+    assert story.quest_key(("The Bay Twigs (1/3)",)) != story.quest_key(("The Bay Twigs(2/3)",))
+    assert story.quest_key(("Talk to Lyca (0/1)",)) != story.quest_key(base)
+
+
+def test_picture_is_kept_for_the_call_for_help(game, tmp_path):
+    World(game, ["nichts"])
+    bot = game.bot(tmp_path)
+    story.run(bot)
+    assert bot.picture.name.endswith("_story.png")
+
+
+def test_waiting_time_of_an_area_is_reported(game, tmp_path, monkeypatch):
+    """Thorned Sage: Stage 255 fehlt, und das Gebiet öffnet erst in 8 Stunden (25.12.2026)."""
+    monkeypatch.setattr(sys.modules[__name__], "CONDITIONS", [*CONDITIONS, ("Unlocks in 8h 31m", 342, 980)])
+    locked(game, monkeypatch, wins=3)
+    assert f"{story.WAITING} 8h 31m. Bitte hier" in run(game, tmp_path)[-1]
+
+
+def test_message_board_is_closed(game, tmp_path):
+    """Am Ziel öffnete der Knopf "Cairn Posting" mit Nachrichten anderer Spieler (25.12.2026)."""
+    World(game, ["nichts"])
+    game.add("board", [("Cairn Posting", 232, 70), ("Create", 634, 1793)], {(634, 1793): "falsch"})
+    game.state = "overview"
+    use = game.screens["overview"]["actions"]
+    use[story.TRACK] = lambda: setattr(game, "state", "board") if not game.backs else None
+    leave = game.back
+
+    def back():
+        game.backs += 1
+        leave()
+
+    game.backs, game.back = 0, back
+    notes = run(game, tmp_path)
+    assert "Unbekannter Bildschirm" not in notes[-1]
+    assert game.backs == 1

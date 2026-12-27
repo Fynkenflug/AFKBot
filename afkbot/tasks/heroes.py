@@ -26,7 +26,10 @@ FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
 HERO_LEVEL = re.compile(r"L[vy][l1I]?\W*(\d{1,3})")
 # "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
-HERO_BUTTON = (0.58, 0.9, 0.95, 0.945)
+# Ab Level 60 kommt davor manchmal eine Seite "Upgrade", dort steht der Knopf weiter links.
+HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
+# Kosten unter dem Knopf, zum Beispiel "983K/2480": vorhanden, dann nötig
+COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
 LEVELS_PER_ROUND = 5
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
 CLASS_AREA = (216, 768, 864, 1536)
@@ -108,29 +111,54 @@ def main_heroes(screen: Screen) -> list[tuple[int, int, int]]:
     return sorted(row)
 
 
+def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tuple[int, int, int] | None:
+    """Welcher Hauptheld als Nächstes dran ist, als (Zielstufe, x, y).
+
+    Der niedrigste zuerst. Jeder Schritt über einen Zehner (80 auf 81, 90 auf 91) kostet seltene Hero
+    Essence. Reicht sie dafür nicht, steigen die anderen, aber nur bis zum nächsten Zehner. So bleibt
+    die Essence für den niedrigsten gespart (Wunsch von MarmeladenSoos, 26.12.2026).
+    """
+    usable = [h for h in heroes if h[0] not in blocked and not (blocked and h[0] % 10 == 0)]
+    if not usable:
+        return None
+    level, x, y = usable[0]
+    highest = usable[-1][0]
+    target = highest if highest > level else level + LEVELS_PER_ROUND
+    if blocked:
+        target = min(target, (level // 10 + 1) * 10)
+    return target, x, y
+
+
 def _level_main_heroes(bot: Bot) -> None:
     """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen."""
     left = bot.config["helden"]["max_levelschritte"]
     steps = 0
+    blocked: set[int] = set()  # Level, für die gerade etwas fehlt. Die Kosten hängen nur am Level.
     try:
         while left > steps:
             heroes = main_heroes(bot.look())
             if not heroes:
                 raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
-            level, x, y = heroes[0]
-            highest = heroes[-1][0]
-            target = highest if highest > level else level + LEVELS_PER_ROUND
+            chosen = next_to_level(heroes, blocked)
+            if chosen is None:
+                log.info("Für keinen Haupthelden reichen die Rohstoffe.")
+                break
+            target, x, y = chosen
+            level = next(h[0] for h in heroes if h[1:] == (x, y))
             wanted = min(target - level, left - steps)
             bot.tap_point((x, y), "Hands of Resonance", wait=3)
             done = _level_hero(bot, wanted)
+            if not _back_to_hall(bot):
+                raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
+            # Am 24.12.2026 öffnete der Bot denselben Helden 126 Mal, ohne dass ein Level dazukam.
+            if [h[0] for h in main_heroes(bot.look())] == [h[0] for h in heroes]:
+                log.info("Level %d geht gerade nicht weiter, versuche einen anderen Helden.", level)
+                blocked.add(level)
+                continue
             steps += done
             log.info("Held von Level %d um %d Level verbessert", level, done)
             if done < wanted:
-                bot.save_debug("leveln_ende")
-            if not _back_to_hall(bot):
-                raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
-            if done < wanted:
-                break  # Rohstoffe verbraucht oder höchstes Level erreicht
+                blocked.add(level + done)
     finally:
         bot.note(f"{steps} Levelschritte")
 
@@ -138,12 +166,42 @@ def _level_main_heroes(bot: Bot) -> None:
 def _back_to_hall(bot: Bot) -> bool:
     """Auf Level 60 blieb nach einmal "Zurück" die Heldenseite offen (24.12.2026)."""
     for _ in range(3):
+        _close_new_skill(bot, timeout=1)
         bot.back(wait=2)
         if bot.wait_until(main_heroes, timeout=6):
             return True
         if bot.look().find("Level Up", region=HERO_BUTTON, contains=True) is None:
             return False  # nicht mehr auf der Heldenseite, dann lieber nicht weiter zurück
     return False
+
+
+def _close_new_skill(bot: Bot, timeout: float = 5) -> bool:
+    """Bei manchen Leveln zeigt das Spiel erst eine neue Fähigkeit, mit "Tap to close" (25.12.2026)."""
+    if not bot.wait_until(lambda s: s.find("Tap to close", contains=True) is not None, timeout=timeout):
+        return False
+    if close := bot.look().find("Tap to close", contains=True):
+        bot.tap(close, wait=2)
+    return True
+
+
+def _is_upgrade_page(screen: Screen) -> bool:
+    return screen.find("This level-up will", contains=True) is not None
+
+
+def _affordable(screen: Screen, button: Line) -> bool:
+    """Der Knopf ist nur grün, wenn die Rohstoffe reichen, sonst grau."""
+    area = screen.image[button.y - 35 : button.y + 30, button.x - 190 : button.x + 190]
+    green = cv2.inRange(cv2.cvtColor(area, cv2.COLOR_BGR2HSV), (40, 70, 90), (80, 255, 255))
+    if (green > 0).mean() < 0.4:
+        return False
+    # Links daneben steht "0/1", das gehört zu "Ascend".
+    below = [ln for ln in screen.lines if 20 < ln.y - button.y < 90 and abs(ln.x - button.x) < 260]
+    costs = [m for ln in below for m in COST.finditer(ln.text)]
+    return all(_number(m[1], m[2]) >= _number(m[3], m[4]) for m in costs)
+
+
+def _number(digits: str, unit: str) -> float:
+    return float(digits.replace(",", ".")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[unit]
 
 
 def _level_hero(bot: Bot, wanted: int) -> int:
@@ -153,7 +211,14 @@ def _level_hero(bot: Bot, wanted: int) -> int:
     while done < wanted:
         button = screen.find("Level Up", region=HERO_BUTTON)
         if button is None:
+            if not _close_new_skill(bot):
+                break
+            screen = bot.look()
+            continue
+        if not _affordable(screen, button):
+            log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
             break
+        upgrade_page = _is_upgrade_page(screen)
         before = {line.key for line in screen.lines}
         bot.tap(button, wait=1)
         screen = bot.look()
@@ -167,6 +232,8 @@ def _level_hero(bot: Bot, wanted: int) -> int:
             screen = bot.look()
         if {line.key for line in screen.lines} == before:
             break  # nichts passiert, die Rohstoffe reichen nicht
+        if not upgrade_page and _is_upgrade_page(screen):
+            continue  # erst die Seite geöffnet, dort muss der Bot noch bestätigen
         done += 1
     return done
 
@@ -193,6 +260,7 @@ def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
 def equip(bot: Bot) -> None:
     open_hall(bot)
     bot.tap(bot.need("Equipment"), wait=4)
+    bot.save_debug("ausruestung_offen")  # bisher gibt es davon kein Bild aus dem echten Spiel
     for _ in range(3):  # Ausrüstungstruhen
         if not bot.tap_text("Open All", timeout=3, wait=3):
             break

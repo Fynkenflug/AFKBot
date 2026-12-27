@@ -3,6 +3,7 @@
 from . import (
     arena,
     ascend,
+    chests,
     dailies,
     dream_realm,
     formation,
@@ -16,6 +17,7 @@ from . import (
     stages,
     story,
     summon,
+    towers,
 )
 
 TASKS = {
@@ -39,7 +41,13 @@ TASKS = {
     "shop_vorschau": ("Shops lesen und Einkäufe vorschlagen, ohne zu kaufen", shops.preview),
     "team_aufstellen": ("Bestes Team aufstellen und mit einem Kampf speichern", stages.set_up_team),
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
+    "tuerme": ("Offene Türme im Legend Trial hochkämpfen", towers.run),
+    "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
+    "stages_empfohlen": (
+        "AFK Stages mit empfohlenen Aufstellungen versuchen",
+        stages.afk_stages_with_records,
+    ),
     "saison_stages": ("Saison-Stages pushen", stages.season_stages),
 }
