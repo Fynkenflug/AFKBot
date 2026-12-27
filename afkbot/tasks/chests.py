@@ -466,11 +466,14 @@ class Hunt:
         self.opened = self.failures = self.fights = 0
         self.lost = self._again = False
         self.costs = False  # unterwegs kam eine Rückfrage, die etwas kostet
+        self.too_far = False  # der Schuh tut nichts
         self.field = ""  # Name und Ort des Kampffelds
 
     def run(self) -> str:
         while self.bot.clock() < self.end:
             if self.patience and self.bot.clock() - self.success > self.patience:
+                if self._bosses_next():
+                    continue
                 return f"Seit {self.patience / 60:.0f} Minuten hat nichts mehr geklappt"
             try:
                 reason = self._next()
@@ -507,9 +510,22 @@ class Hunt:
             self.failures = 0
             log.info("Der Weg ist jetzt frei, laufe noch einmal zur Truhe.")
             return ""
+        if self.too_far:
+            return ""  # kostet kaum Zeit und sagt nichts über die nächste Truhe
         self.failures += 1
         self._picture("truhe_nicht_erreicht")
-        return f"{MAX_FAILURES} Truhen hintereinander nicht erreicht" if self.failures >= MAX_FAILURES else ""
+        if self.failures < MAX_FAILURES or self._bosses_next():
+            return ""
+        return f"{MAX_FAILURES} Truhen hintereinander nicht erreicht"
+
+    def _bosses_next(self) -> bool:
+        """Bei den goldenen Truhen klappt nichts mehr. True: Dann kommen jetzt die mit Boss dran."""
+        if self.memory.gold_done:
+            return False
+        log.info("Bei den goldenen Truhen geht nichts mehr, jetzt kommen die Truhen mit Boss dran.")
+        self.memory.gold_done = True
+        self.success, self.failures = self.bot.clock(), 0
+        return True
 
     def _gold(self) -> tuple[Point, Tried] | None:
         if self.memory.gold_done:
@@ -701,7 +717,7 @@ class Hunt:
             if not any(entry is old for old in known):
                 known.append(entry)
         entry.tries += 1
-        self.lost = self._again = self.costs = False
+        self.lost = self._again = self.costs = self.too_far = False
         screen, button = self._choose(chest)
         if button is None or bot.price_near(screen, button):
             log.info("Bei der Truhe %s gibt es keinen Schuh.", chest)
@@ -712,7 +728,11 @@ class Hunt:
             log.info("Laufe zur Truhe %s mit Boss, Level %s.", chest, max(self.boss_level, 0) or "unbekannt")
         else:
             log.info("Laufe zur Truhe %s.", chest)
-        bot.tap(button, wait=1)
+        if not self._set_off(button):
+            log.info("Der Schuh bringt mich nicht hin, vermutlich liegt die Truhe in einem anderen Gebiet.")
+            self._picture("truhe_zu_weit")
+            entry.tries, self.too_far = MAX_TRIES, True
+            return False
         fights = self.fights
         if (self._arrive() or (not self.costs and self._approach())) and self._open():
             entry.opened = True
@@ -740,6 +760,20 @@ class Hunt:
             else:
                 bot.sleep(0.5)
         return screen, None
+
+    def _set_off(self, button: Point) -> bool:
+        """Tippt den Schuh an. Läuft die Figur los, geht die Karte zu.
+
+        Am 28.12.2026 blieb sie offen: Die Figur stand in Dark Forest, die Truhe war in Golden Wheatshire.
+        """
+        for _ in range(2):
+            self.bot.tap(button, wait=1)
+            for _ in range(5):
+                if not on_map(self.bot.glance()):
+                    return True
+                self.bot.sleep(0.5)
+            self._picture("schuh_ohne_wirkung")
+        return False
 
     def _arrive(self) -> bool:
         """Wartet, bis die Figur steht. Sagt, ob der Knopf zum Öffnen da ist.

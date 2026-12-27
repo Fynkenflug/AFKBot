@@ -59,6 +59,7 @@ class Map:
         self.covered = {}  # Truhe -> was dort darüberliegt und zuerst ausgewählt ist
         self.above = None
         self.bosses = {}  # Boss-Truhe -> Level
+        self.far = ()  # hier tut der Schuh nichts
         self.beside = False  # nach dem Kampf steht die Figur schon an der Truhe
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
@@ -198,6 +199,8 @@ class Map:
         elif self.chosen:
             if abs(x - self.chosen[0] - 71) < 40 and abs(y - self.chosen[1] + 128) < 40:
                 assert not self.above, "läuft zum Angelplatz"
+                if self.target in self.far:
+                    return
                 self.shoes.append(self.target)
                 self.game.state, self.walk_until = "overview", self.game.now + 6
                 self.me = self.target
@@ -518,8 +521,13 @@ def test_stops_when_nothing_works_for_a_while(game, tmp_path):
     places = [(300 + 400 * i, 700 + 400 * k) for i in range(4) for k in range(3)]
     world = Map(game, places, blocked=places)
     notes = run(game, tmp_path, geduld_minuten=1)
-    assert notes[-1] == "Seit 1 Minuten hat nichts mehr geklappt"
+    # Danach sieht er noch nach den Truhen mit Boss, hier gibt es keine.
+    assert notes[-1] == "Keine weitere Truhe gefunden"
     assert len(world.shoes) < len(places)
+    bosses = [(500, 1000), (900, 1200), (1300, 1000), (1300, 1500)]
+    chests.memory = chests.Memory(chests.date.today(), gold_done=True)
+    world.bosses, world.blocked = dict.fromkeys(bosses, 30), [*places, *bosses]
+    assert run(game, tmp_path, geduld_minuten=1)[-1] == "Seit 1 Minuten hat nichts mehr geklappt"
 
 
 def test_guide_cards_are_turned_and_closed(game, tmp_path):
@@ -551,3 +559,25 @@ def test_regions_are_read_in_one_or_two_pieces(game, tmp_path):
 def test_battlefield_where_he_lost_is_known_by_its_place():
     line = Line("Dark Forest (387， 244) ①", 549, 65, 300)
     assert chests.battlefield(Screen(np.zeros((1920, 1080, 3), np.uint8), [line])) == "Dark Forest (387, 244)"
+
+
+def test_shoe_without_effect_is_noticed_at_once(game, tmp_path):
+    """Die Truhe lag in einem anderen Gebiet und die Karte blieb offen (28.12.2026)."""
+    world = Map(game, [(800, 1000), (1000, 1300)])
+    world.far = [(800, 1000)]
+    start = game.now
+    notes = run(game, tmp_path, anzahl=1)
+    assert world.opened == [(1000, 1300)]
+    assert notes[0] == "1 Truhen geöffnet, 1 nicht"
+    assert game.now - start < 120
+
+
+def test_bosses_get_their_turn_when_golden_chests_fail(game, tmp_path, monkeypatch):
+    """MarmeladenSoos: Die Truhen mit Boss soll er auch machen. Die Geduld darf vorher nicht enden."""
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
+    monkeypatch.setattr(chests.Hunt, "_level", lambda *_: 30)
+    places = [(300 + 400 * i, 700 + 400 * k) for i in range(4) for k in range(3)]
+    world = Map(game, places, blocked=places, guards={(800, 900): "kampf"})
+    world.bosses, world.beside = {(800, 900): 30}, True
+    run(game, tmp_path, geduld_minuten=1)
+    assert world.opened == [(800, 900)]

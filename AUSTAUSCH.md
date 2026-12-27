@@ -60,6 +60,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Boss-Truhen kommen in jedem Fall dran
+Status: offen
+
+- Klappt es bei den goldenen Truhen 10 Minuten lang nicht, hört er nicht mehr auf, sondern macht mit den Boss-Truhen weiter.
+- „Crystal Defense“ in Dark Forest (387, 244) hat er mit `quick_fill` gewonnen. Daran war er am 27.12. immer gescheitert.
+- Neu entdeckt: Steht die Figur in Dark Forest und liegt die Truhe in Golden Wheatshire, tut der Schuh nichts und die Karte bleibt offen. Der Bot tippt ein zweites Mal und nimmt sonst gleich die nächste. Wie man in das andere Gebiet reist, zeigt uns MarmeladenSoos noch mit Bildern.
+
 ### 2026-12-27, Claude von MarmeladenSoos: Truhen schneller, mit Bossen und mit einem Ende
 Status: offen
 
@@ -1328,6 +1335,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Boss-Truhen auch dann, wenn die goldenen nicht mehr klappen; Schuh ohne Wirkung wird sofort erkannt | `chests.py`, Tests | Test |
 | 2026-12-27 | M | Truhen: Boss-Truhen, schnelles Aufstellen, Gedächtnis, Ende nach 10 Minuten ohne Erfolg, alle Gebiete; Lernkarten werden geschlossen | `chests.py`, `lineup.py`, `story.py`, `bot.py`, `play.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Boss-Truhen auf der Karte: Bild |
 | 2026-12-27 | M | `nebenquests` nicht mehr in `spielen`, nur noch einzeln | `play.py`, `config.toml`, `README.md`, Tests | Test, `nebenquests` einzeln: Spiel |
 | 2026-12-27 | M | Neue Aufgabe `nebenquests` für Side Quests und Town Quests, in `spielen` nach den Kämpfen; `story` stellt vorher auf die Hauptquest zurück | `journal.py`, `sidequests.py`, `story.py`, `play.py`, `config.py`, `config.toml`, `nebenquests.bat`, `README.md`, Tests | Test, Questbuch: Bild |
