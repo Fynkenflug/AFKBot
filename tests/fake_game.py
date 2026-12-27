@@ -27,6 +27,7 @@ class FakeGame:
         self.screens: dict[str, dict] = {}
         self.state = "overview"
         self.popup: dict | None = None
+        self.main_quest = True
         self.taps: list[tuple[str, int, int]] = []
         self.confirmed: list[str] = []
         self.now = 0.0
@@ -69,6 +70,8 @@ class FakeGame:
         else:
             for x, y in self.screens[self.state]["blobs"]:
                 image[y - 50 : y + 50, x - 50 : x + 50] = GREEN
+            if self.state == "overview" and self.main_quest:
+                cv2.circle(image, (778, 1400), 14, (30, 150, 255), -1)  # orange Raute über "Track"
         return image
 
     def read(self, _image):

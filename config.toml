@@ -13,7 +13,7 @@ paket = "com.farlightgames.igame.gp"
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, sanduhr
+#          beschwoeren, story, nebenquests, sanduhr
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -73,6 +73,12 @@ stages_freispielen = true
 # true: Sind vor einem Kampf Plätze frei, stellt der Bot die besten freien Helden dazu. Wer schon
 # steht, bleibt stehen. Dafür braucht er einen helden_scan. false: Er hält an und meldet sich.
 team_auffuellen = true
+
+[nebenquests]
+# So lange spielt die Aufgabe "nebenquests" höchstens. In spielen.bat kommt sie danach wieder dran.
+max_minuten = 30
+minuten_je_quest = 12
+max_kaempfe = 20
 
 [truhen]
 # Am Ende eine Nachricht auf Discord schicken.

@@ -14,6 +14,7 @@ from . import (
     open_quests,
     roster,
     shops,
+    sidequests,
     stages,
     story,
     summon,
@@ -43,6 +44,7 @@ TASKS = {
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
     "tuerme": ("Offene Türme im Legend Trial hochkämpfen", towers.run),
     "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
+    "nebenquests": ("Neben- und Stadtquests aus dem Questbuch spielen", sidequests.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "stages_empfohlen": (

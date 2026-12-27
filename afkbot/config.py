@@ -31,6 +31,7 @@ DEFAULTS: dict[str, dict] = {
     "beschwoeren": {"probelauf": True, "pro_tag": 0, "nur_zehner": False},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
+    "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},
     "truhen": {"max_minuten": 0, "anzahl": 0, "melden": True},
     "tagesquests": {"erlaubt": ["belohnungen", "freunde", "post", "dream_realm", "arena"]},
     "helden": {"max_levelschritte": 50},

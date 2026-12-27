@@ -18,7 +18,8 @@ from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import BotError, NotAvailable
 from ..invest import TEAM_SIZE
 from ..vision import Line, Popup, Screen, matches
-from . import lineup, stages
+from . import journal, lineup, stages
+from .journal import TELEPORT_QUESTION
 
 log = logging.getLogger("afkbot")
 
@@ -34,7 +35,6 @@ BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
 USE_LABEL = (0.35, 0.665, 0.65, 0.7)
 SKIP_QUESTION = "Are you sure you want to skip this part of the story line"
 INCOMPLETE = "Your formation is incomplete"
-TELEPORT_QUESTION = "Teleport to the Waystone closest to the target"
 REMIND = re.compile(r"^Don't remind for \d+ days\s*", re.I)
 # Knöpfe, hinter denen ein Laden stecken könnte
 TRADE = re.compile(r"shop|store|trade|\bbuy|purchas|\bpay|\bsell|donat|exchange|diamond|\bgold\b", re.I)
@@ -584,6 +584,9 @@ def run(bot: Bot) -> None:
         if bot.look().find("Track", region=TRACK_AREA) is None:
             bot.save_debug("story")
             raise NotAvailable("Der Knopf 'Track' ist nicht zu sehen, vielleicht ist keine Quest ausgewählt")
+        # "Track" folgt immer der ausgewählten Quest, nach Nebenquests also vielleicht der falschen.
+        if not journal.main_tracked(bot.look()):
+            journal.follow_main(bot)
     story = Story(bot)
     try:
         reason = story.play(bot.clock() + config["max_minuten"] * 60, config["max_kaempfe"])
