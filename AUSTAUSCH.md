@@ -60,6 +60,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Boss-Truhen richtig gespielt, Reisen mit Wegsteinen
+Status: offen
+
+MarmeladenSoos hat gezeigt, wie die Boss-Truhen gehen, und Bilder dazu gemacht:
+
+- Über der Truhe steht zum Beispiel „0/2“. So viele Gegner rund um sie müssen besiegt sein, vorher bleibt sie zu. Sie haben dasselbe Level wie die Truhe und sind auf der kleinen Karte orange Hörner mit Kettenglied. `Hunt._siege` läuft sie nacheinander ab und geht dann zur Truhe.
+- Auf der Karte öffnet eine Boss-Truhe oft eine Liste mit „Crimson Treasure“ und mehreren „Item“, ausgewählt ist ein „Item“. Der Bot wählt erst „Crimson Treasure“.
+- Tut der Schuh nichts, weil die Truhe in einem anderen Gebiet liegt, tippt der Bot den nächsten lila Kristall an („Waystone“) und teleportiert. Das kostet nichts. Vor dem Tippen prüft er trotzdem auf ein Preisschild.
+
+Zahl, Hörner, Liste und Kristalle sind an echten Bildern geprüft, die Abläufe nur am simulierten Spiel.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Boss-Truhen kommen in jedem Fall dran
 Status: offen
 
@@ -1335,6 +1346,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Boss-Truhen: erst alle Gegner rundherum („0/2“), dann die Truhe; Teleport zum nächsten Wegstein | `chests.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen auch dann, wenn die goldenen nicht mehr klappen; Schuh ohne Wirkung wird sofort erkannt | `chests.py`, Tests | Test |
 | 2026-12-27 | M | Truhen: Boss-Truhen, schnelles Aufstellen, Gedächtnis, Ende nach 10 Minuten ohne Erfolg, alle Gebiete; Lernkarten werden geschlossen | `chests.py`, `lineup.py`, `story.py`, `bot.py`, `play.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Boss-Truhen auf der Karte: Bild |
 | 2026-12-27 | M | `nebenquests` nicht mehr in `spielen`, nur noch einzeln | `play.py`, `config.toml`, `README.md`, Tests | Test, `nebenquests` einzeln: Spiel |

@@ -80,6 +80,9 @@ MAX_PUSHES = 8
 AROUND = ((1, 0), (0, 1), (-1, 0), (-1, 0), (0, -1), (0, -1), (1, 0), (1, 0))  # einmal im Kreis
 # Näher als so liegt die Truhe unter dem Pfeil der Figur. Was weiter weg ist, gehört zu einer anderen.
 MINI_NEAR = 55
+MINI_CLOSE = 12  # noch näher steht er schon davor
+MAX_SIEGE = 360  # so lange besiegt er höchstens die Gegner rund um eine Boss-Truhe
+CHEST_BELOW = 130  # so weit unter der Zahl "0/2" steht die Truhe
 MAX_FIGHTS = 5  # Kämpfe für eine Truhe
 MAX_WAITING = 10  # so oft hintereinander ein unbekannter Bildschirm im Kampf
 BUTTON_GAP = 142  # Abstand zwischen Lupe und Schuh
@@ -103,18 +106,19 @@ def _is_chosen(screen: Screen, line: Line) -> bool:
     return float(np.median(area.min(axis=2))) > 190
 
 
-def other_chosen(screen: Screen) -> Line | None:
+def other_chosen(screen: Screen, name: str = "Chest") -> Line | None:
     """Liegt etwas anderes auf der Truhe, zeigt die Karte eine Liste, und oft ist das andere ausgewählt.
 
-    Gibt dann die Zeile "Chest" zurück, die erst angetippt werden muss. Steht die Truhe allein, gibt es
+    name ist "Chest", bei Boss-Truhen "Treasure" (darunter stehen ihre Gegner als "Item") oder "Waystone".
+    Gibt dann diese Zeile zurück, die erst angetippt werden muss. Steht die Truhe allein, gibt es
     keine weiße Zeile und nichts zu tun.
     """
-    chest = screen.find("Chest", contains=True)
+    chest = screen.find(name, contains=True)
     if chest is None:
         return None
     near = [ln for ln in screen.lines if abs(ln.x - chest.x) < 120 and abs(ln.y - chest.y) < 330]
     chosen = [ln for ln in near if _is_chosen(screen, ln)]
-    return chest if chosen and not any("Chest" in ln.text for ln in chosen) else None
+    return chest if chosen and not any(name in ln.text for ln in chosen) else None
 
 
 def _gold(image: np.ndarray, width: int, height: int) -> list[tuple[int, int, int, int]]:
@@ -158,6 +162,59 @@ def map_bosses(screen: Screen) -> list[Point]:
         if inside and 34 <= w <= 58 and 8 <= h <= 26 and 0.12 < horns.mean() < 0.6:
             found.append(center)
     return found
+
+
+def waystones(screen: Screen) -> list[Point]:
+    """Lila Kristalle auf der Karte. Graue sind noch nicht freigeschaltet."""
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image, cv2.COLOR_BGR2HSV))
+    purple = (hue >= 120) & (hue <= 140) & (saturation > 70) & (saturation < 190) & (value > 150)
+    purple = cv2.morphologyEx(purple.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    left, top, right, bottom = AREA
+    found = []
+    for x, y, w, h, size in cv2.connectedComponentsWithStats(purple)[2][1:]:
+        center = int(x + w // 2), int(y + h // 2)
+        inside = left <= center[0] <= right and top <= center[1] <= bottom
+        if inside and 20 <= w <= 42 and 38 <= h <= 72 and size > 0.5 * w * h:
+            found.append(center)
+    return found
+
+
+def guards_left(screen: Screen) -> tuple[int, Point] | None:
+    """Über einer Boss-Truhe steht "0/2": so viele Gegner sind besiegt und so viele müssen es sein.
+
+    Gibt zurück, wie viele noch fehlen und wo die Truhe steht.
+    """
+    for line in screen.lines:
+        count = re.match(r"(\d)\s*/\s*(\d)$", line.text.strip())
+        if count and line.x < 1000 and line.y < 1400:
+            return max(int(count[2]) - int(count[1]), 0), (line.x, line.y + CHEST_BELOW)
+    return None
+
+
+def _on_minimap(screen: Screen, hues: Point, values: Point, least: int) -> Point | None:
+    """Richtung zum nächsten Zeichen dieser Farbe auf der kleinen Karte."""
+    x, y = MINI_ME
+    part = screen.image[y - MINI_RADIUS : y + MINI_RADIUS, x - MINI_RADIUS : x + MINI_RADIUS]
+    hue, saturation, value = cv2.split(cv2.cvtColor(part, cv2.COLOR_BGR2HSV))
+    mask = (hue >= hues[0]) & (hue <= hues[1]) & (saturation > 140)
+    mask = (mask & (value > values[0]) & (value <= values[1])).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    ways = [
+        (int(bx + w // 2 - MINI_RADIUS), int(by + h // 2 - MINI_RADIUS))
+        for bx, by, w, h, size in cv2.connectedComponentsWithStats(mask)[2][1:]
+        if size >= least and w >= 8
+    ]
+    ways = [way for way in ways if np.hypot(*way) < MINI_RADIUS - 10]
+    return min(ways, key=lambda way: np.hypot(*way), default=None)
+
+
+def minimap_guard(screen: Screen) -> Point | None:
+    """Orange Hörner mit Kettenglied: ein Gegner, der zu einer Boss-Truhe gehört."""
+    return _on_minimap(screen, (8, 14), (200, 255), 24)
+
+
+def minimap_boss(screen: Screen) -> Point | None:
+    return _on_minimap(screen, (7, 14), (100, 150), 40)
 
 
 def minimap_chest(screen: Screen) -> Point | None:
@@ -255,8 +312,21 @@ def in_combat(screen: Screen) -> bool:
     return formation_shown(screen) or stages.in_battle(screen) or stages.is_defeat(screen)
 
 
-def enemy_way(screen: Screen) -> Point | None:
-    """Richtung zum nächsten Gegner. Über seinem Kopf steht "Lvl. 20"."""
+def enemy_way(screen: Screen, level: int = 0) -> Point | None:
+    """Richtung zum nächsten Gegner. Über seinem Kopf steht "Lvl. 20".
+
+    level: Nur Gegner dieser Stufe, dafür im ganzen Bild. So stark sind die Gegner einer Boss-Truhe.
+    """
+    if level > 0:
+        ways = [
+            (ln.x - PLAYER[0], ln.y + 70 - PLAYER[1])
+            for ln in screen.lines
+            if (m := re.match(r"L[vV][lI1]\W*(\d+)$", ln.text.strip()))
+            and int(m[1]) == level
+            and 60 < ln.x < 1000
+            and 180 < ln.y < 1450
+        ]
+        return min(ways, key=lambda w: np.hypot(*w), default=None)
     ways = [
         (ln.x - PLAYER[0], ln.y + 70 - PLAYER[1])
         for ln in screen.lines
@@ -423,6 +493,7 @@ class Tried:
     tries: int = 0
     fights: int = 0
     opened: bool = False
+    traveled: bool = False  # war dafür schon am nächsten Wegstein
 
 
 @dataclass
@@ -465,6 +536,7 @@ class Hunt:
         self.me = ""  # eigene Position, wie sie auf der Karte steht
         self.opened = self.failures = self.fights = 0
         self.lost = self._again = False
+        self._side = 1
         self.costs = False  # unterwegs kam eine Rückfrage, die etwas kostet
         self.too_far = False  # der Schuh tut nichts
         self.field = ""  # Name und Ort des Kampffelds
@@ -731,10 +803,15 @@ class Hunt:
         if not self._set_off(button):
             log.info("Der Schuh bringt mich nicht hin, vermutlich liegt die Truhe in einem anderen Gebiet.")
             self._picture("truhe_zu_weit")
-            entry.tries, self.too_far = MAX_TRIES, True
+            self.too_far = True
+            if not entry.traveled and self._travel(chest):
+                entry.traveled = True
+                entry.tries -= 1  # die Truhe kommt von dort aus noch einmal dran
+            else:
+                entry.tries = MAX_TRIES
             return False
         fights = self.fights
-        if (self._arrive() or (not self.costs and self._approach())) and self._open():
+        if self._reach() and self._open():
             entry.opened = True
             return True
         # Ein gewonnener Kampf zählt nicht als Fehlversuch. Danach kommt dieselbe Truhe noch einmal dran.
@@ -753,13 +830,119 @@ class Hunt:
         for _ in range(3):
             screen = bot.look()
             button = None
-            if line := other_chosen(screen):
+            if line := other_chosen(screen, "Treasure" if self.boss_level else "Chest"):
                 bot.tap(line, wait=0.7)  # sonst liefe die Figur zum Angelplatz statt zur Truhe
             elif button := shoe(screen, named=not self.boss_level):
                 return screen, button
             else:
                 bot.sleep(0.5)
         return screen, None
+
+    def _travel(self, chest: Point) -> bool:
+        """Teleportiert zum lila Kristall, der auf der Karte am nächsten bei der Truhe liegt."""
+        bot = self.bot
+        stones = sorted(waystones(bot.glance()), key=lambda s: np.hypot(s[0] - chest[0], s[1] - chest[1]))
+        for stone in stones[:2]:
+            for _ in range(3):
+                bot.tap(stone, wait=1)
+                screen = bot.look()
+                if line := other_chosen(screen, "Waystone"):
+                    bot.tap(line, wait=0.7)
+                    screen = bot.look()
+                # Der Knopf zum Teleportieren steht dort, wo bei Truhen der Schuh ist.
+                button = shoe(screen, named=False)
+                if button and screen.find("Waystone", contains=True) and not bot.price_near(screen, button):
+                    log.info("Teleportiere zum Wegstein %s.", stone)
+                    bot.tap(button, wait=3)
+                    return self._landed()
+        self._picture("wegstein_fehlt")
+        return False
+
+    def _landed(self) -> bool:
+        bot = self.bot
+        for _ in range(15):
+            screen = bot.look()
+            if popup := screen.popup():
+                if not self._answer(screen, popup):
+                    return False
+            elif screen.is_overview():
+                bot.sleep(2)
+                return True
+            bot.sleep(1)
+        self._picture("wegstein_ohne_wirkung")
+        return False
+
+    def _reach(self) -> bool:
+        """Geht nach dem Schuh das letzte Stück. True: Der Knopf zum Öffnen ist da."""
+        arrived = self._arrive()
+        if self.costs:
+            return False
+        if self.boss_level:
+            return self._siege()
+        return arrived or self._approach()
+
+    def _siege(self) -> bool:
+        """Besiegt alle Gegner rund um eine Boss-Truhe und geht dann zu ihr.
+
+        Von MarmeladenSoos: Über der Truhe steht, wie viele Gegner er besiegen muss, und er muss etwas
+        herumlaufen, um sie zu finden. Sie haben das Level der Truhe. Auf der kleinen Karte sind sie
+        orange Hörner.
+        """
+        bot = self.bot
+        end, searched, left = bot.clock() + MAX_SIEGE, 0, None
+        while bot.clock() < end and not self.lost and not self.costs:
+            screen = bot.look()
+            left, chest = guards_left(screen) or (None, None)
+            if self._interrupted(screen):
+                continue
+            if enemy_button(screen) or in_combat(screen):
+                if not self._fight(screen):
+                    return False
+                searched = 0
+            elif not screen.is_overview():
+                return False
+            elif can_open(screen) and not left:
+                return True
+            elif way := self._siege_way(screen, left, chest):
+                self._walk(*way)
+            elif searched >= 2 or self._look_around():
+                break
+            else:
+                searched += 1
+        if not left and can_open(bot.look()):
+            return True
+        self._picture("boss_truhe_zu")
+        return False
+
+    def _interrupted(self, screen: Screen) -> bool:
+        """Rückfragen und Lernkarten, die unterwegs aufgehen."""
+        if popup := screen.popup():
+            self._answer(screen, popup)
+            return True
+        return self.bot.turn_guide_card(screen)
+
+    def _siege_way(self, screen: Screen, left: int | None, chest: Point | None) -> tuple[Point, float] | None:
+        """Wohin als Nächstes: zu einem Gegner, solange welche fehlen, sonst zur Truhe."""
+        if left != 0:
+            if way := enemy_way(screen, self.boss_level):
+                return way, 200 + 2 * float(np.hypot(*way))
+            if way := minimap_guard(screen):
+                return way, 200 + 30 * float(np.hypot(*way))
+        if left == 0 and chest:
+            way = chest[0] - PLAYER[0], chest[1] - PLAYER[1]
+            return way, 200 + 2 * float(np.hypot(*way))
+        near = minimap_chest(screen) or minimap_boss(screen)
+        if near and MINI_CLOSE < np.hypot(*near) < MINI_NEAR:
+            return near, 30 * float(np.hypot(*near))
+        return None
+
+    def _walk(self, way: Point, duration: float) -> None:
+        """Geht ein Stück. Kommt die Figur nicht vom Fleck, weicht sie einmal zur Seite aus."""
+        before = self.bot.glance()
+        self._push(way, duration)
+        if change(before, self.bot.glance()) <= MOVING:
+            self._side = -self._side
+            self._push((-way[1] * self._side, way[0] * self._side), 800)
 
     def _set_off(self, button: Point) -> bool:
         """Tippt den Schuh an. Läuft die Figur los, geht die Karte zu.

@@ -60,6 +60,7 @@ class Map:
         self.above = None
         self.bosses = {}  # Boss-Truhe -> Level
         self.far = ()  # hier tut der Schuh nichts
+        self.stones, self.teleports = [], []  # Wegsteine
         self.beside = False  # nach dem Kampf steht die Figur schon an der Truhe
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
@@ -123,6 +124,8 @@ class Map:
         if self.above:
             x, y = self.list_row()
             lines += [(self.above, x, y - 70), ("Chest", x, y), ("Memories of Eras", 540, 1700)]
+        elif self.chosen and self.target in self.stones:
+            lines.append(("Waystone", self.chosen[0], self.chosen[1] + 125))
         elif self.chosen and self.target not in self.bosses:
             lines.append(("Plain Chest", self.chosen[0], self.chosen[1] + 125))
         return lines + self.regions
@@ -168,6 +171,9 @@ class Map:
             draw_chest(image, *self.shown(place))
         for place in self.bosses if not self.zoomed() else ():
             draw_boss(image, *self.shown(place))
+        for place in self.stones:
+            x, y = self.shown(place)
+            cv2.rectangle(image, (x - 13, y - 25), (x + 13, y + 25), (220, 130, 160), -1)
         if self.above:  # die Liste verdeckt auch den Regler
             x, y = self.list_row()
             cv2.rectangle(image, (x - 110, y - 100), (x + 110, y - 40), WHITE, -1)
@@ -196,10 +202,17 @@ class Map:
             self.game.state, self.chosen = ("map", None) if self.chosen else ("overview", None)
         elif self.above and np.hypot(*np.subtract(self.list_row(), (x, y))) < 30:
             self.above = None
+        elif self.chosen and (x, y) in [self.shown(stone) for stone in self.stones]:
+            self.target = next(stone for stone in self.stones if self.shown(stone) == (x, y))
+            self.chosen = (x, y)
         elif self.chosen:
             if abs(x - self.chosen[0] - 71) < 40 and abs(y - self.chosen[1] + 128) < 40:
                 assert not self.above, "läuft zum Angelplatz"
                 if self.target in self.far:
+                    return
+                if self.target in self.stones:
+                    self.teleports.append(self.target)
+                    self.game.state, self.me, self.far = "overview", self.target, ()
                     return
                 self.shoes.append(self.target)
                 self.game.state, self.walk_until = "overview", self.game.now + 6
@@ -208,7 +221,9 @@ class Map:
                     self.game.state = "fight"
         else:
             hit = [
-                p for p in [*self.places, *self.bosses] if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30
+                p
+                for p in [*self.places, *self.bosses, *self.stones]
+                if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30
             ]
             self.target = hit[0]
             self.chosen, self.above = (x, y), self.covered.get(self.target)
@@ -581,3 +596,93 @@ def test_bosses_get_their_turn_when_golden_chests_fail(game, tmp_path, monkeypat
     world.bosses, world.beside = {(800, 900): 30}, True
     run(game, tmp_path, geduld_minuten=1)
     assert world.opened == [(800, 900)]
+
+
+class Siege:
+    """Rund um die Figur stehen Gegner und eine Truhe, über der steht, wie viele schon besiegt sind."""
+
+    def __init__(self, game, guards, chest):
+        self.game, self.guards, self.chest, self.total = game, list(guards), chest, len(guards)
+        self.fights = 0
+        game.add("overview", [], {story.USE: self.use})
+        game.screens["overview"]["texts"] = self.texts
+        game.add("fight", FORMATION, {(633, 1789): self.win})
+        game.add("won", [("Tap to close", 540, 1770)], {(540, 1770): "overview"})
+        self.plain = game.screenshot
+        game.screenshot, game.swipe = self.screenshot, self.swipe
+
+    def near(self, places):
+        return next((p for p in places if np.hypot(*p) < 130), None)
+
+    def texts(self):
+        x, y = story.PLAYER
+        shown = [("Lvl. 58", x + gx, y + gy - 70) for gx, gy in self.guards if max(abs(gx), abs(gy)) < 450]
+        shown.append(("Lvl. 71", x - 100, y))  # der gehört nicht dazu
+        chest = (f"{self.total - len(self.guards)}/{self.total}", x + self.chest[0], y + self.chest[1] - 130)
+        return [*OVERVIEW, *shown, chest]
+
+    def screenshot(self):
+        image, game = self.plain(), self.game
+        if game.state == "overview":
+            image[300:1000, 200:900] = int(abs(self.chest[0] * 7 + self.chest[1] * 3)) % 200 + 20
+            if self.near(self.guards):
+                draw_button(image, sword=True)
+            elif not self.guards and self.near([self.chest]):
+                draw_button(image)
+            for gx, gy in self.guards:
+                mx, my = chests.MINI_ME[0] + gx // 17, chests.MINI_ME[1] + gy // 17
+                cv2.rectangle(image, (mx - 6, my - 2), (mx + 6, my + 2), (20, 110, 250), -1)
+        return image
+
+    def swipe(self, x1, y1, x2, y2, ms):
+        step = [(x2 - x1) / 130 * ms * 0.4, (y2 - y1) / 130 * ms * 0.4]
+        self.guards = [(int(x - step[0]), int(y - step[1])) for x, y in self.guards]
+        self.chest = int(self.chest[0] - step[0]), int(self.chest[1] - step[1])
+
+    def use(self):
+        if self.near(self.guards):
+            self.game.state = "fight"
+
+    def win(self):
+        self.guards.remove(self.near(self.guards))
+        self.fights += 1
+        self.game.state = "won"
+
+
+def test_all_guards_of_a_boss_chest_are_found_and_beaten(game, tmp_path, monkeypatch):
+    """MarmeladenSoos: Über der Truhe steht "0/2", und er muss herumlaufen, um die Gegner zu finden."""
+    monkeypatch.setattr(chests.lineup, "quick_fill", lambda _bot: 5)
+    world = Siege(game, [(-300, -400), (900, 700)], (250, -150))
+    hunt = chests.Hunt(game.bot(tmp_path))
+    hunt.boss_level = 58
+    assert hunt._siege()
+    assert world.fights == hunt.fights == 2
+
+
+def test_count_above_a_boss_chest():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    lines = [Line("Dispel What Remains (0/1)", 839, 495, 600), Line("0/2", 822, 743, 790)]
+    assert chests.guards_left(Screen(image, lines)) == (2, (822, 743 + chests.CHEST_BELOW))
+    assert chests.guards_left(Screen(image, lines[:1])) is None
+
+
+def test_boss_chest_is_picked_instead_of_its_enemies():
+    """Texte und Positionen aus dem echten Spiel vom 28.12.2026. Ausgewählt war zuerst ein "Item"."""
+    image = np.full((1920, 1080, 3), 70, np.uint8)
+    image[1140:1212, 530:756] = WHITE
+    lines = [("Crimson", 948), ("Treasure", 974), ("Item", 1070), ("Item", 1177)]
+    screen = Screen(image, [Line(text, 642, y, 590) for text, y in lines])
+    assert chests.other_chosen(screen, "Treasure").y == 974
+    image[1140:1212, 530:756] = 70
+    image[920:1000, 530:756] = WHITE
+    assert chests.other_chosen(screen, "Treasure") is None
+
+
+def test_teleports_to_a_waystone_when_the_shoe_does_nothing(game, tmp_path):
+    """Die Truhe lag in Golden Wheatshire, die Figur stand in Dark Forest (28.12.2026)."""
+    world = Map(game, [(800, 1000)])
+    world.far, world.stones = [(800, 1000)], [(1000, 1200)]
+    notes = run(game, tmp_path)
+    assert world.teleports == [(1000, 1200)]
+    assert world.opened == [(800, 1000)]
+    assert notes[0] == "1 Truhen geöffnet, 0 nicht"
