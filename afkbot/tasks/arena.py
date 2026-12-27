@@ -99,11 +99,12 @@ def _fight(bot: Bot) -> None:
     end = bot.clock() + 240
     while bot.clock() < end:
         screen = bot.look()
-        if bot.handle_popup(screen) is not PopupResult.NONE:
-            continue
+        # Nach dem Ergebnis kommt manchmal noch "Tier Promotion", auch mit "Tap to close" (27.12.2026).
         if done := screen.find("Tap to close", "Next", region=LOWER):
             bot.tap(done, wait=3)
-            return
+            continue
+        if bot.handle_popup(screen) is not PopupResult.NONE:
+            continue
         if _ready(screen):
             return
         if skip := screen.find("Skip"):

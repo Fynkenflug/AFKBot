@@ -40,7 +40,7 @@ max_siege = 100
 automatisch = true
 
 [dream_realm]
-max_kaempfe = 5
+max_kaempfe = 7
 
 [arena]
 max_kaempfe = 5
@@ -60,7 +60,7 @@ nur_zehner = false
 
 [spielen]
 # So lange spielt der Bot mit spielen.bat höchstens allein. Eine laufende Aufgabe beendet er noch.
-# 0 = kein Limit, er spielt mit Pausen weiter, bis du das Fenster schließt.
+# 0 = kein Limit, er spielt ohne Pausen, bis es nichts mehr zu tun gibt oder du das Fenster schließt.
 max_minuten = 0
 
 [story]
@@ -75,6 +75,8 @@ stages_freispielen = true
 team_auffuellen = true
 
 [truhen]
+# Am Ende eine Nachricht auf Discord schicken.
+melden = true
 # So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte. 0 = bis keine mehr da ist
 # oder du das Fenster schließt.
 max_minuten = 0

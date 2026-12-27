@@ -144,11 +144,15 @@ def test_stages_and_arena_ask_for_their_own_team(game, tmp_path, monkeypatch):
     modes = []
     monkeypatch.setattr(lineup, "prepare", lambda _bot, mode: modes.append(mode))
     game.add("prep", [("Records", 300, 1800), ("Battle", 850, 1789)], {(850, 1789): "end"})
-    game.add("end", [("Tap to close", 540, 1800)])
+    # Nach dem Ergebnis kam am 27.12.2026 noch ein zweites Fenster, "Tier Promotion".
+    game.add("end", [("Tap to close", 540, 1800)], {(540, 1800): "promotion"})
+    game.add("promotion", [("Tier Promotion", 540, 600), ("Tap to close", 540, 1813)], {(540, 1813): "arena"})
+    game.add("arena", [("Challenge", 540, 1800)])
     game.state = "prep"
     stages._best_team(game.bot(tmp_path))
     arena._fight(game.bot(tmp_path))
     assert modes == [STAGES, ARENA]
+    assert game.state == "arena"
 
 
 def test_modes_have_different_teams():

@@ -19,7 +19,7 @@ import numpy as np
 
 from ..bot import PRICE, Bot, PopupResult
 from ..errors import BotError
-from ..vision import Popup, Screen, matches
+from ..vision import Line, Popup, Screen, matches
 from . import lineup, stages
 from .story import (
     BATTLE_AREA,
@@ -50,7 +50,10 @@ MIDDLE = (540, 900)
 POSITION = re.compile(r"^\d{1,4}\s*[;:]\s*\d{1,4}$")  # steht ungezoomt unter der eigenen Figur
 # Regler zum Zoomen. Erst weit genug hineingezoomt zeigt die Karte die goldenen Truhen.
 SLIDER_X, SLIDER = 1019, (590, 1185)
-ZOOM, ZOOM_IN = 891, (1019, 545)
+# Weiter draußen passt mehr Karte ins Bild, die Truhen werden dabei aber kleiner: Der Deckel war am
+# 25.12.2026 bei 876 37 Punkte breit, bei 890 noch 35, und map_chests braucht 30. Der Regler bleibt
+# meist etwa 15 Punkte über dem Ziel stehen.
+ZOOM, ZOOM_IN = 915, (1019, 545)
 # Hier liegt kein Knopf über der Karte. Links, rechts und unten sind welche.
 AREA = (110, 510, 910, 1410)  # links, oben, rechts, unten
 VIEW = (60, 440, 980, 1490)  # etwas größer, um das Verschieben zu messen
@@ -82,6 +85,31 @@ def on_map(screen: Screen) -> bool:
     x, y = ARROW
     arrow = screen.image[y - 60 : y + 60, x - 74 : x + 76].min(axis=2) > 205
     return bool(arrow.mean() > 0.8) and zoom_knob(screen) is not None
+
+
+def map_open(screen: Screen) -> bool:
+    """Wie on_map, aber mit Text. Ein aufgeklapptes Fenster verdeckt manchmal den Regler (25.12.2026)."""
+    return on_map(screen) or (not screen.is_overview() and screen.find(*ERAS, contains=True) is not None)
+
+
+def _is_chosen(screen: Screen, line: Line) -> bool:
+    """In der Liste auf der Karte ist die ausgewählte Zeile weiß hinterlegt."""
+    area = screen.image[max(line.y - 24, 0) : line.y + 24, max(line.x - 90, 0) : line.x + 90]
+    return float(np.median(area.min(axis=2))) > 190
+
+
+def other_chosen(screen: Screen) -> Line | None:
+    """Liegt etwas anderes auf der Truhe, zeigt die Karte eine Liste, und oft ist das andere ausgewählt.
+
+    Gibt dann die Zeile "Chest" zurück, die erst angetippt werden muss. Steht die Truhe allein, gibt es
+    keine weiße Zeile und nichts zu tun.
+    """
+    chest = screen.find("Chest", contains=True)
+    if chest is None:
+        return None
+    near = [ln for ln in screen.lines if abs(ln.x - chest.x) < 120 and abs(ln.y - chest.y) < 330]
+    chosen = [ln for ln in near if _is_chosen(screen, ln)]
+    return chest if chosen and not any("Chest" in ln.text for ln in chosen) else None
 
 
 def _gold(image: np.ndarray, width: int, height: int) -> list[tuple[int, int, int, int]]:
@@ -215,7 +243,7 @@ def can_open(screen: Screen) -> bool:
 
 def _zoomed(screen: Screen) -> bool:
     knob = zoom_knob(screen)
-    return knob is not None and abs(knob - ZOOM) <= 40
+    return knob is not None and abs(knob - ZOOM) <= 25
 
 
 def _gray(screen: Screen) -> np.ndarray:
@@ -258,8 +286,8 @@ def moved(before: Screen, after: Screen, dx: int, dy: int) -> Point:
 
 
 def _drag(bot: Bot, start: Point, end: Point) -> None:
-    bot.device.swipe(*start, *end, 900)
-    bot.sleep(0.9)
+    bot.device.swipe(*start, *end, 700)
+    bot.sleep(0.7)
 
 
 class View:
@@ -426,7 +454,7 @@ class Hunt:
         Ist noch eine Truhe ausgewählt, kam der Bot mit "Zurück" nicht heraus (25.12.2026).
         """
         for _ in range(6):
-            if not on_map(self.bot.glance()):
+            if not on_map(self.bot.glance()) and not map_open(self.bot.look()):
                 return
             self.bot.tap(ARROW, wait=1.2)
 
@@ -551,9 +579,13 @@ class Hunt:
         bot.tap(chest, wait=1)
         for _ in range(3):
             screen = bot.look()
-            if button := shoe(screen):
+            button = None
+            if line := other_chosen(screen):
+                bot.tap(line, wait=0.7)  # sonst liefe die Figur zum Angelplatz statt zur Truhe
+            elif button := shoe(screen):
                 break
-            bot.sleep(0.5)
+            else:
+                bot.sleep(0.5)
         if button is None or bot.price_near(screen, button):
             log.info("Bei der Truhe %s gibt es keinen Schuh.", chest)
             entry.tries = MAX_TRIES
@@ -601,7 +633,7 @@ class Hunt:
                 return True
             elif in_combat(screen) or enemy_button(screen) or (still >= 2 and enemy_way(screen)):
                 return False  # erst kommt der Gegner dran
-            elif still >= MAX_STANDING and (screen.is_overview() or on_map(screen)):
+            elif still >= MAX_STANDING and (screen.is_overview() or map_open(screen)):
                 return False
         return False
 
@@ -656,6 +688,7 @@ class Hunt:
         if not tapped and bot.look().is_overview():
             return False
         end, self.waiting = bot.clock() + 2 * MAX_FIGHT, 0
+        again = True
         while bot.clock() < end and self.waiting < MAX_WAITING and not self.lost:
             screen = bot.look()
             if popup := screen.popup():
@@ -664,7 +697,11 @@ class Hunt:
             elif screen.is_overview():
                 if enemy_button(screen):
                     log.info("Der Gegner steht noch da.")
-                    return False
+                    if not again:
+                        return False
+                    again = False  # beim ersten Mal kam der Tipp vielleicht nicht an
+                    bot.tap_point(USE, "Battle Modes", wait=3)
+                    continue
                 self.fights += 1
                 log.info("Gegner besiegt")
                 return True
@@ -734,7 +771,7 @@ def run(bot: Bot) -> None:
         bot.note(f"{hunt.opened} Truhen geöffnet, {closed} nicht")
         if hunt.fights:
             bot.note(f"{hunt.fights} Gegner davor besiegt")
-        if reason != "abgebrochen":
+        if reason != "abgebrochen" and bot.config["truhen"]["melden"]:
             _tell(bot, f"Truhen: {hunt.opened} geöffnet, {hunt.fights} Kämpfe gewonnen. {reason}.")
     hunt.leave_map()
     bot.goto_overview()

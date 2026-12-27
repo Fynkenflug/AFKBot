@@ -40,7 +40,9 @@ def run(bot: Bot) -> None:
     declined = taps = 0
     while bot.clock() < end:
         screen = bot.look()
-        result = bot.handle_popup(screen)
+        # Das Ergebnis "BATTLE ENDED" sieht mit seinen grünen Belohnungen wie ein Popup aus (27.12.2026).
+        ended = screen.find("Tap to close", contains=True)
+        result = PopupResult.NONE if ended else bot.handle_popup(screen)
         if result is PopupResult.COSTS:
             break
         if result is PopupResult.DECLINED:
@@ -52,7 +54,7 @@ def run(bot: Bot) -> None:
         battle = screen.find("Battle", "Challenge", region=BOTTOM)
         if battle and (fights >= limit or no_attempts_left(screen)):
             break
-        other = screen.find("Skip", "Tap to close", "Continue", "Next", region=BOTTOM)
+        other = ended or screen.find("Skip", "Continue", "Next", region=BOTTOM)
         if target := battle or other:
             last_seen = bot.clock()
             taps += 1

@@ -45,6 +45,8 @@ class Map:
         self.awake = False  # der Knopf kommt erst nach einem Schritt
         self.opened, self.shoes, self.extra = [], [], []
         self.knob, self.view, self.chosen, self.target = 1162, (0, 0), None, None
+        self.covered = {}  # Truhe -> was dort darüberliegt und zuerst ausgewählt ist
+        self.above = None
         self.walk_until = -1.0
         noise = np.random.default_rng(1).integers(40, 110, (65, 60), np.uint8)
         land = cv2.cvtColor(cv2.resize(noise, self.SIZE), cv2.COLOR_GRAY2BGR)
@@ -82,7 +84,7 @@ class Map:
         self.target, self.game.state = None, "overview"  # die Figur steht noch nicht an der Truhe
 
     def open_map(self):
-        self.game.state, self.chosen = "map", None
+        self.game.state, self.chosen, self.above = "map", None, None
         self.view = self.clip(self.me[0] - 215, self.me[1] - 1050)
 
     def clip(self, x, y):
@@ -102,9 +104,15 @@ class Map:
         if not self.zoomed():
             x, y = self.shown(self.me)
             lines.append(("266;154", x, y + 40))
-        if self.chosen:
+        if self.above:
+            x, y = self.list_row()
+            lines += [(self.above, x, y - 70), ("Chest", x, y), ("Memories of Eras", 540, 1700)]
+        elif self.chosen:
             lines.append(("Plain Chest", self.chosen[0], self.chosen[1] + 125))
         return lines + self.regions
+
+    def list_row(self):
+        return self.chosen[0], self.chosen[1] + 160
 
     def screenshot(self):
         image, game = self.plain(), self.game
@@ -142,6 +150,11 @@ class Map:
         cv2.circle(image, (1019, self.knob), 16, WHITE, -1)
         for place in self.places if self.zoomed() else ():
             draw_chest(image, *self.shown(place))
+        if self.above:  # die Liste verdeckt auch den Regler
+            x, y = self.list_row()
+            cv2.rectangle(image, (x - 110, y - 100), (x + 110, y - 40), WHITE, -1)
+            cv2.rectangle(image, (x - 110, y - 30), (x + 110, y + 30), (60, 60, 60), -1)
+            image[590:1185, 1000:1040] = 60
         for side in (-71, 71) if self.chosen else ():
             cv2.circle(image, (self.chosen[0] + side, self.chosen[1] - 128), 57, WHITE, -1)
 
@@ -163,8 +176,11 @@ class Map:
             self.tap(x, y)
         elif abs(x - 104) < 60 and abs(y - 1794) < 60:
             self.game.state, self.chosen = ("map", None) if self.chosen else ("overview", None)
+        elif self.above and np.hypot(*np.subtract(self.list_row(), (x, y))) < 30:
+            self.above = None
         elif self.chosen:
             if abs(x - self.chosen[0] - 71) < 40 and abs(y - self.chosen[1] + 128) < 40:
+                assert not self.above, "läuft zum Angelplatz"
                 self.shoes.append(self.target)
                 self.game.state, self.walk_until = "overview", self.game.now + 6
                 self.me = self.target
@@ -173,7 +189,7 @@ class Map:
         else:
             hit = [p for p in self.places if np.hypot(*np.subtract(self.shown(p), (x, y))) < 30]
             self.target = hit[0]
-            self.chosen = (x, y)
+            self.chosen, self.above = (x, y), self.covered.get(self.target)
 
     def use(self):
         if self.guarded():
@@ -211,6 +227,15 @@ def test_unreachable_chest_is_given_up(game, tmp_path):
     assert world.shoes.count((800, 1000)) == chests.MAX_TRIES
     assert world.opened == [(1000, 1300)]
     assert notes[0] == "1 Truhen geöffnet, 1 nicht"
+
+
+def test_chest_below_something_else_is_picked_from_the_list(game, tmp_path):
+    """Am 25.12.2026 lief er zu "Packed Shoal" statt zur Truhe und wartete dort vergeblich."""
+    world = Map(game, [(800, 1000)])
+    world.covered = {(800, 1000): "Packed Shoal"}
+    notes = run(game, tmp_path, max_minuten=30)
+    assert world.opened == [(800, 1000)]
+    assert notes[0] == "1 Truhen geöffnet, 0 nicht"
 
 
 def test_limit_and_time(game, tmp_path):

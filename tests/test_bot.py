@@ -202,6 +202,36 @@ def test_dream_realm_uses_free_attempts_only(game, tmp_path):
     assert left == [0]
 
 
+def test_dream_realm_result_is_no_unknown_popup(game, tmp_path):
+    """Am 27.12.2026 hielt der Bot "BATTLE ENDED" mit den grünen Belohnungen für ein fremdes Popup."""
+    left = [2]
+
+    def fight():
+        left[0] -= 1
+        game.state = "end"
+
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.screens["dr"] = {
+        "texts": lambda: [("Battle", 550, 1790), (f"Chances: {left[0]}/7", 550, 1850)],
+        "actions": {(550, 1790): fight}, "blobs": (),
+    }  # fmt: skip
+    texts = [("BATTLE ENDED", 540, 400), ("Progress Rewards", 540, 1100), ("Tap to close", 540, 1770)]
+    game.add("end", texts, {(540, 1770): "dr"})
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        if game.state == "end":  # grüne Belohnung unter einer hellen Fläche, wie im echten Bild
+            image[1300:1460, 150:930] = 235
+            image[1477:1675, 886:1064] = (60, 180, 90)
+        return image
+
+    game.screenshot = screenshot
+    run(game, tmp_path, "dream_realm")
+    assert left == [0]
+    assert not game.popup
+
+
 def arena(game, attempts):
     left = [attempts]
     game.add("modes", [("Arena", 500, 600)], {(500, 600): "arena"})

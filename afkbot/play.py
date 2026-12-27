@@ -5,9 +5,9 @@
 3. AFK Stages, offene Türme, dann die kostenlosen Versuche in Arena und Dream Realm.
 4. Haupthelden leveln und bessere Ausrüstung anlegen, danach wieder von vorn mit der Story.
 
-Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworden sind. Geht gar
-nichts mehr, macht er eine Pause, holt neue Belohnungen und probiert es noch einmal. Er hört erst
-auf, wenn man das Fenster schließt oder das eingestellte Zeitlimit erreicht ist.
+Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworden sind. Geht sonst
+nichts mehr, sucht er als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
+sagt, wann die Hauptquest weitergeht. Diese Zeit merkt er sich über den Neustart hinaus.
 
 Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Aufstiege, Käufe und
 Diamanten sind nicht dabei.
@@ -16,6 +16,7 @@ Diamanten sind nicht dabei.
 from __future__ import annotations
 
 import copy
+import json
 import logging
 import re
 import time
@@ -40,6 +41,7 @@ LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
+CHESTS = r"(\d+) Truhen geöffnet"
 NEEDS_STAGE = re.compile(r"fehlt AFK Stage (\d+), geschafft ist (\d+)")
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "quests", "beschwoeren")
 AGAIN = ("belohnungen", "geschenke", "beschwoeren")  # sammelt sich auch im Lauf des Tages an
@@ -53,7 +55,9 @@ MAX_FAILS = 2  # so oft am Tag darf eine Aufgabe scheitern, dann lässt er sie b
 MAX_OFFLINE = 2  # so oft hintereinander darf das Spiel nicht erreichbar sein
 COLLECT_AGAIN = 2 * 3600  # so oft holt er in einem langen Lauf die AFK-Belohnungen ab
 REPORT_EVERY = 3 * 3600
-PAUSE, SHORT_PAUSE = 3600, 300
+OFFLINE_PAUSE, MAX_OFFLINE_PAUSES = 300, 12
+SOON = 1800  # so lange wartet er am Ende auf die Hauptquest, statt aufzuhören
+STATE = "spielstand.json"
 SHOWN_STEPS = 300  # so viele Schritte stehen höchstens im Spielbericht
 
 Notify = Callable[[str, list[Path]], None]  # Text und Bilder
@@ -114,7 +118,11 @@ class Game:
     steps: list[Step] = field(default_factory=list)
     end_reason: str = "läuft noch"
     today: Callable[[], date] = field(default_factory=lambda: game_day)
-    closed_until: float = float("-inf")  # so lange ist das nächste Gebiet der Story noch zu
+    closed_until: float = 0  # Uhrzeit, ab der das nächste Gebiet der Story offen ist
+    now: Callable[[], float] = time.time
+    remember: Callable[[float], None] = lambda _until: None  # merkt sich closed_until in einer Datei
+    second_chance: bool = True
+    offline_pauses: int = 0
     quest: tuple = ()
     same_quest: int = 0
     going_well: bool = False
@@ -148,6 +156,8 @@ class Game:
         step = Step(result, (self.clock() - begin) / 60, why)
         self.steps.append(step)
         self.offline = self.offline + 1 if run.aborted else 0
+        if not run.aborted:
+            self.offline_pauses = 0
         if step.grade == "FEHLER" and not run.aborted:
             self.fails[name] += 1
         self._tell(step)
@@ -175,11 +185,20 @@ class Game:
         self.notify("\n".join(filter(None, lines)), [picture] if picture else [])
 
     def play(self) -> None:
+        if self.closed_until > self.now():
+            log.info("Die Hauptquest geht erst um %s weiter.", clock_time(self.closed_until))
         self._daily("das jeden Tag bereitliegt")
         while self.left() > 0:
             self._in_between()
-            if not self._round() and not self._last_try():
-                self._pause()
+            if self._round() or self._last_try():
+                self.second_chance = True
+            elif self.offline >= MAX_OFFLINE:
+                if not self._wait_for_game():
+                    self.end_reason = "das Spiel ist nicht erreichbar"
+                    return
+            elif not (self._story_again() or self._chests() or self._story_opens_soon()):
+                self.end_reason = "alles erledigt, gerade gibt es nichts mehr zu tun"
+                return
         self.end_reason = "Zeit ist um"
 
     def _daily(self, why: str) -> None:
@@ -274,11 +293,12 @@ class Game:
         """Spielt die Story, bis sie nicht mehr weitergeht."""
         progress = False
         why = "sie als Erstes dran ist"
-        while self._may("story") and not self.stage_missing and self.closed_until <= self.clock():
+        while self._may("story") and not self.stage_missing and self.closed_until <= self.now():
             steps = self._story(why)
             progress = progress or steps > 0
             if not (steps and self.going_well):
-                self.lost_with["story"] = self.strength
+                if self.closed_until <= self.now():  # sonst geht es weiter, sobald die Zeit um ist
+                    self.lost_with["story"] = self.strength
                 break
             why = "die Story gut vorangeht"
             self._in_between()
@@ -292,7 +312,9 @@ class Game:
             return 0
         self.active = True
         if WAITING in story.problem:
-            self.closed_until = self.clock() + wait_seconds(story.problem)
+            self.closed_until = self.now() + wait_seconds(story.problem)
+            self.remember(self.closed_until)
+            log.info("Die Hauptquest geht um %s weiter.", clock_time(self.closed_until))
         if needed := NEEDS_STAGE.search(story.problem):
             self.stage_missing = int(needed[1]) - int(needed[2])
             self.lost_with["stages"] = self.strength  # die hat er dafür gerade schon versucht
@@ -309,7 +331,7 @@ class Game:
         return steps if self.going_well else 0
 
     def _last_try(self) -> bool:
-        """Vor der Pause: AFK Stages mit empfohlenen Aufstellungen. True: Es geht weiter."""
+        """Vor den Truhen: AFK Stages mit empfohlenen Aufstellungen. True: Es geht weiter."""
         name = "stages_empfohlen"
         if not self._may(name) or not (step := self.do(name, "mit dem eigenen Team nichts mehr geht")):
             return False
@@ -317,23 +339,54 @@ class Game:
         self._fought(name, won)
         return won > 0
 
-    def _pause(self) -> None:
-        """Wartet, bis es wieder etwas zu tun gibt, und fängt dann mit neuen Belohnungen an."""
-        offline = self.offline >= MAX_OFFLINE
-        seconds = min(SHORT_PAUSE if offline else PAUSE, max(self.left(), 0))
-        what = "Das Spiel ist nicht erreichbar" if offline else "Gerade geht nichts mehr weiter"
-        log.info("%s, mache %.0f Minuten Pause.", what, seconds / 60)
-        if (what, self.day) not in self.told:
-            self.told.add((what, self.day))
-            text = f"**{what}.** Ich mache {seconds / 60:.0f} Minuten Pause und versuche es dann wieder."
-            self.notify("\n".join([text, *totals(self)]), [])
-        end = self.clock() + seconds
-        while (rest := end - self.clock()) > 0 and self.today() == self.day:
-            self.sleep(min(rest, 60))
+    def _story_again(self) -> bool:
+        """Ist die Story an etwas gescheitert, probiert er sie noch einmal, bevor er aufgibt."""
+        if not self.second_chance or "story" not in self.lost_with or self.stage_missing:
+            return False
+        self.second_chance = False
+        del self.lost_with["story"]
+        return self.closed_until <= self.now()
+
+    def _chests(self) -> bool:
+        """Als Allerletztes Truhen auf der Karte. True: Er hat welche geöffnet."""
+        if not self._may("truhen"):
+            return False
+        step = self.do("truhen", "sonst nichts mehr zu tun ist")
+        opened = step.count(CHESTS) if step else 0
+        if opened:
+            self.loot = self.active = True
+        else:
+            self.lost_with["truhen"] = self.strength
+        return opened > 0
+
+    def _story_opens_soon(self) -> bool:
+        """Öffnet die Hauptquest gleich, lohnt sich das Warten. True: Sie ist jetzt offen."""
+        rest = self.closed_until - self.now()
+        if not 0 < rest <= min(SOON, self.left()):
+            return False
+        log.info("Die Hauptquest öffnet in %.0f Minuten, so lange warte ich.", rest / 60)
+        self._wait(rest + 60)
+        return True
+
+    def _wait_for_game(self) -> bool:
+        """BlueStacks antwortet nicht. Er versucht es eine Stunde lang alle fünf Minuten."""
+        self.offline_pauses += 1
+        if self.offline_pauses > MAX_OFFLINE_PAUSES:
+            return False
+        if self.offline_pauses == 1:
+            self.notify("**Das Spiel ist nicht erreichbar.** Ich versuche es alle fünf Minuten wieder.", [])
+        self._wait(OFFLINE_PAUSE)
         self.offline = 0
-        self.lost_with.pop("story", None)  # vielleicht war es nur ein unglücklicher Moment
-        if self.left() > 0 and not offline and self.today() == self.day:
-            self._collect(AGAIN, "sich in der Pause etwas angesammelt hat")
+        return True
+
+    def _wait(self, seconds: float) -> None:
+        end = self.clock() + min(seconds, max(self.left(), 0))
+        while (rest := end - self.clock()) > 0:
+            self.sleep(min(rest, 60))
+
+
+def clock_time(moment: float) -> str:
+    return f"{datetime.fromtimestamp(moment):%d.%m. um %H:%M} Uhr"
 
 
 def wait_seconds(text: str) -> float:
@@ -349,6 +402,8 @@ def game_day() -> date:
 
 
 def totals(game: Game) -> list[str]:
+    waiting = game.closed_until > game.now()
+
     def total(pattern: str) -> int:
         return sum(s.total(pattern) for s in game.steps)
 
@@ -360,6 +415,8 @@ def totals(game: Game) -> list[str]:
         f"Level der Haupthelden: {total(LEVELS)}",
         f"Ausrüstung verbessert: {total(EQUIPPED)} Klassen",
         f"Beschworen: {total(SUMMONS)} Mal",
+        f"Truhen: {total(CHESTS)}",
+        *([f"Hauptquest geht weiter: {clock_time(game.closed_until)}"] if waiting else []),
     ]
 
 
@@ -401,10 +458,26 @@ def settings(config: dict) -> dict:
     """Eigene Einstellungen, aber mit kürzeren Kämpfen und ohne fremde Aufstellungen zu kopieren."""
     config = copy.deepcopy(config)
     config["kampf"].update(auto_battle=True, bei_niederlage_aufhoeren=True)
+    config["truhen"].update(max_minuten=30, melden=False)  # danach sieht er nach, ob es anderes gibt
     config["story"]["stages_freispielen"] = True  # fehlende AFK Stages gewinnt er gleich dafür
     config["helden"]["max_levelschritte"] = max(config["helden"]["max_levelschritte"], 150)
     config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 30)
     return config
+
+
+def read_state(path: Path) -> float:
+    """Wann die Hauptquest weitergeht. 0, wenn nichts gemerkt oder die Datei kaputt ist."""
+    try:
+        return float(json.loads(path.read_text(encoding="utf-8"))["hauptquest_ab"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def write_state(path: Path, until: float) -> None:
+    try:
+        path.write_text(json.dumps({"hauptquest_ab": until, "lesbar": clock_time(until)}), encoding="utf-8")
+    except OSError as error:
+        log.warning("Die Zeit der Hauptquest ließ sich nicht merken: %s", error)
 
 
 def run(
@@ -416,9 +489,10 @@ def run(
     notify: Notify = silent,
     today: Callable[[], date] = game_day,
     sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], float] = time.time,
 ) -> Path:
-    """max_minutes 0: Er spielt, bis man das Fenster schließt."""
-    path = root / FILE
+    """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt."""
+    path, state = root / FILE, root / STATE
     game = Game(
         connect,
         max_minutes * 60 or float("inf"),
@@ -427,6 +501,9 @@ def run(
         notify=notify,
         today=today,
         sleep=sleep,
+        now=now,
+        closed_until=read_state(state),
+        remember=lambda until: write_state(state, until),
     )
 
     def save() -> None:

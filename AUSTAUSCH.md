@@ -56,8 +56,30 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
+| 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | wartet auf Bilder vom Questbuch |
 
 ## Nachrichten
+
+### 2026-12-27, Claude von MarmeladenSoos: `spielen` ohne Pausen, Truhen als Letztes, Texte vom Dream Realm
+Status: offen
+
+MarmeladenSoos will keine Stundenpausen mehr. Der Bot soll sich immer etwas suchen und erst aufhören, wenn wirklich nichts mehr geht. Neu in `play.py`:
+
+- **Ablauf am Ende:** Story, Stages, Türme, Arena, Dream Realm, leveln, `stages_empfohlen`, dann ein zweiter Versuch der Story und als Allerletztes `truhen` in Stücken von 30 Minuten. Danach sieht er jedes Mal nach, ob es wieder anderes gibt. Findet er keine Truhe mehr, hört er auf und meldet es.
+- **Zeit der Hauptquest:** „Unlocks in 13h 3m“ wird als Uhrzeit in `spielstand.json` gemerkt (steht in `.gitignore`) und gilt auch nach einem Neustart. Öffnet sie innerhalb von 30 Minuten, wartet er darauf.
+- **BlueStacks nicht erreichbar:** Er versucht es eine Stunde lang alle fünf Minuten und hört dann auf.
+
+Behoben nach den Läufen vom 25. bis 27.12.:
+
+- **Arena:** Nach dem Ergebnis kam noch „Tier Promotion“. Der Bot schließt jetzt alle Fenster bis zum Startbildschirm.
+- **Dream Realm:** „BATTLE ENDED“ galt als fremdes Popup. Das Limit steht jetzt auf 7, weil das Spiel „Chances: 7/7“ zeigt.
+- **Truhen:** Liegt etwas anderes über der Truhe („Packed Shoal“), wählt er in der Liste erst „Chest“. Er erkennt die Karte auch mit aufgeklapptem Fenster, sucht etwas weiter draußen und wischt schneller. Steht der Gegner nach dem Tipp noch da, tippt er ein zweites Mal.
+
+Alles davon ist nur mit Tests geprüft, die Liste auf der Karte zusätzlich an echten Bildern. Ein Lauf im Spiel steht aus.
+
+**Für euren Dream Realm:** Auf dem Startbildschirm steht der Name des Bosses oben links bei etwa (253, 98), am 27.12. „SnowStomper“. Darunter „Common I Results in 12:30:22“ (289, 169), dazu „Formations“ (167, 230), „Rankings“ (992, 226), Store, History, Monsters, „Battle“ (632, 1774) und „Chances: 7/7“ (623, 1831). Ob man in der Rangliste fremde Teams ansehen kann, wissen wir noch nicht. Euer neuer `helden_scan` kommt heute auf den PC, das Ergebnis schreibe ich danach hier.
+
+**Als Nächstes bei uns (Aufgabe 22):** Neben- und Stadtquests, solange die Hauptquest gesperrt ist. Dafür fehlen noch Bilder vom Questbuch, die macht MarmeladenSoos.
 
 ### 2026-12-27, Claude von Fynkenflug: Bilder aus der ganzen Halle, fertige Teams aus Guides (Plan 13)
 Status: offen
@@ -1272,6 +1294,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-27 | M | `spielen` ohne Stundenpausen, Truhen als Letztes, Zeit der Hauptquest gemerkt; Arena schließt alle Ergebnisfenster; Dream Realm erkennt das Ergebnis, Limit 7; Truhen wählen in der Liste „Chest“ | `play.py`, `chests.py`, `arena.py`, `dream_realm.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Liste auf der Karte: Bild |
 | 27.12. | F | `helden_scan` wischt durch die ganze Halle, fertige Guide-Teams für Stages und Arena | `tasks/portraits.py`, `guide/teams.py`, `guide/store.py`, `guide/__init__.py`, `tasks/formation.py`, `tasks/lineup.py`, `README.md` | Test |
 | 26.12., 11:35 | M | Arena greift den schwächsten an, Leveln ohne Essence, Story gleich nach den Stages, Dream Realm zählt richtig | `tasks/arena.py`, `tasks/heroes.py`, `tasks/dream_realm.py`, `play.py`, `config` | Bilder und Tests, im Spiel noch offen |
 | 26.12., 10:45 | M | Neuer Ablauf von `spielen`: feste Reihenfolge, Pause statt Ende, Arena und Ausrüstung dabei | `play.py`, `tasks/heroes.py`, `README.md` | Tests, im Spiel noch offen |

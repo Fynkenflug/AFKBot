@@ -14,7 +14,6 @@ TODAY = date(2026, 12, 26)
 STRONGER = ["leveln", "ausruestung"]
 START = [*play.FIRST, *STRONGER]
 SCANNED = [*play.FIRST, "helden_scan", *STRONGER]
-AGAIN = [*play.AGAIN, *STRONGER]
 
 
 TEXTS = {
@@ -24,6 +23,7 @@ TEXTS = {
     "ausruestung": "Ausrüstung bei {} Klassen verbessert",
     "tuerme": "Tower of Will: {} Stockwerke geschafft, Start bei Stockwerk 1",
     "beschwoeren": "{} Mal mit Einladungen beschworen",
+    "truhen": "{} Truhen geöffnet, 0 nicht",
     "story": "Story: {} Schritte, 1 Kämpfe, 0 Gespräche übersprungen",
 }
 
@@ -66,7 +66,7 @@ def script(game, tmp_path, monkeypatch):
         game.now += seconds
 
     def run(minutes=60, **options):
-        options = {"today": lambda: TODAY, "sleep": sleep} | options
+        options = {"today": lambda: TODAY, "sleep": sleep, "now": lambda: 1e9 + game.now} | options
         path = play.run(lambda: game.bot(tmp_path), tmp_path, minutes, clock=lambda: game.now, **options)
         return path.read_text(encoding="utf-8")
 
@@ -90,8 +90,9 @@ def test_order_is_the_one_marmeladensoos_wants(script):
         *STRONGER,
         "quests",
     ]
-    second = ["story", "stages", "tuerme", "quests", "stages_empfohlen", "Pause"]
-    assert done[: len(first) + len(second)] == [*first, *second]
+    second = ["story", "stages", "tuerme", "quests", "stages_empfohlen", "story", "quests", "truhen"]
+    assert done == [*first, *second]
+    assert "nichts mehr zu tun" in text
     assert "Story: 6 Schritte" in text
     assert "AFK Stages: 3" in text
     assert "Türme: 5 Stockwerke" in text
@@ -107,31 +108,30 @@ def test_nothing_with_costs_is_part_of_it():
 def test_lost_fights_wait_for_stronger_heroes(script):
     """Nachts verlor er dieselbe Stage immer wieder mit demselben Team (26.12.2026)."""
     prepare, run, done = script
-    prepare(leveln=[0, 0, 0, 1])
-    run(minutes=200)
-    pause = done.index("Pause")
-    assert done[:pause].count("stages") == done[:pause].count("tuerme") == 1
-    again = done[pause + 1 :]
-    assert again[: len(AGAIN)] == AGAIN
-    # Nach der Pause kam kein Level dazu, also kein neuer Kampf. Erst beim nächsten Mal.
-    between = again[: again.index("Pause")]
-    assert "stages" in between or "stages" in again
-    assert done.count("stages") == 2
+    prepare(truhen=[3, 2, 0], leveln=[0, 0, 0, 1])
+    run(minutes=0)
+    # Erst nach den zweiten Truhen kam ein Level dazu, also erst dann ein neuer Kampf.
+    assert done.count("stages") == done.count("tuerme") == 2
+    chests = [i for i, name in enumerate(done) if name == "truhen"]
+    assert "stages" not in done[chests[0] : chests[1]]
 
 
-def test_never_stops_by_itself(script):
-    """MarmeladenSoos: sicher spielen können ohne Stops."""
+def test_chests_are_the_last_thing_before_he_stops(script):
+    """MarmeladenSoos: keine Pausen, Truhen als Allerletztes, und dann darf er aufhören."""
     prepare, run, done = script
-    prepare()
-    text = run(minutes=10 * 60)
-    assert done.count("Pause") >= 8
-    assert done.count("belohnungen") >= 8
-    assert "Aufgehört, weil: Zeit ist um" in text
+    prepare(truhen=[4, 0])
+    messages = []
+    text = run(minutes=0, notify=lambda text, _files: messages.append(text))
+    assert "Pause" not in done
+    assert done[-1] == "truhen"
+    assert done.index("stages_empfohlen") < done.index("truhen")
+    assert "Truhen: 4" in text
+    assert "nichts mehr zu tun" in messages[-1]
 
 
 def test_free_attempts_only_once_a_day(script, game):
     prepare, run, done = script
-    prepare(story=[5] * 6, stages=[1] * 6)
+    prepare(story=[5] * 6, stages=[1] * 6, truhen=[1] * 99)
     begin = game.now
     run(minutes=5 * 60, today=lambda: date(2026, 12, 26 + (game.now - begin > 9000)))
     for name in ("arena", "dream_realm", "post"):
@@ -163,11 +163,49 @@ def test_story_waits_until_enough_stages_are_won(script):
     assert not any("braucht Hilfe" in m for m in messages)
 
 
-def test_story_waits_for_an_area_that_opens_later(script):
+def test_time_of_the_main_quest_is_remembered(script, tmp_path):
+    """Die Hauptquest öffnet erst in 13 Stunden. Nach einem Neustart weiß er das noch."""
     prepare, run, done = script
-    prepare(story=[(0, f"{play.WAITING} 3h 5m")], leveln=[1] * 90)
-    run(minutes=170)
+    prepare(story=[(0, f"{play.WAITING} 13h 3m")])
+    text = run(minutes=0)
+    assert "Hauptquest geht weiter:" in text
     assert done.count("story") == 1
+    run(minutes=0)
+    assert done.count("story") == 1
+    run(minutes=0, now=lambda: 2e9)
+    assert done.count("story") > 1
+    (tmp_path / play.STATE).write_text("kaputt")
+    assert play.read_state(tmp_path / play.STATE) == 0
+
+
+def test_main_quest_opens_while_he_looks_for_chests(script):
+    prepare, run, done = script
+    prepare(story=[(0, f"{play.WAITING} 1h 30m"), 3], truhen=[1] * 30)
+    run(minutes=0)
+    first, second = [i for i, name in enumerate(done) if name == "story"][:2]
+    assert "truhen" in done[first:second]
+    assert "Pause" not in done
+
+
+def test_short_wait_for_the_main_quest(script):
+    prepare, run, done = script
+    prepare(story=[(0, f"{play.WAITING} 25m"), 3])
+    text = run(minutes=0)
+    assert done[done.index("Pause") + 1] == "story"
+    assert "Story: 3 Schritte" in text
+
+
+def test_game_stays_unreachable(script, game, monkeypatch):
+    prepare, run, done = script
+    prepare()
+
+    def reconnect(run_, *_args, **_kwargs):
+        game.now += 60
+        run_.aborted = "Verbindung zu BlueStacks: weg"
+
+    monkeypatch.setattr(play, "run_with_reconnect", reconnect)
+    assert "nicht erreichbar" in run(minutes=0)
+    assert set(done) == {"Pause"}
 
 
 def test_game_that_cannot_be_reached(script, game, monkeypatch):
@@ -302,11 +340,11 @@ def test_collects_and_reports_in_a_long_run(script):
     assert reports[0].startswith("**Zwischenstand nach 3 Stunden**")
 
 
-def test_recommended_teams_before_the_pause(script):
+def test_recommended_teams_before_the_chests(script):
     prepare, run, done = script
     prepare(stages_empfohlen=[4, 0])
     text = run(minutes=60)
-    assert done.index("stages_empfohlen") < done.index("Pause")
+    assert done.index("stages_empfohlen") < done.index("truhen")
     assert done.count("stages_empfohlen") == 2
     assert "AFK Stages: 4" in text
 
@@ -323,7 +361,7 @@ def test_same_quest_again_and_again_is_no_progress(script, monkeypatch):
 
     monkeypatch.setitem(TASKS, "story", ("story", story))
     run(minutes=60)
-    assert done[: done.index("Pause")].count("story") == play.MAX_SAME_QUEST + 1
+    assert done[: done.index("stages")].count("story") == play.MAX_SAME_QUEST + 1
 
 
 def test_waiting_time_is_read():
