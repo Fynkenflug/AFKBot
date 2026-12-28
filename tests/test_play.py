@@ -12,8 +12,8 @@ from afkbot.tasks.story import CALL_FOR_HELP
 
 TODAY = date(2026, 12, 26)
 STRONGER = ["leveln", "ausruestung"]
-START = [*play.FIRST, *STRONGER]
-SCANNED = [*play.FIRST, "helden_scan", *STRONGER]
+START = [*play.FIRST, "aufstieg", *STRONGER]
+SCANNED = [*play.FIRST, "helden_scan", "aufstieg", *STRONGER]
 
 
 TEXTS = {
@@ -21,6 +21,7 @@ TEXTS = {
     "stages_empfohlen": "{} Stages geschafft",
     "leveln": "{} Levelschritte",
     "ausruestung": "Ausrüstung bei {} Klassen verbessert",
+    "aufstieg": "{} Aufstiege geschafft",
     "tuerme": "Tower of Will: {} Stockwerke geschafft, Start bei Stockwerk 1",
     "beschwoeren": "{} Mal mit Einladungen beschworen",
     "truhen": "{} Truhen geöffnet, 0 nicht. Zeit ist um",
@@ -112,6 +113,12 @@ def test_order_is_the_one_marmeladensoos_wants(script):
 def test_nothing_with_costs_is_part_of_it():
     names = {*play.FIRST, *play.AGAIN, *play.FREE, *(n for n, _, _ in play.FIGHTS), "leveln", "ausruestung"}
     assert not names & {"shop_vorschau", "aufstieg_vorschau"}
+
+
+def test_ascensions_make_the_heroes_stronger(script):
+    prepare, run, _ = script
+    prepare(aufstieg=[2])
+    assert "Aufstiege: 2\n" in run(minutes=9)
 
 
 def test_lost_fights_wait_for_stronger_heroes(script):
@@ -251,7 +258,7 @@ def test_errors_do_not_stop_the_test(script):
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
     prepare(story=[9] * 9, minutes=10)
-    text = run(minutes=85)
+    text = run(minutes=95)
     assert done == [*START, "story"]
     assert "Zeit ist um" in text
 
@@ -334,7 +341,7 @@ def test_floors_of_all_towers_are_added_up(script, monkeypatch):
         bot.note("Tower of Eternity: 14 Stockwerke geschafft, Start bei Stockwerk 1")
 
     monkeypatch.setitem(TASKS, "tuerme", ("tuerme", towers))
-    text = run(minutes=11)
+    text = run(minutes=12)
     assert "Türme: 26 Stockwerke" in text
 
 

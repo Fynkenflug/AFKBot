@@ -35,6 +35,7 @@ class Advice:
     step: invest.Step | None = None
     phase: str = ""
     doubts: list[str] = field(default_factory=list)
+    steps: list[invest.Step] = field(default_factory=list)  # alle empfohlenen, wichtigster zuerst
 
     def lines(self) -> list[str]:
         if self.step is None:
@@ -46,7 +47,7 @@ class Advice:
             f"Probelauf: Der Bot würde als Nächstes {s.hero.name} aufsteigen lassen.",
             f"  {s.hero.ascension} -> {s.next_tier}, Kosten: {s.cost_text()}",
             f"  Ziel laut Guide: {s.goal} ({self.phase})",
-            "  Ob genug Kopien da sind, prüft der Bot noch nicht. Im Spiel tippt er nichts an.",
+            "  Ob genug Kopien da sind, sieht der Bot erst im Spiel (Aufgabe aufstieg).",
         ]
 
 
@@ -69,8 +70,8 @@ def advise(
         return Advice(doubts=["Laut Plan ist gerade kein Aufstieg sinnvoll."])
     step = steps[0]
     if doubt := _unconfirmed(step.hero, roster, own):
-        return Advice(doubts=[doubt])
-    return Advice(step, invest.PHASES[phase.key])
+        return Advice(doubts=[doubt], steps=steps)
+    return Advice(step, invest.PHASES[phase.key], steps=steps)
 
 
 def _old_data(guide: dict, roster: dict, now: datetime) -> list[str]:

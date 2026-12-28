@@ -1,7 +1,7 @@
 """Gleicht die eigenen Helden täglich mit einer aktuellen Rangliste aus dem Netz ab.
 
-Das Ergebnis ist nur eine Empfehlung in guide.txt. Aus dem Netz wird nichts
-übernommen, das den Bot im Spiel etwas antippen oder ausgeben lässt.
+Das Ergebnis steht in guide.txt. Aus dem Netz kommt nur die Einstufung der Helden. Sie bestimmt,
+wen der Bot aufstellt und wen er aufsteigen lässt (tasks/ascend.py, abschaltbar).
 """
 
 from __future__ import annotations

@@ -46,9 +46,9 @@ max_kaempfe = 7
 max_kaempfe = 5
 
 [aufstieg]
-# Aufgabe "aufstieg": höchstens ein Aufstieg am Tag nach dem Guide. Zurzeit im Code gesperrt, auch mit
-# true passiert nichts, bis Fynkenflug sie freigibt. Danach braucht es noch drei bestätigte Vorschläge.
-automatisch = false
+# true: Der Bot lässt Helden selbst aufsteigen, wenn der Guide es empfiehlt, sie in der Rangliste bei
+# S oder A stehen und genug Kopien da sind. Auch in spielen.bat enthalten. false: Er macht es nie.
+automatisch = true
 
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.

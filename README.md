@@ -43,7 +43,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen und ihre Bilder für die Aufstellung merken, nur auf eurem PC (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
-| `aufstieg` | höchstens einen Aufstieg am Tag nach dem Guide ausführen. Noch gesperrt, siehe „Probelauf für Aufstiege“ |
+| `aufstieg` | Helden nach dem Guide aufsteigen lassen, wenn genug Kopien da sind. Auch in `spielen.bat` enthalten (nicht im Standardlauf), siehe „Aufstiege“. Abschalten: `automatisch = false` unter `[aufstieg]` |
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. Abschalten: `automatisch = false` unter `[team]` |
@@ -94,7 +94,7 @@ Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bil
 
 Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, lässt `leveln` in `eigene-config.toml` aus der Liste `aufgaben` weg.
 
-Nicht automatisch: Aufstiege, exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
+Nicht automatisch: exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
 
 ## Abgleich mit aktuellen Guides
 
@@ -126,20 +126,20 @@ Seltene Fraktionen (Celestial, Hypogean, Dimensional) zählen schon ab Stufe B z
 
 Die Grenze von 25 stammt aus dem Spiel, denn ab da gibt es Paragon. Die Grenze von 5 und die Ziele je Phase sind Faustregeln.
 
-Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Der Plan ist nur eine Empfehlung: Der Bot gibt deswegen im Spiel nichts aus. Abschalten geht mit `aktiv = false`.
+Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Nach dem Plan lässt der Bot auch Helden aufsteigen, siehe unten. Alles andere darin ist nur eine Empfehlung. Abschalten geht mit `aktiv = false`.
 
-### Probelauf für Aufstiege
+### Aufstiege
 
-Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Er tippt dafür im Spiel nichts an. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.
+Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.
 
 `starten.bat aufstieg_vorschau` geht einen Schritt weiter: Der Bot aktualisiert den Guide, sucht den Helden im Spiel, prüft seinen Aufstieg noch einmal und öffnet das Aufstiegsfenster. Er liest es, speichert ein Bild und geht zurück. Dabei nennt er auch, ob er bestätigen würde und was dagegen spricht.
 
-Die Aufgabe `aufstieg` kann wirklich bestätigen, ist aber gesperrt. Sie läuft erst, wenn Fynkenflug sie im Code freigibt, `automatisch = true` unter `[aufstieg]` steht und drei verschiedene Vorschläge mit „ja“ bestätigt sind.
+`starten.bat aufstieg` und `spielen.bat` bestätigen wirklich. **Ein Aufstieg lässt sich nicht zurücknehmen.** Der Bot geht alle Helden durch und bestätigt nur, wenn der Guide den Aufstieg empfiehlt, der Held in der Rangliste bei S oder A steht, im Fenster genau die erwartete Stufe und Zahl an Kopien steht und genug davon da sind. Kostet der Aufstieg noch etwas anderes, lässt er es. Danach prüft er, ob es geklappt hat. Ist das unklar, macht er keine weiteren, bis ihr nachgesehen und `aufstiege.json` gelöscht habt.
 
-Keinen Vorschlag gibt es, wenn etwas unklar ist, zum Beispiel:
+Keinen Vorschlag und keinen Aufstieg gibt es, wenn etwas unklar ist, zum Beispiel:
 
 - Der Helden-Scan fehlt, ist unvollständig oder älter als sieben Tage.
-- Bei einem wichtigen Helden wurde der Aufstieg nicht gelesen, oder erst in einem Scan. Nötig sind zwei gleiche hintereinander.
+- Bei einem wichtigen Helden wurde der Aufstieg nicht gelesen. Für den Vorschlag in `guide.txt` sind zwei gleiche Scans hintereinander nötig, beim Aufsteigen liest der Bot die Stufe direkt im Spiel nach.
 - `eigene-config.toml` und Scan widersprechen sich.
 - Die Rangliste ließ sich seit drei Tagen nicht laden oder ist selbst über 60 Tage alt.
 

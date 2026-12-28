@@ -97,7 +97,7 @@ def test_not_part_of_the_standard_run():
     assert ascend.preview is TASKS["aufstieg_vorschau"][1]
 
 
-# ---- Wirklich aufsteigen, noch gesperrt ----
+# ---- Wirklich aufsteigen ----
 
 THADOR = Step(Hero("Thador", "Elite+", 0), "Epic", "Epic", 3, 0, "")
 # Texte und Plätze aus dem echten Fenster (23.12.2026), dort allerdings mit "1/3"
@@ -109,13 +109,11 @@ WINDOW = {
 
 @pytest.fixture
 def ready(hall, tmp_path, monkeypatch):
-    """Alle Sperren offen, Thador kann aufsteigen."""
-    monkeypatch.setattr(ascend, "APPROVED", True)
-    monkeypatch.setattr(advisor, "trust", lambda _root: advisor.Trust(3, "3 von 3"))
+    """Thador kann aufsteigen."""
     hall.heroes[1] = ("Thador", "Elite+")
     names = [name for name, _ in hall.heroes]
     monkeypatch.setattr(store, "hero_names", lambda _root: names)
-    hall.advice = advisor.Advice(THADOR, "Early Game")
+    hall.advice = advisor.Advice(THADOR, "Early Game", steps=[THADOR])
     hall.tiers = {"Thador": "S"}
     monkeypatch.setattr(
         guide, "load", lambda *_a, **_k: guide.State({"helden": hall.tiers}, [], {}, hall.advice, "")
@@ -152,32 +150,48 @@ def go(game, tmp_path, automatic=True):
     return "\n".join(bot.notes)
 
 
-def test_is_locked_in_the_code_and_in_the_settings():
-    from afkbot.config import DEFAULTS
-
-    assert ascend.APPROVED is False
-    assert DEFAULTS["aufstieg"]["automatisch"] is False
-    assert "aufstieg" not in DEFAULTS["ablauf"]["aufgaben"]
-
-
-@pytest.mark.parametrize("closed", ["approved", "setting", "trust"])
-def test_every_lock_stops_before_the_game_is_touched(ready, tmp_path, monkeypatch, closed):
-    if closed == "approved":
-        monkeypatch.setattr(ascend, "APPROVED", False)
-    if closed == "trust":
-        monkeypatch.setattr(advisor, "trust", lambda _root: advisor.Trust(2, "2 von 3"))
-    with pytest.raises(NotAvailable, match="gesperrt"):
-        go(ready, tmp_path, automatic=closed != "setting")
+def test_can_be_switched_off(ready, tmp_path):
+    with pytest.raises(NotAvailable, match="ausgeschaltet"):
+        go(ready, tmp_path, automatic=False)
     assert ready.taps == []
 
 
-def test_ascends_once_and_checks_the_result(ready, tmp_path):
-    assert "Thador ist aufgestiegen: Elite+ -> Epic" in go(ready, tmp_path)
+def test_ascends_and_checks_the_result(ready, tmp_path):
+    thador = {"name": "Thador", "aufstieg": "Elite+", "ex": 0, "gleich_gelesen": 4}
+    data = {"gescannt": 1.0, "vollstaendig": True, "helden": [thador]}
+    store.write_json(tmp_path / store.ROSTER_FILE, data)
+    text = go(ready, tmp_path)
+    assert "Thador ist aufgestiegen: Elite+ -> Epic" in text
+    assert "1 Aufstiege geschafft" in text
     assert ready.ascended == 1
     assert ready.state == "overview"
-    with pytest.raises(NotAvailable, match="heute gab es schon einen"):
-        go(ready, tmp_path)
+    hero = store.load_roster(tmp_path)["helden"][0]
+    assert (hero["aufstieg"], hero["gleich_gelesen"]) == ("Epic", 1)
+    # Der Scan wird im Test nicht neu ausgewertet, der alte Vorschlag passt also nicht mehr.
+    assert "0 Aufstiege geschafft" in go(ready, tmp_path)
     assert ready.ascended == 1
+
+
+def test_goes_on_to_the_next_hero_if_copies_are_missing(ready, tmp_path):
+    rolan = Step(Hero("Rolan", "Supreme+"), "Paragon 1", "Paragon 1", 4, 0, "")
+    ready.tiers["Rolan"] = "S"
+    ready.advice = advisor.Advice(rolan, "Early Game", steps=[rolan, THADOR])
+    plain = [("Ascend", 350, 1830)]
+    ready.screens["hero"]["texts"] = lambda: [*plain, ("0/4" if ready.index == 0 else "3/3", 380, 1880)]
+    assert "1 Aufstiege geschafft" in go(ready, tmp_path)
+    assert [t for t in ready.taps if t[0] == "hero" and t[1:] == (350, 1830)] == [("hero", 350, 1830)]
+
+
+def test_doubts_mean_no_ascension(ready, tmp_path):
+    ready.advice = advisor.Advice(doubts=["Der Scan fehlt."])
+    assert go(ready, tmp_path) == "Kein Aufstieg: Der Scan fehlt."
+    assert ready.taps == []
+
+
+def test_rank_in_the_game_must_match_the_scan(ready, tmp_path):
+    ready.heroes[1] = ("Thador", "Mythic")
+    assert "0 Aufstiege geschafft" in go(ready, tmp_path)
+    assert not any(t[0] == "panel" for t in ready.taps)
 
 
 @pytest.mark.parametrize(
@@ -209,14 +223,16 @@ def test_grey_button_and_acorns_stop(ready, tmp_path):
     ready.grey = True
     assert "Knopf ist grau" in go(ready, tmp_path)
     ready.grey = False
-    ready.advice = advisor.Advice(Step(THADOR.hero, "Epic", "Epic", 3, 20, ""), "Early Game")
+    ready.state = "overview"
+    step = Step(THADOR.hero, "Epic", "Epic", 3, 20, "")
+    ready.advice = advisor.Advice(step, "Early Game", steps=[step])
     assert "nicht nur Kopien" in go(ready, tmp_path)
     assert ready.ascended == 0
 
 
 def test_only_heroes_at_the_top_of_the_ranking(ready, tmp_path):
     ready.tiers["Thador"] = "B"
-    assert "nur auf Stufe B" in go(ready, tmp_path)
+    assert go(ready, tmp_path) == ""
     assert ready.taps == []
 
 

@@ -9,7 +9,7 @@ Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworde
 nichts mehr, sucht er als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
 sagt, wann die Hauptquest weitergeht. Diese Zeit merkt er sich über den Neustart hinaus.
 
-Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Aufstiege, Käufe und
+Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Käufe und
 Diamanten sind nicht dabei.
 """
 
@@ -39,6 +39,7 @@ STORY_FIGHTS = r"(\d+) Kämpfe"
 SUMMONS = r"(\d+) Mal mit Einladungen beschworen"
 LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
+ASCENDED = r"(\d+) Aufstiege geschafft"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
 CHESTS = r"(\d+) Truhen geöffnet"
@@ -224,6 +225,9 @@ class Game:
         elif self.scan_due:
             self.do("helden_scan", "die Heldenliste fürs Team fehlt oder alt ist")
         self.scan_due = False
+        # Kopien kommen vom Beschwören und aus Belohnungen, deshalb reicht es hier.
+        if self._may("aufstieg") and (step := self.do("aufstieg", "neue Kopien da sein können")):
+            self.strength += step.count(ASCENDED)
         self.loot = True
         self._strengthen("neues Material da sein kann")
 
@@ -414,6 +418,7 @@ def totals(game: Game) -> list[str]:
         f"AFK Stages: {total(STAGES)}",
         f"Türme: {total(FLOORS)} Stockwerke",
         f"Level der Haupthelden: {total(LEVELS)}",
+        f"Aufstiege: {total(ASCENDED)}",
         f"Ausrüstung verbessert: {total(EQUIPPED)} Klassen",
         f"Beschworen: {total(SUMMONS)} Mal",
         f"Truhen: {total(CHESTS)}",

@@ -28,7 +28,7 @@ DEFAULTS: dict[str, dict] = {
     "dream_realm": {"max_kaempfe": 7},
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},
-    "aufstieg": {"automatisch": False},
+    "aufstieg": {"automatisch": True},
     "beschwoeren": {"probelauf": True, "pro_tag": 0, "nur_zehner": False},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},

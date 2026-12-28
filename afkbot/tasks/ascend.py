@@ -3,8 +3,9 @@
 Der Knopf "Ascend" auf dem Heldenbildschirm öffnet nur das Aufstiegsfenster.
 preview tippt in diesem Fenster nichts an, liest es und geht zurück.
 
-run bestätigt genau einen Aufstieg am Tag, ist aber fest gesperrt, siehe APPROVED. Ein Aufstieg
-lässt sich nicht zurücknehmen, deshalb bricht run bei jeder Unklarheit ab.
+run geht alle Helden durch, deren Aufstieg der Guide empfiehlt, und bestätigt nur, wenn im Fenster
+alles passt. Fynkenflug hat das am 28.12.2026 freigegeben. Ein Aufstieg lässt sich nicht zurücknehmen:
+Ist danach unklar, ob er geklappt hat, sperrt sich run, bis ein Mensch nachgesehen hat.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import replace
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -21,7 +22,7 @@ import cv2
 from .. import guide
 from ..bot import Bot, PopupResult
 from ..errors import BotError, NotAvailable
-from ..guide import advisor, store
+from ..guide import store
 from ..invest import Step
 from ..vision import Line, Screen
 from .heroes import HALL_LABELS, first_hero, open_hall
@@ -31,8 +32,6 @@ log = logging.getLogger("afkbot")
 
 BUTTON_AREA = (0.05, 0.9, 0.7, 1.0)
 
-# Freigabe von Fynkenflug. Nur er entscheidet das, siehe CLAUDE.md und Aufgabe 16 in AUSTAUSCH.md.
-APPROVED = False
 TIERS = "SA"  # nur Helden weit oben in der Rangliste
 LOG_FILE = "aufstiege.json"
 # Aufstiegsfenster im echten Spiel (23.12.2026): "Elite+" (354, 1306), "Epic" (720, 1312),
@@ -46,52 +45,94 @@ def preview(bot: Bot) -> None:
     state, names = _load(bot)
     if (step := _step(bot, state)) is None:
         return
-    _open_hero(bot, names, step)
+    hero = _open_hero(bot, names, step.hero.name)
+    if hero["aufstieg"] != step.hero.ascension:
+        raise BotError(
+            f"{step.hero.name}: Im Spiel steht {hero['aufstieg'] or 'nichts Lesbares'}, "
+            f"der Vorschlag geht von {step.hero.ascension} aus. Bitte neu scannen."
+        )
     _look_at_panel(bot, step)
 
 
 def run(bot: Bot) -> None:
-    if reasons := locks(bot):
-        raise NotAvailable("Automatische Aufstiege sind gesperrt: " + "; ".join(reasons))
+    if reason := lock(bot):
+        raise NotAvailable(reason)
     state, names = _load(bot)
-    if (step := _step(bot, state)) is None:
+    for doubt in state.advice.doubts:
+        bot.note(f"Kein Aufstieg: {doubt}")
+    tiers = state.guide["helden"]
+    wanted = {s.hero.name: s for s in state.advice.steps if tiers.get(s.hero.name) in tuple(TIERS)}
+    if not wanted:
         return
-    tier = state.guide["helden"].get(step.hero.name)
-    if tier not in tuple(TIERS):
-        bot.note(f"{step.hero.name} steht nur auf Stufe {tier}, der Bot steigt nur bei {TIERS} selbst auf")
-        return
-    _open_hero(bot, names, step)
+    done = 0
     try:
-        _confirm(bot, names, step)
+        _open_first(bot)
+        for hero in _browse(bot, names):
+            if hero and (step := wanted.pop(hero["name"], None)):
+                done += _try(bot, names, step, hero)
+            if not wanted:
+                break
     finally:
+        bot.note(f"{done} Aufstiege geschafft")
         bot.goto_overview()
 
 
-def locks(bot: Bot) -> list[str]:
-    """Gründe, warum der Bot gerade nicht selbst aufsteigen lassen darf."""
-    reasons = []
-    if not APPROVED:
-        reasons.append("Fynkenflug hat sie noch nicht freigegeben")
+def _try(bot: Bot, names: list[str], step: Step, hero: dict) -> bool:
+    """Ein Held auf seinem Heldenbildschirm. Danach steht der Bot wieder dort."""
+    if hero["aufstieg"] != step.hero.ascension:
+        log.info("%s: im Spiel %s, im Scan %s.", hero["name"], hero["aufstieg"], step.hero.ascension)
+        return False
+    button = bot.wait_for("Ascend", region=BUTTON_AREA, timeout=3)
+    if button is None or _too_few(bot.look(), button):
+        return False
+    confirmed = _confirm(bot, step)
+    if not confirmed:
+        bot.back(wait=2)
+    now = read_hero(bot, bot.device.screenshot(), names)
+    if now is None or now["name"] != step.hero.name:
+        # Woanders gelandet, zum Beispiel in der Halle: den Helden neu suchen.
+        now = _open_hero(bot, names, step.hero.name)
+    if not confirmed:
+        return False
+    if now["aufstieg"] != step.next_tier:
+        raise BotError(
+            f"{step.hero.name}: Nach dem Aufstieg steht dort {now['aufstieg'] or 'nichts Lesbares'}"
+        )
+    _remember(bot, step, confirmed=True)
+    _update_roster(bot, step)
+    bot.note(f"{step.hero.name} ist aufgestiegen: {step.hero.ascension} -> {step.next_tier}")
+    return True
+
+
+def _too_few(screen: Screen, button: Line) -> bool:
+    """Am Knopf stehen die Kopien, zum Beispiel "0/3". Reichen sie nicht, bleibt das Fenster zu."""
+    near = [ln for ln in screen.lines if abs(ln.x - button.x) < 160 and abs(ln.y - button.y) < 90]
+    amounts = [m for ln in near if (m := AMOUNT.fullmatch(ln.text.strip()))]
+    return len(amounts) == 1 and int(amounts[0][1]) < int(amounts[0][2])
+
+
+def _update_roster(bot: Bot, step: Step) -> None:
+    """Der Scan soll den neuen Aufstieg kennen, sonst passt der nächste Vorschlag nicht."""
+    data = store.load_roster(bot.data_dir)
+    for hero in data.get("helden", []):
+        if hero["name"] == step.hero.name:
+            hero.update(aufstieg=step.next_tier, gleich_gelesen=1)
+            store.write_json(bot.data_dir / store.ROSTER_FILE, data)
+
+
+def lock(bot: Bot) -> str:
+    """Warum der Bot gerade nicht selbst aufsteigen lassen darf, sonst nichts."""
     if not bot.config["aufstieg"]["automatisch"]:
-        reasons.append("automatisch = false unter [aufstieg]")
-    trust = advisor.trust(bot.data_dir)
-    if not trust.enough:
-        reasons.append(trust.text)
+        return "Automatische Aufstiege sind ausgeschaltet"
     try:
         last = _last(bot.data_dir)
     except (OSError, ValueError, KeyError, TypeError):
-        return [*reasons, f"{LOG_FILE} ist nicht lesbar"]
+        return f"Keine Aufstiege: {LOG_FILE} ist nicht lesbar"
     if last and not last["bestaetigt"]:
-        reasons.append(
-            f"der letzte Aufstieg ({last['held']}) ist ungeklärt, bitte prüfen und {LOG_FILE} löschen"
+        return (
+            f"Keine Aufstiege: der letzte ({last['held']}) ist ungeklärt, bitte prüfen und {LOG_FILE} löschen"
         )
-    elif last and last["tag"] == _today():
-        reasons.append("heute gab es schon einen")
-    return reasons
-
-
-def _today() -> str:
-    return datetime.now().date().isoformat()
+    return ""
 
 
 def _last(folder: Path) -> dict:
@@ -99,14 +140,14 @@ def _last(folder: Path) -> dict:
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {name: data[name] for name in ("tag", "held", "bestaetigt")}
+    return {name: data[name] for name in ("held", "bestaetigt")}
 
 
 def _remember(bot: Bot, step: Step, confirmed: bool) -> None:
     store.write_json(
         bot.data_dir / LOG_FILE,
         {
-            "tag": _today(),
+            "tag": datetime.now().date().isoformat(),
             "held": step.hero.name,
             "von": step.hero.ascension,
             "nach": step.next_tier,
@@ -153,30 +194,27 @@ def _coloured(screen: Screen, button: Line) -> bool:
     return bool(patch.size and (cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)[:, :, 1] > 70).mean() > 0.5)
 
 
-def _confirm(bot: Bot, names: list[str], step: Step) -> None:
-    """Bestätigt den Aufstieg und prüft danach am Helden, ob er geklappt hat."""
+def _confirm(bot: Bot, step: Step) -> bool:
+    """Bestätigt den Aufstieg, wenn alles passt. Ob er geklappt hat, prüft erst _try."""
     screen = _open_panel(bot, step)
     bot.save_debug("aufstieg_vorher", screen)
     if against := objections(screen, step):
         bot.note(f"{step.hero.name} nicht aufgestiegen: {'; '.join(against)}")
-        return
+        return False
     bot.sleep(1)
     screen = bot.look()  # zweimal lesen, ein Lesefehler wäre hier teuer
     if screen.popup() or objections(screen, step):
-        raise BotError("Das Aufstiegsfenster las sich beim zweiten Mal anders, nichts bestätigt.")
+        bot.note(f"{step.hero.name} nicht aufgestiegen: Das Fenster las sich beim zweiten Mal anders")
+        return False
     # Vorher notieren: Bricht hier etwas ab, bleibt der Bot gesperrt, bis ein Mensch nachgesehen hat.
     _remember(bot, step, confirmed=False)
     bot.tap(screen.find("Ascend", region=CONFIRM_AREA), wait=4)
     bot.save_debug("aufstieg_nachher")
     # Eine unbekannte Rückfrage lehnt handle_popup ab. Ihren Text kennen wir noch nicht.
     if bot.handle_popup() is not PopupResult.NONE:
-        raise BotError("Nach 'Ascend' kam eine Rückfrage, Bild siehe Ordner debug.")
+        raise BotError(f"Beim Aufstieg von {step.hero.name} kam eine Rückfrage, Bild siehe Ordner debug.")
     bot.close_reward()
-    bot.goto_overview()
-    after = replace(step, hero=replace(step.hero, ascension=step.next_tier))
-    _open_hero(bot, names, after)
-    _remember(bot, step, confirmed=True)
-    bot.note(f"{step.hero.name} ist aufgestiegen: {step.hero.ascension} -> {step.next_tier}")
+    return True
 
 
 def _load(bot: Bot) -> tuple[guide.State, list[str]]:
@@ -196,38 +234,38 @@ def _step(bot: Bot, state: guide.State) -> Step | None:
     return state.advice.step
 
 
-def _open_hero(bot: Bot, names: list[str], step: Step) -> None:
+def _open_first(bot: Bot) -> None:
     open_hall(bot)
     if not bot.tap_point(first_hero(bot.look()), *HALL_LABELS, wait=4):
         raise BotError("Die Resonating Hall sieht anders aus als erwartet.")
-    _find(bot, names, step)
 
 
-def _find(bot: Bot, names: list[str], step: Step) -> None:
-    """Blättert zum Helden und prüft, ob sein Aufstieg noch zum Vorschlag passt."""
+def _browse(bot: Bot, names: list[str]) -> Iterator[dict | None]:
+    """Blättert durch alle Helden. Nicht lesbare kommen als None."""
     seen: set[str] = set()
     unknown = repeated = 0
     for _ in range(MAX_HEROES):
         hero = read_hero(bot, bot.device.screenshot(), names)
+        yield hero
         if hero is None:
             unknown += 1
             if unknown >= MAX_UNKNOWN:
                 raise BotError("Drei Helden hintereinander nicht erkannt.")
-        elif hero["name"] == step.hero.name:
-            if hero["aufstieg"] != step.hero.ascension:
-                raise BotError(
-                    f"{step.hero.name}: Im Spiel steht {hero['aufstieg'] or 'nichts Lesbares'}, "
-                    f"der Vorschlag geht von {step.hero.ascension} aus. Bitte neu scannen."
-                )
-            return
         else:
             unknown = 0
             repeated = repeated + 1 if hero["name"] in seen else 0
             seen.add(hero["name"])
             if hero["name"] in END_MARKERS or repeated >= 2:
-                break
+                return
         bot.tap(NEXT_HERO, wait=1.5)
-    raise BotError(f"{step.hero.name} wurde im Spiel nicht gefunden.")
+
+
+def _open_hero(bot: Bot, names: list[str], name: str) -> dict:
+    _open_first(bot)
+    for hero in _browse(bot, names):
+        if hero and hero["name"] == name:
+            return hero
+    raise BotError(f"{name} wurde im Spiel nicht gefunden.")
 
 
 def _open_panel(bot: Bot, step: Step) -> Screen:
