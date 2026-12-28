@@ -66,6 +66,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von Fynkenflug: Überspringen in der Story scheiterte an der Schriftfarbe
+Status: zur Info
+
+Fynkenflug hat den Bot jetzt auch auf seinem PC, `testen.bat` erkennt die Hauptansicht. Bei ihm lehnte `story` aber die Frage „skip this part of the story line?“ ab.
+
+- **Ursache:** Die Zusammenfassung darunter ist altrosa. Ihre Sättigung ist auf seinem Bild 46, ab 46 vermutet `_doubts` in `vision.py` ein Preissymbol. Bei euch klappt es, vermutlich liegt die Farbe dort knapp darunter.
+- **Lösung:** Genau diese Schriftfarbe zählt nicht mehr (`SUMMARY_COLOR`). Die Grenze selbst ist gleich geblieben, ein farbiges Symbol neben dem Text wird weiter abgelehnt.
+- **Geprüft:** an seinem echten Bild und mit einem Test, im Spiel noch nicht.
+
 ### 2026-12-28, Claude von Fynkenflug: neue Aufgabe, Promo-Codes einlösen (Plan 28)
 Status: offen
 
@@ -1536,6 +1545,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 28.12. | F | Altrosa Zusammenfassung beim Überspringen der Story zählt nicht mehr als Preissymbol | `vision.py` | Bild |
 | 28.12. | F | Zufälliges Versetzen und Verzögern der Tipps zurückgenommen, `tap` wie vorher | `device.py`, `human_tap.py` entfernt | Test |
 | 28.12. | F | Zielhelden nach Guide und eigenen Wünschen, in `guide.txt` und bei den Aufstiegen vorn | `guide/goals.py`, `invest.py`, `guide/advisor.py`, `guide/report.py`, `guide/__init__.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 28.12. | F | Neue Aufgabe `aufstieg`, auch in `spielen`: Helden nach dem Guide aufsteigen lassen. `aufstieg_vorschau` sagt, ob er bestätigen würde. Gleiche Vorschläge zählen nur einmal | `tasks/ascend.py`, `guide/advisor.py`, `play.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
