@@ -185,6 +185,40 @@ def test_mail(game, tmp_path):
     assert ("mail", 540, 1700) in game.taps
 
 
+def test_letters_left_by_read_all_are_opened_one_by_one(game, tmp_path):
+    """ "Read All" ließ den Brief mit 1000 Diamanten und 30 Einladungen liegen (29.12.2026)."""
+    unread, got = [383, 638], []
+    buttons = [("Read All", 731, 1791), ("Delete All", 296, 1828)]
+    game.add(
+        "mail",
+        buttons,
+        {(650, 443): "royal", (650, 698): "gift", (296, 1828): lambda: pytest.fail("Gelöscht!")},
+    )
+    game.add("royal", [*buttons, ("Royal Letter", 540, 500)])
+    game.add("gift", [*buttons, ("Welcome to Esperia!", 540, 500), ("Claim", 540, 1500)],
+             {(540, 1500): lambda: got.append("gift") or setattr(game, "state", "mail")})  # fmt: skip
+    plain, plain_back = game.screenshot, game.back
+
+    def screenshot():
+        image = plain()
+        if game.state == "mail":
+            image[330:1700] = 235
+            for y in unread:
+                cv2.circle(image, (1024, y), 18, (40, 90, 250), -1)
+        elif game.state in ("royal", "gift"):
+            image[330:1700] = 90
+            unread[:] = [y for y in unread if y != {"royal": 383, "gift": 638}[game.state]]
+        return image
+
+    game.screenshot = screenshot
+    game.back = lambda: setattr(game, "state", "mail") if game.state in ("royal", "gift") else plain_back()
+    bot = game.bot(tmp_path)
+    TASKS["post"][1](bot)
+    assert got == ["gift"]
+    assert unread == []
+    assert bot.notes == ["2 Briefe einzeln geöffnet"]
+
+
 def test_events_only_taps_free_buttons(game, tmp_path):
     game.add(
         "events", [("Claim", 800, 600), ("Claim", 800, 900), ("€4.99", 800, 1200), ("Purchase", 800, 1400)]

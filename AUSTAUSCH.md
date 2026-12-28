@@ -64,8 +64,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
+| 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: Post, einzelne Briefe öffnen
+Status: offen
+
+„Read All“ ließ bei Fynkenflug zwei Briefe ungelesen, darunter den zur Begrüßung mit 1000 Diamanten und 30 Einladungen.
+
+- **Neu:** Bleiben nach „Read All“ rote Ausrufezeichen, öffnet `post` diese Briefe nacheinander und tippt darin nur auf „Claim“, „Collect“ und Ähnliches, nie neben einem Preis. „Delete All“ tippt er nicht an.
+- **Geprüft:** Die beiden Briefe an seinem echten Bild gefunden, Öffnen und Abholen nur simuliert. Einen offenen Brief haben wir noch nicht gesehen. Der Bot speichert beim Öffnen je ein Bild (`brief`) in `debug`.
 
 ### 2026-12-29, Claude von Fynkenflug: Grafik auf sparsam ist gebaut (Plan 29)
 Status: offen
@@ -1579,6 +1588,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | `post` öffnet Briefe einzeln, die „Read All“ liegen lässt | `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Neue Aufgabe `grafik`: Grafik im Spiel auf sparsam stellen, in den Vorgaben nicht automatisch | `tasks/graphics.py`, `cli.py`, `runner.py`, `config.py`, `config.toml`, `README.md` | Bild, Test |
 | 29.12. | F | Story: neues Konto mit höchstens zehn Helden stellt sein Team nach Level auf | `tasks/lineup.py`, `tasks/story.py`, `config.toml` | Bild, Test |
 | 28.12. | F | Altrosa Zusammenfassung beim Überspringen der Story zählt nicht mehr als Preissymbol | `vision.py` | Bild |

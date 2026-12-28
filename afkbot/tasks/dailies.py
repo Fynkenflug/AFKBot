@@ -5,6 +5,9 @@ from __future__ import annotations
 import logging
 import re
 
+import cv2
+import numpy as np
+
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Screen
@@ -14,6 +17,8 @@ log = logging.getLogger("afkbot")
 
 CHEST = (520, 1420)
 TITLE = (0.0, 0.0, 1.0, 0.1)
+MAX_LETTERS = 10
+LETTER_BELOW = 60  # so weit unter dem Ausrufezeichen steht der Titel des Briefs
 
 # Nur genau diese Beschriftungen gelten als kostenlos.
 CLAIM_LABELS = ("Claim All", "Quick Claim", "Claim", "Collect All", "Collect")
@@ -99,6 +104,53 @@ def mail(bot: Bot) -> None:
         bot.close_reward()
     else:
         log.info("Keine neue Post.")
+    if opened := _open_letters(bot):
+        bot.note(f"{opened} Briefe einzeln geöffnet")
+
+
+def _letter_list(screen: Screen) -> bool:
+    ground = screen.image[1640:1700, 440:1000].min(axis=2)
+    return bool(np.median(ground) > 200) and screen.find("Read All", region=LOWER) is not None
+
+
+def unread_letters(screen: Screen) -> list[int]:
+    """Höhe der roten Ausrufezeichen rechts oben an ungelesenen Briefen.
+
+    Nur in der Liste selbst: Liegt ein Brief davor, ist sie abgedunkelt.
+    """
+    if not _letter_list(screen):
+        return []
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image[330:1640, 1000:1055], cv2.COLOR_BGR2HSV))
+    red = ((hue < 22) & (saturation > 150) & (value > 200)).astype(np.uint8)
+    _, _, stats, centers = cv2.connectedComponentsWithStats(red)
+    # Gemessen am 29.12.2026: 37 breit, 36 bis 41 hoch
+    return [
+        330 + int(center[1])
+        for (_, _, w, h, _), center in zip(stats[1:], centers[1:], strict=True)
+        if 28 <= w <= 48 and 28 <= h <= 48
+    ]
+
+
+def _open_letters(bot: Bot) -> int:
+    """Manche Briefe lässt "Read All" aus, etwa den zur Begrüßung mit 30 Einladungen (29.12.2026)."""
+    tried: list[int] = []
+    for _ in range(MAX_LETTERS):
+        letter = next((y for y in unread_letters(bot.look()) if all(abs(y - t) > 60 for t in tried)), None)
+        if letter is None:
+            break
+        tried.append(letter)
+        if not bot.tap_point((650, letter + LETTER_BELOW), "Read All", wait=3):
+            break
+        bot.save_debug("brief")
+        claim_visible(bot, limit=2)
+        for _ in range(2):
+            screen = bot.look()
+            if screen.is_overview():
+                return len(tried)
+            if _letter_list(screen):
+                break
+            bot.back()
+    return len(tried)
 
 
 def reached_rewards(screen: Screen) -> list[tuple[int, int]]:
