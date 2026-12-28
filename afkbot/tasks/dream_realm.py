@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 import re
 
+from .. import ranks
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BOTTOM, LOWER, Line, Screen
+from . import lineup, stages
 
 log = logging.getLogger("afkbot")
 
@@ -25,8 +27,10 @@ def _tap(bot: Bot, screen: Screen, target: Line, picture: bool) -> bool:
 
     Der erste "Battle" öffnet nur die Aufstellung. Am 26.12.2026 zählte er das schon als Kampf.
     """
+    if stages.ready(screen):
+        lineup.prepare_anywhere(bot)  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
     if picture:
-        bot.save_debug("dream_realm", screen)
+        bot.save_debug("dream_realm")
     bot.tap(target, wait=3)
     return bot.look().find("Battle", "Challenge", region=BOTTOM) is None
 
@@ -38,6 +42,7 @@ def run(bot: Bot) -> None:
     end = bot.clock() + 1200
     last_seen = bot.clock()
     declined = taps = 0
+    rank = None
     while bot.clock() < end:
         screen = bot.look()
         # Das Ergebnis "BATTLE ENDED" sieht mit seinen grünen Belohnungen wie ein Popup aus (27.12.2026).
@@ -52,6 +57,7 @@ def run(bot: Bot) -> None:
         if result is not PopupResult.NONE:
             continue
         battle = screen.find("Battle", "Challenge", region=BOTTOM)
+        rank = ranks.dream_realm_rank(screen) or rank
         if battle and (fights >= limit or no_attempts_left(screen)):
             break
         other = ended or screen.find("Skip", "Continue", "Next", region=BOTTOM)
@@ -66,3 +72,5 @@ def run(bot: Bot) -> None:
     else:
         raise BotError("Dream Realm wurde nach 20 Minuten nicht fertig.")
     bot.note(f"{fights} Kämpfe")
+    if rank:
+        bot.note(ranks.remember(bot.data_dir, ranks.DREAM_REALM, rank))

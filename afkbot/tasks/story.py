@@ -16,6 +16,7 @@ import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import BotError, NotAvailable
+from ..guide.modes import STAGES
 from ..invest import TEAM_SIZE
 from ..vision import Line, Popup, Screen, matches
 from . import journal, lineup, stages
@@ -338,6 +339,7 @@ class Story:
         try:
             stages.open_afk_formation(self.bot)
             need_full_team(self.bot, self.bot.look())
+            lineup.prepare(self.bot, STAGES)  # nach Niederlagen steht noch das zuletzt probierte Team
             stages.push(self.bot, "AFK Stages", goal=goal - have)
         except BotError as error:
             raise Stuck(f"AFK Stages gingen nicht: {error}") from error
@@ -631,12 +633,9 @@ def need_full_team(bot: Bot, screen: Screen) -> None:
         except lineup.NotChanged as error:
             log.info("Team bleibt wie es ist: %s", error)
         except BotError as error:
-            # Steht trotzdem wieder ein volles Team, kämpft der Bot damit, statt stehen zu bleiben.
-            screen = bot.look()
-            count = lineup.placed_heroes(screen) + lineup.given_heroes(screen)
-            if count < lineup.TEAM_SIZE and lineup.quick_fill(bot) < lineup.TEAM_SIZE:
+            log.info("%s Versuche es ohne Ziehen.", error)
+            if lineup.prepare_anywhere(bot, drag=False) < TEAM_SIZE:
                 raise Stuck(str(error)) from error
-            log.info("%s Kämpfe mit dem bisherigen Team.", error)
             return
     count, why = lineup.placed_heroes(screen) + lineup.given_heroes(screen), ""
     if count < TEAM_SIZE and bot.config["story"]["team_auffuellen"]:

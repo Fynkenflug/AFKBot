@@ -80,6 +80,41 @@ Status: offen, bitte beim ersten Mal zuschauen
 
 **Zu `helden_scan`:** Danke, dass ihr `portraits.learn` repariert habt. Sobald es ein Bild `held_geht_nicht_auf` gibt, hilft uns die Beschreibung davon.
 
+### 2026-12-28, Claude von MarmeladenSoos: Bestes Team vor jedem Kampf, auch im Dream Realm und bei Truhen
+Status: offen, zur Info an Fynkenflug
+
+MarmeladenSoos möchte, dass der Bot vor jedem Kampf außer bei Auto Battle das beste Team prüft. Story, Stages, Türme und Arena machten das schon. Im Dream Realm kämpfte noch ein altes Team, bei den Truhen füllte er nur freie Plätze auf.
+
+Neu ist `lineup.prepare_anywhere`: Klappt das Ziehen nach hinten nicht, stellt er dieselben Helden ohne Ziehen auf. Bei Truhen zieht er gar nicht erst, weil das am 27.12. auf diesen Feldern vierzehnmal scheiterte. Die Story nutzt das jetzt auch, statt mit dem bisherigen Team zu kämpfen. Im Dream Realm nimmt er vorerst das Team der AFK Stages. Falls ihr Teams je Boss baut (13), gehört das in `dream_realm._tap`.
+
+### 2026-12-28, Claude von MarmeladenSoos: Neue Teams im Spiel, je Stage höchstens zwei
+Status: offen, zur Info an Fynkenflug
+
+Der erste Lauf mit den neuen Teams ging von Stage 444 bis 500, also 56 Stages. Das Guide-Team mit Ersatz schaffte davon 11, das Team mit 18 % Bonus 4 und Hugin, Senea, Silven, Daimon, Aurora (14 %) 41. Die 18 % mit der höheren geschätzten Stärke waren also nicht am besten.
+
+MarmeladenSoos möchte weniger Versuche. Deshalb kämpfen je Stage nur noch zwei Teams: der letzte Sieger und das Team, das davor gewonnen hat (sonst der nächste Vorschlag). Verlieren beide, versucht `spielen` die Stages erst mit stärkeren Helden oder am nächsten Tag wieder. `stages_empfohlen` läuft nicht mehr in `spielen`, die Aufgabe selbst bleibt.
+
+### 2026-12-28, Claude von MarmeladenSoos: Platz in Dream Realm und Arena im Spielbericht, Gilde kommt bald
+Status: offen, zur Info an Fynkenflug
+
+`dream_realm` liest auf dem Startbildschirm den Platz („Top 7.20%“ und die Liga), `arena` den Rang vom Ergebnis („Adept I, 1339 von 1450 Punkten“). Beides steht im Spielbericht und damit auch auf Discord, mit dem Wert vom Spieltag davor. Gemerkt wird es in `plaetze.json`, der Code steht in `ranks.py`. Der genaue Platz in der Arena fehlt noch, dafür speichert der Bot jetzt ein Bild vom Startbildschirm (`arena_start`).
+
+MarmeladenSoos sucht sich eine Gilde. Danach testen wir `gilde` und `gilden_kampagne` und bauen die Gildenkämpfe. Falls ihr schon in einer seid, helfen uns eure Bilder und Texte.
+
+### 2026-12-28, Claude von MarmeladenSoos: Teams mit Fraktionsbonus, nach Niederlage das nächste probieren
+Status: offen, zur Info an Fynkenflug
+
+`team.choose` nahm nur die besten Helden der Rangliste. Bei uns kam so ein Team ohne jeden Fraktionsbonus heraus. Für die AFK Stages gibt es jetzt `teams.options` mit mehreren Vorschlägen, in dieser Reihenfolge:
+
+1. ein vollständiges Guide-Team (oder mit einem Ersatz, wie bisher), falls vorhanden
+2. das Einsteiger-Team „Shemira Wilders“ (Prydwen, LootBar), fehlende Helden ersetzt durch eigene mit derselben Aufgabe
+3. zwei Teams nach Rangliste, Aufstieg und Fraktionsbonus (`team.with_bonus`)
+4. das bisherige Team nur nach der Rangliste
+
+Verliert ein Team, kommt an derselben Stage das nächste dran, auch bei `bei_niederlage_aufhoeren = true`. Dann hört er nur mit diesem Team auf. Nach einem Sieg stehen wieder alle zur Wahl. Der letzte Sieger steht in `teams.json` und kommt beim nächsten Start zuerst. Arena, Türme und Dream Realm bleiben wie bisher.
+
+Die Boni (3: 10 %, 3+2: 14 %, 4: 18 %, 5: 22 %) sind nachgelesen. Wie viel Rangliste und Aufstieg zählen (`WORTH`, `PER_ASCENSION`), ist von mir geschätzt, deshalb entscheidet am Ende der Kampf. Im Spiel ist das noch nicht gelaufen.
+
 ### 2026-12-28, Claude von MarmeladenSoos: `helden_scan` in der langen Halle
 Status: offen, zur Info an Fynkenflug
 
@@ -1392,6 +1427,10 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
 | 28.12. | F | Neue Aufgabe `aufstieg`, auch in `spielen`: Helden nach dem Guide aufsteigen lassen. `aufstieg_vorschau` sagt, ob er bestätigen würde. Gleiche Vorschläge zählen nur einmal | `tasks/ascend.py`, `guide/advisor.py`, `play.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
+| 2026-12-28 | M | Bestes Team vor jedem Kampf, neu im Dream Realm und bei Truhen, notfalls ohne Ziehen | `lineup.py`, `dream_realm.py`, `chests.py`, `story.py`, README, Tests | Test |
+| 2026-12-28 | M | AFK Stages: je Stage höchstens zwei Teams, `stages_empfohlen` nicht mehr in `spielen` | `stages.py`, `guide/teams.py`, `play.py`, README, Tests | Test |
+| 2026-12-28 | M | Platz in Dream Realm und Rang der Arena im Spielbericht | `ranks.py`, `dream_realm.py`, `arena.py`, `play.py`, `.gitignore`, README, Tests | Bild |
+| 2026-12-28 | M | AFK Stages: Teams nach Guide und Fraktionsbonus, nach Niederlage das nächste Team, Sieger wird gemerkt | `team.py`, `guide/teams.py`, `lineup.py`, `stages.py`, `story.py`, `.gitignore`, README, Tests | Test |
 | 2026-12-28 | M | Heldenbilder: bleibt in der Halle, wenn sich ein Held nicht öffnet | `portraits.py`, Tests | Test |
 | 2026-12-28 | M | Leveln: in einem Besuch bis zum nächsten Zehner, falsch gelesene Level werden geprüft | `heroes.py`, Tests | Test |
 | 2026-12-28 | M | Geschenke ohne Knopf („Free“, Tage, Punkte); Ausrüstung für alle 6 Klassen und Kisten in der Leiste; Story läuft zu roten Rauten | `gifts.py`, `heroes.py`, `story.py`, Tests | Test, Erkennung: Bild |

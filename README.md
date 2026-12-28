@@ -34,7 +34,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
-| `dream_realm` | kostenlose Dream-Realm-Versuche |
+| `dream_realm` | kostenlose Dream-Realm-Versuche. Euer Platz steht danach im Bericht, auch der Rang der Arena, jeweils mit dem Wert vom Spieltag davor (`plaetze.json`) |
 | `arena` | kostenlose Arena-Kämpfe gegen den linken Gegner |
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
@@ -46,14 +46,14 @@ Abbrechen geht jederzeit mit Strg+C.
 | `aufstieg` | Helden nach dem Guide aufsteigen lassen, wenn genug Kopien da sind. Auch in `spielen.bat` enthalten (nicht im Standardlauf), siehe „Aufstiege“. Abschalten: `automatisch = false` unter `[aufstieg]` |
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
-| `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages und Arena macht der Bot das selbst, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. Abschalten: `automatisch = false` unter `[team]` |
+| `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, Fernkämpfer nach hinten ziehen und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages, Türmen, Arena, Dream Realm und bei Truhen macht der Bot das selbst, nur nicht zwischen zwei Kämpfen von Auto Battle, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. In den AFK Stages zählt er den Fraktionsbonus mit, probiert nach einer Niederlage nur noch ein zweites Team und merkt sich beide in `teams.json`. Abschalten: `automatisch = false` unter `[team]` |
 | `tuerme` | Legend Trial: in jedem offenen Turm das beste Team der Fraktion aufstellen und hochkämpfen. Doppelklick auf `tuerme.bat`, auch in `spielen.bat` enthalten |
 | `nebenquests` | Side Quests und Town Quests aus dem Questbuch spielen, danach wieder die Hauptquest verfolgen. Doppelklick auf `nebenquests.bat`. Nicht in `spielen.bat` enthalten |
 | `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Erst die goldenen, dann die braunen mit Boss. Doppelklick auf `truhen.bat` (nicht im Standardlauf). In `spielen.bat` als Allerletztes enthalten |
 | `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf) |
 | `stages` | AFK Stages (nicht im Standardlauf) |
-| `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht |
+| `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht (nur einzeln, nicht in `spielen.bat`) |
 | `saison_stages` | Saison-Stages |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.

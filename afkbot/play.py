@@ -26,9 +26,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from . import ranks
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
-from .tasks import TASKS, roster
+from .tasks import TASKS, roster, stages
 from .tasks.story import CALL_FOR_HELP, WAITING, quest_key
 
 log = logging.getLogger("afkbot")
@@ -121,6 +122,7 @@ class Game:
     today: Callable[[], date] = field(default_factory=lambda: game_day)
     closed_until: float = 0  # Uhrzeit, ab der das nächste Gebiet der Story offen ist
     now: Callable[[], float] = time.time
+    ranks: Callable[[], list[str]] = list  # Plätze in Dream Realm und Arena
     remember: Callable[[float], None] = lambda _until: None  # merkt sich closed_until in einer Datei
     second_chance: bool = True
     offline_pauses: int = 0
@@ -191,7 +193,7 @@ class Game:
         self._daily("das jeden Tag bereitliegt")
         while self.left() > 0:
             self._in_between()
-            if self._round() or self._last_try():
+            if self._round():
                 self.second_chance = True
             elif self.offline >= MAX_OFFLINE:
                 if not self._wait_for_game():
@@ -260,7 +262,7 @@ class Game:
         for name, pattern, why in FIGHTS:
             if self._may(name) and (step := self.do(name, why)):
                 won = step.total(pattern)
-                self._fought(name, won)
+                self._fought(name, won, stuck=stages.TEAMS_LOST in step.result.notes)
                 progress = progress or won > 0
             # Haben die Stages das nächste Gebiet geöffnet, geht es sofort mit der Story weiter.
             progress = self._play_story() or progress
@@ -280,14 +282,14 @@ class Game:
             self.do("quests", "jetzt Quests fertig sein können")
         return progress
 
-    def _fought(self, name: str, won: int) -> None:
-        """Nach einer Niederlage ohne Sieg lohnt sich der nächste Versuch erst mit stärkeren Helden."""
+    def _fought(self, name: str, won: int, stuck: bool) -> None:
+        """Geht nichts mehr, lohnt sich der nächste Versuch erst mit stärkeren Helden."""
         self.active = True
         if won:
             self.loot = True
-        else:
+        if stuck or not won:
             self.lost_with[name] = self.strength
-        if name.startswith("stages") and self.stage_missing:
+        if name == "stages" and self.stage_missing:
             self.stage_missing = max(0, self.stage_missing - won)
             if not self.stage_missing:
                 # Am 26.12.2026 blieb die Story liegen, obwohl 36 Stages gewonnen waren.
@@ -333,15 +335,6 @@ class Game:
             return 0
         self.going_well = story.grade == "OK"
         return steps if self.going_well else 0
-
-    def _last_try(self) -> bool:
-        """Vor den Truhen: AFK Stages mit empfohlenen Aufstellungen. True: Es geht weiter."""
-        name = "stages_empfohlen"
-        if not self._may(name) or not (step := self.do(name, "mit dem eigenen Team nichts mehr geht")):
-            return False
-        won = step.count(STAGES)
-        self._fought(name, won)
-        return won > 0
 
     def _story_again(self) -> bool:
         """Ist die Story an etwas gescheitert, probiert er sie noch einmal, bevor er aufgibt."""
@@ -422,6 +415,7 @@ def totals(game: Game) -> list[str]:
         f"Ausrüstung verbessert: {total(EQUIPPED)} Klassen",
         f"Beschworen: {total(SUMMONS)} Mal",
         f"Truhen: {total(CHESTS)}",
+        *game.ranks(),
         *([f"Hauptquest geht weiter: {clock_time(game.closed_until)}"] if waiting else []),
     ]
 
@@ -503,6 +497,7 @@ def run(
         connect,
         max_minutes * 60 or float("inf"),
         clock,
+        ranks=lambda: ranks.lines(root),
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,
         today=today,

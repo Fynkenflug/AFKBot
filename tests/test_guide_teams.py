@@ -5,6 +5,7 @@ from test_team import entry
 
 from afkbot.guide import store, teams
 from afkbot.guide.modes import ARENA, STAGES, TIERS
+from afkbot.invest import Hero
 
 TODAY = date(2026, 12, 24)
 SHEMIRA = {"Ulmus": "Tank", "Eironn": "Rogue", "Bonnie": "Marksman", "Daimon": "Tank", "Shemira": "Mage"}
@@ -73,3 +74,56 @@ def test_teams_are_well_formed():
         for guide_team in teams.TEAMS[mode]:
             assert len({store.key(n) for n in guide_team.heroes}) == 5
             assert {store.key(n) for n in guide_team.heroes} <= known
+
+
+# Die Helden von MarmeladenSoos am 28.12.2026: Kein Guide-Team ist vollständig.
+MINE = [
+    ("Hugin", "S+", "Lightbearer Support", "Epic+"), ("Senea", "S", "Graveborn Marksman", "Legendary"),
+    ("Thador", "S", "Wilder Tank", "Legendary"), ("Faramor", "S", "Wilder Rogue", "Epic"),
+    ("Silven", "S", "Lightbearer Marksman", "Epic"), ("Solise", "S", "Wilder Support", "Epic"),
+    ("Eironn", "S", "Wilder Rogue", "Epic"), ("Cyran", "S", "Lightbearer Mage", "Epic"),
+    ("Daimon", "A+", "Graveborn Tank", "Legendary+"), ("Aurora", "A+", "Celestial Mage", "Legendary"),
+    ("Shadewing", "A+", "Graveborn Rogue", "Epic+"),
+]  # fmt: skip
+
+
+def mine():
+    return [(Hero(n, ascension, 0), tier, f"S-Level {kind}") for n, tier, kind, ascension in MINE]
+
+
+def test_options_start_with_the_guide_and_end_with_the_plain_ranking():
+    found = teams.options(mine(), {}, today=TODAY)
+    assert names(found[0]) == {"Thador", "Eironn", "Daimon", "Senea", "Solise"}
+    assert "Guide prydwen.gg" in found[0][1]
+    assert names(found[-1]) == {"Thador", "Hugin", "Senea", "Faramor", "Silven"}
+    assert len({teams.team_key(option[0]) for option in found}) == len(found) == 4
+
+
+def test_complete_guide_team_is_the_first_option():
+    assert "allclash.com" in teams.options([*own(), *mine()[:6]], KINDS, today=TODAY)[0][1]
+
+
+def test_last_winner_comes_first_and_losers_are_skipped(tmp_path):
+    first, second = (teams.team_key(o[0]) for o in teams.options(mine(), {})[:2])
+    assert teams.team_key(teams.pick(tmp_path, mine(), {})[0]) == first
+    teams.save_best(tmp_path, second)
+    chosen, why = teams.pick(tmp_path, mine(), {})
+    assert (teams.team_key(chosen), why) == (second, teams.LAST_WINNER)
+    assert teams.team_key(teams.pick(tmp_path, mine(), {}, {second})[0]) == first
+    everyone = {teams.team_key(o[0]) for o in teams.options(mine(), {})}
+    assert teams.pick(tmp_path, mine(), {}, everyone) == ([], "")
+
+
+def test_former_winner_becomes_the_second_team(tmp_path):
+    third, last = (teams.team_key(o[0]) for o in teams.options(mine(), {})[2:4])
+    for winner in (third, last, last):
+        teams.save_best(tmp_path, winner)
+    assert teams.team_key(teams.pick(tmp_path, mine(), {})[0]) == last
+    assert teams.team_key(teams.pick(tmp_path, mine(), {}, {last})[0]) == third
+
+
+def test_winner_with_a_missing_hero_or_a_broken_file_is_ignored(tmp_path):
+    teams.save_best(tmp_path, frozenset({"unbekannt"}))
+    assert "Guide" in teams.pick(tmp_path, mine(), {})[1]
+    (tmp_path / teams.BEST_FILE).write_text("kaputt", encoding="utf-8")
+    assert teams.load_best(tmp_path) == frozenset()

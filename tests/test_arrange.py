@@ -142,15 +142,16 @@ def test_without_scan_the_team_stays(game, world, tmp_path, monkeypatch):
 
 def test_stages_and_arena_ask_for_their_own_team(game, tmp_path, monkeypatch):
     modes = []
-    monkeypatch.setattr(lineup, "prepare", lambda _bot, mode: modes.append(mode))
+    monkeypatch.setattr(lineup, "prepare", lambda _bot, mode, skip=(): modes.append(mode))
     game.add("prep", [("Records", 300, 1800), ("Battle", 850, 1789)], {(850, 1789): "end"})
     # Nach dem Ergebnis kam am 27.12.2026 noch ein zweites Fenster, "Tier Promotion".
-    game.add("end", [("Tap to close", 540, 1800)], {(540, 1800): "promotion"})
+    game.add("end", [("Adept I", 292, 1276), ("1339/1450", 953, 1280), ("Tap to close", 540, 1800)],
+             {(540, 1800): "promotion"})  # fmt: skip
     game.add("promotion", [("Tier Promotion", 540, 600), ("Tap to close", 540, 1813)], {(540, 1813): "arena"})
     game.add("arena", [("Challenge", 540, 1800)])
     game.state = "prep"
     stages._best_team(game.bot(tmp_path))
-    arena._fight(game.bot(tmp_path))
+    assert arena._fight(game.bot(tmp_path)) == "Adept I, 1339 von 1450 Punkten"
     assert modes == [STAGES, ARENA]
     assert game.state == "arena"
 
@@ -258,12 +259,29 @@ def test_three_given_heroes_leave_two_places(game, world, tmp_path):
     assert len(field.standing) == 2
 
 
-def test_fights_with_the_old_team_if_the_best_does_not_fit(game, world, tmp_path):
+def test_best_team_also_fights_where_nobody_can_be_dragged(game, world, tmp_path):
+    """Auf den Feldern der Truhen ließ sich Hugin am 27.12.2026 vierzehnmal nicht nach hinten ziehen."""
     field = world()
     field.draggable = False
     bot = game.bot(tmp_path)
     story.need_full_team(bot, bot.look())
-    assert set(field.standing) == set(OLD)
+    assert set(field.standing) == set(BEST)
+    assert field.standing["Antandra"] in FRONT
+
+
+@pytest.mark.parametrize("drag", [True, False])
+def test_prepare_anywhere(game, world, tmp_path, drag):
+    field = world()
+    assert lineup.prepare_anywhere(game.bot(tmp_path), drag=drag) == 5
+    assert set(field.standing) == set(BEST)
+    assert bool([s for s in field.swipes if s[1] < 1200]) is drag
+
+
+def test_prepare_anywhere_keeps_the_old_team_without_a_scan(game, world, tmp_path, monkeypatch):
+    field = world()
+    monkeypatch.setattr(lineup.portraits, "load", lambda _folder: {})
+    assert lineup.prepare_anywhere(game.bot(tmp_path)) == 5
+    assert field.standing == OLD
 
 
 def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):
