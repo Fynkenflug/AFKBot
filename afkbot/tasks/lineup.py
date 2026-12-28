@@ -444,6 +444,53 @@ def quick_fill(bot: Bot) -> int:
     return count
 
 
+def is_empty(screen: Screen, place: Point) -> bool:
+    """Leeres graues Feld hinter dem letzten Helden. Gemessen: Streuung höchstens 9, Helden ab 44."""
+    x, y = place
+    return float(screen.image[y - 60 : y + 40, x - 55 : x + 55].std()) < 20
+
+
+def few_heroes(screen: Screen) -> bool:
+    """Neues Konto: Alle Helden passen in die beiden sichtbaren Reihen, dahinter sind Felder leer."""
+    return not is_empty(screen, PORTRAITS[0]) and is_empty(screen, PORTRAITS[-2])
+
+
+def hero_level(bot: Bot, screen: Screen, place: Point) -> int:
+    """Level unten rechts im Bild, 0 = nicht lesbar. Groß gelesen, sonst fehlt manchmal die Zahl."""
+    x, y = place
+    crop = screen.image[y + 55 : y + 105, x - 10 : x + 75]
+    crop = cv2.resize(crop, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+    lines = bot.reader(cv2.copyMakeBorder(crop, 40, 40, 40, 40, cv2.BORDER_REPLICATE))
+    text = " ".join(ln.text for ln in sorted(lines, key=lambda ln: ln.x))
+    found = re.search(r"L[a-z1I]{1,3}\W*(\d{1,3})\s*$", text)
+    return int(found[1]) if found else 0
+
+
+def fill_by_level(bot: Bot) -> int:
+    """Füllt freie Plätze mit den Helden mit dem höchsten Level. Gibt zurück, wie viele stehen.
+
+    Am Anfang hat jeder Held sein eigenes Level. Dann hilft ein guter Rang wenig, und ein helden_scan
+    ist auch noch nicht nötig (neues Konto von Fynkenflug, 28.12.2026: Level 10, 7, 5 und viermal 1).
+    """
+    screen = _formation(bot)
+    given = given_heroes(screen)
+    if (count := given + placed_heroes(screen)) >= TEAM_SIZE:
+        return count
+    free = [
+        p
+        for p in PORTRAITS[given:]
+        if not (is_empty(screen, p) or is_placed(screen, p) or is_locked(screen, p))
+    ]
+    levels = {place: hero_level(bot, screen, place) for place in free}
+    for place in sorted(free, key=lambda p: -levels[p]):
+        if count >= TEAM_SIZE:
+            break
+        bot.tap(place)
+        count = given + placed_heroes(_formation(bot))
+    bot.note(f"{count} Helden nach Level aufgestellt")
+    return count
+
+
 def fill_slots(bot: Bot) -> None:
     """Stellt so viele Helden auf, wie die Männchen erlauben, Schadenshelden zuerst."""
     state = slots(_formation(bot))

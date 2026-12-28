@@ -621,10 +621,10 @@ def unlock_time(screen: Screen) -> str:
 def need_full_team(bot: Bot, screen: Screen) -> None:
     """Stellt das beste Team auf, füllt sonst freie Plätze und kämpft nur mit vollem Team."""
     if lineup.few_slots(screen):
-        try:
-            lineup.fill_slots(bot)
-        except BotError as error:
-            raise Stuck(str(error)) from error
+        _or_stuck(lineup.fill_slots, bot)
+        return
+    if lineup.few_heroes(screen) and bot.config["story"]["team_auffuellen"]:
+        _first_team(bot)
         return
     if bot.config["team"]["automatisch"]:
         try:
@@ -645,6 +645,20 @@ def need_full_team(bot: Bot, screen: Screen) -> None:
             why = f" ({error})"
     if count < TEAM_SIZE or why:
         raise Stuck(f"Nur {count} von {TEAM_SIZE} Helden sind aufgestellt, bitte das Team auffüllen{why}")
+
+
+def _or_stuck(action, bot: Bot):
+    try:
+        return action(bot)
+    except BotError as error:
+        raise Stuck(str(error)) from error
+
+
+def _first_team(bot: Bot) -> None:
+    """Am Anfang des Spiels zählt nur das Level der Helden."""
+    count = _or_stuck(lineup.fill_by_level, bot)
+    if count < TEAM_SIZE:
+        raise Stuck(f"Nur {count} von {TEAM_SIZE} Helden ließen sich aufstellen")
 
 
 def change(before: Screen, after: Screen) -> float:

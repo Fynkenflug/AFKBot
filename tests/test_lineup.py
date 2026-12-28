@@ -150,6 +150,43 @@ def test_story_fills_or_stops(game, field, tmp_path):
     assert len(world.standing) == 5
 
 
+def test_new_account_fills_by_level(game, field, tmp_path, monkeypatch):
+    """Neues Konto ohne helden_scan: Die Helden mit dem höchsten Level kämpfen (28.12.2026)."""
+    world = field({})
+    for path in (tmp_path / portraits.FOLDER).iterdir():
+        path.unlink()
+    levels = dict(zip(PLACE.values(), (1, 1, 10, 1, 5, 7, 2), strict=True))
+    monkeypatch.setattr(lineup, "hero_level", lambda _bot, _screen, place: levels[place])
+    monkeypatch.setattr(
+        world, "toggle", lambda name: world.standing.update({name: SLOTS[len(world.standing)]})
+    )
+    bot = game.bot(tmp_path)
+    story.need_full_team(bot, bot.look())
+    order = sorted(PLACE, key=lambda name: -levels[PLACE[name]])
+    assert list(world.standing) == order[:5]
+    assert "5 Helden nach Level aufgestellt" in bot.notes
+
+
+@pytest.mark.parametrize(("text", "level"), [("Lvl.7", 7), ("Lv1.10", 10), ("Lvil. 5", 5), ("Lvl.", 0)])
+def test_hero_level_is_read_under_the_picture(game, tmp_path, text, level):
+    """Lesefehler aus dem echten Bild."""
+    bot = game.bot(tmp_path)
+    screen = bot.look()
+    bot.reader = lambda _image: [Line(text, 100, 100)]
+    assert lineup.hero_level(bot, screen, lineup.PORTRAITS[0]) == level
+
+
+def test_many_heroes_are_no_new_account():
+    image = np.full((1920, 1080, 3), 230, np.uint8)
+    assert not lineup.few_heroes(Screen(image, []))
+    for x, y in lineup.PORTRAITS[:7]:
+        image[y - 90 : y + 90, x - 70 : x + 70] = face("Valen")
+    assert lineup.few_heroes(Screen(image, []))
+    for x, y in lineup.PORTRAITS[7:]:
+        image[y - 90 : y + 90, x - 70 : x + 70] = face("Koko")
+    assert not lineup.few_heroes(Screen(image, []))
+
+
 # ---- Arena: "Select Opponent" ist keine Rückfrage ----
 
 
