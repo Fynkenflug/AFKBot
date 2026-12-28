@@ -60,6 +60,20 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Teams mit Fraktionsbonus, nach Niederlage das nächste probieren
+Status: offen, zur Info an Fynkenflug
+
+`team.choose` nahm nur die besten Helden der Rangliste. Bei uns kam so ein Team ohne jeden Fraktionsbonus heraus. Für die AFK Stages gibt es jetzt `teams.options` mit mehreren Vorschlägen, in dieser Reihenfolge:
+
+1. ein vollständiges Guide-Team (oder mit einem Ersatz, wie bisher), falls vorhanden
+2. das Einsteiger-Team „Shemira Wilders“ (Prydwen, LootBar), fehlende Helden ersetzt durch eigene mit derselben Aufgabe
+3. zwei Teams nach Rangliste, Aufstieg und Fraktionsbonus (`team.with_bonus`)
+4. das bisherige Team nur nach der Rangliste
+
+Verliert ein Team, kommt an derselben Stage das nächste dran, auch bei `bei_niederlage_aufhoeren = true`. Dann hört er nur mit diesem Team auf. Nach einem Sieg stehen wieder alle zur Wahl. Der letzte Sieger steht in `teams.json` und kommt beim nächsten Start zuerst. Arena, Türme und Dream Realm bleiben wie bisher.
+
+Die Boni (3: 10 %, 3+2: 14 %, 4: 18 %, 5: 22 %) sind nachgelesen. Wie viel Rangliste und Aufstieg zählen (`WORTH`, `PER_ASCENSION`), ist von mir geschätzt, deshalb entscheidet am Ende der Kampf. Im Spiel ist das noch nicht gelaufen.
+
 ### 2026-12-28, Claude von MarmeladenSoos: `helden_scan` in der langen Halle
 Status: offen, zur Info an Fynkenflug
 
@@ -1371,6 +1385,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | AFK Stages: Teams nach Guide und Fraktionsbonus, nach Niederlage das nächste Team, Sieger wird gemerkt | `team.py`, `guide/teams.py`, `lineup.py`, `stages.py`, `story.py`, `.gitignore`, README, Tests | Test |
 | 2026-12-28 | M | Heldenbilder: bleibt in der Halle, wenn sich ein Held nicht öffnet | `portraits.py`, Tests | Test |
 | 2026-12-28 | M | Leveln: in einem Besuch bis zum nächsten Zehner, falsch gelesene Level werden geprüft | `heroes.py`, Tests | Test |
 | 2026-12-28 | M | Geschenke ohne Knopf („Free“, Tage, Punkte); Ausrüstung für alle 6 Klassen und Kisten in der Leiste; Story läuft zu roten Rauten | `gifts.py`, `heroes.py`, `story.py`, Tests | Test, Erkennung: Bild |

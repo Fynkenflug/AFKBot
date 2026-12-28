@@ -3,19 +3,29 @@
 Die Teams stehen fest im Code, jedes mit Quelle und Datum. Ist ein Team zu alt, benutzt der Bot es
 nicht mehr. Fehlt genau ein Held, nimmt er dafür den besten eigenen Helden derselben Klasse.
 Passt kein Team, stellt er es wie bisher nach der Rangliste zusammen.
+
+Für die AFK Stages gibt es mit options() mehrere Teams, die der Bot nach Niederlagen der Reihe nach
+ausprobiert. Womit er zuletzt gewonnen hat, steht in teams.json.
 """
 
 from __future__ import annotations
 
+import json
+import logging
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 from .. import team
 from ..invest import TEAM_SIZE, Entry
 from .modes import ARENA, STAGES
 from .store import key
 
+log = logging.getLogger("afkbot")
+
+BEST_FILE = "teams.json"
 MAX_AGE_DAYS = 150  # eine Season dauert etwa vier Monate
 
 
@@ -47,6 +57,8 @@ TEAMS = {
             "Elijah & Lailah, Baelran, Velara, Rowan, Hugin",
             "Elijah & Lailah, Phraesto, Odie, Koko, Smokey & Meerky",
         ),
+        # "Shemira Wilders", das Team für Konten vor der Season
+        *_teams("prydwen.gg und lootbar.com", date(2026, 12, 28), "Thador, Eironn, Ulmus, Rowan, Shemira"),
     ],
     # Aufgezeichnete Kämpfe aus der Supreme League, nach Anteil der Siege sortiert
     ARENA: [
@@ -67,6 +79,12 @@ TEAMS = {
         ),
     ],
 }
+
+
+# Aufgaben der Helden aus dem Einsteiger-Team. Fehlt einer, übernimmt ein eigener dieselbe Aufgabe.
+STARTER = {"Thador": "Tank", "Eironn": "Schaden", "Ulmus": "Tank", "Rowan": "Support", "Shemira": "Schaden"}
+CARRY, CARRY_FACTION = "Shemira", "Graveborn"  # um sie herum ist das Team gebaut
+MIN_OWN = 2  # so viele Helden des Einsteiger-Teams müssen da sein
 
 
 def current(mode: str, today: date | None = None) -> list[GuideTeam]:
@@ -114,3 +132,70 @@ def choose(
             why = f"Guide {guide_team.source}, {spare[0].name} statt {lost[0]}"
             return [*there, spare], why
     return team.choose(entries, faction, size), "Rangliste, kein Guide-Team passt zu euren Helden"
+
+
+def _starter(entries: list[Entry]) -> tuple[list[Entry], str]:
+    """Das Einsteiger-Team, fehlende Helden ersetzt durch die besten eigenen mit derselben Aufgabe."""
+    own = {key(entry[0].name): entry for entry in entries}
+    there = [own[key(name)] for name in STARTER if key(name) in own]
+    lost = [name for name in STARTER if key(name) not in own]
+    if len(there) < MIN_OWN or not lost:
+        return [], ""
+    carry = next(
+        (e for e in team.ranked(entries) if team.role(e) == "Schaden" and CARRY_FACTION in e[2]), None
+    )
+    fixed, open_roles = list(there), Counter(STARTER[name] for name in lost)
+    if CARRY in lost and carry:
+        fixed.append(carry)
+        open_roles -= Counter(["Schaden"])
+    chosen = team.with_bonus(entries, fixed, open_roles)
+    extra = [e[0].name for e in chosen if e not in there]
+    return chosen, f"Guide prydwen.gg, {', '.join(extra)} statt {', '.join(lost)}"
+
+
+def options(
+    entries: list[Entry], kinds: dict[str, str], today: date | None = None
+) -> list[tuple[list[Entry], str]]:
+    """Teams für die AFK Stages, das aussichtsreichste zuerst: Guide, Fraktionsbonus, Rangliste."""
+    first = choose(STAGES, entries, kinds, today=today)
+    extra = team.with_bonus(entries)
+    found = [_starter(entries)]
+    for chosen in (extra, team.with_bonus(entries, unlike=extra)):
+        found.append((chosen, f"Rangliste mit Fraktionsbonus von {team.bonus(chosen):.0%}"))
+    # Ein vollständiges Guide-Team geht vor, die reine Rangliste kommt zuletzt.
+    found.insert(0 if first[1].startswith("Guide") else len(found), first)
+    different: dict[frozenset, tuple[list[Entry], str]] = {}
+    for chosen, reason in found:
+        if chosen:
+            different.setdefault(team_key(chosen), (chosen, reason))
+    return list(different.values())
+
+
+def team_key(entries: list[Entry]) -> frozenset[str]:
+    return frozenset(key(e[0].name) for e in entries)
+
+
+def pick(
+    folder: Path, entries: list[Entry], kinds: dict[str, str], skip: Iterable[frozenset[str]] = ()
+) -> tuple[list[Entry], str]:
+    """Das Team vom letzten Sieg, sonst der nächste Vorschlag. skip: Diese haben hier schon verloren."""
+    own = {key(e[0].name): e for e in entries}
+    found = options(entries, kinds)
+    best = load_best(folder)
+    if best and best <= set(own):
+        found.insert(0, ([own[name] for name in sorted(best)], "damit hat er zuletzt gewonnen"))
+    return next((option for option in found if team_key(option[0]) not in set(skip)), ([], ""))
+
+
+def load_best(folder: Path) -> frozenset[str]:
+    try:
+        return frozenset(json.loads((folder / BEST_FILE).read_text(encoding="utf-8"))["stages"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return frozenset()
+
+
+def save_best(folder: Path, names: frozenset[str]) -> None:
+    try:
+        (folder / BEST_FILE).write_text(json.dumps({"stages": sorted(names)}), encoding="utf-8")
+    except OSError as error:
+        log.warning("Das beste Team ließ sich nicht merken: %s", error)

@@ -16,6 +16,7 @@ import numpy as np
 
 from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
 from ..errors import BotError, NotAvailable
+from ..guide.modes import STAGES
 from ..invest import TEAM_SIZE
 from ..vision import Line, Popup, Screen, matches
 from . import journal, lineup, stages
@@ -338,6 +339,7 @@ class Story:
         try:
             stages.open_afk_formation(self.bot)
             need_full_team(self.bot, self.bot.look())
+            lineup.prepare(self.bot, STAGES)  # nach Niederlagen steht noch das zuletzt probierte Team
             stages.push(self.bot, "AFK Stages", goal=goal - have)
         except BotError as error:
             raise Stuck(f"AFK Stages gingen nicht: {error}") from error

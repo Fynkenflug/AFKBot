@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 import cv2
@@ -217,14 +217,18 @@ class HeroList:
         return now.x, now.y
 
 
-def prepare(bot: Bot, mode: str) -> None:
-    """Stellt vor einem Kampf das beste Team auf. Geht das nicht, bleibt das bisherige stehen."""
+def prepare(bot: Bot, mode: str, skip: Iterable[frozenset[str]] = ()) -> frozenset[str]:
+    """Stellt vor einem Kampf das beste Team auf. Geht das nicht, bleibt das bisherige stehen.
+
+    skip: Diese Teams haben hier schon verloren. Gibt zurück, wer steht, oder nichts, wenn unbekannt.
+    """
     if not bot.config["team"]["automatisch"]:
-        return
+        return frozenset()
     try:
-        arrange(bot, mode)
+        return _arrange(bot, mode, skip=skip)
     except NotChanged as error:
         log.info("Team bleibt wie es ist: %s", error)
+        return frozenset()
 
 
 def prepare_faction(bot: Bot, faction: str) -> None:
@@ -253,7 +257,13 @@ def fill_unlocked(bot: Bot) -> int:
 
 
 def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
-    """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wie viele stehen.
+    """Wie _arrange, gibt aber zurück, wie viele Helden stehen."""
+    _arrange(bot, mode, faction)
+    return TEAM_SIZE
+
+
+def _arrange(bot: Bot, mode: str, faction: str = "", skip: Iterable[frozenset[str]] = ()) -> frozenset[str]:
+    """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wer steht.
 
     Steht das richtige Team schon da, tippt der Bot nichts an. Sonst nimmt er alle herunter und stellt
     neu auf: zuerst Fernkämpfer und Supports, die er nach hinten zieht, danach die Nahkämpfer vorn.
@@ -264,14 +274,14 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     if _all_given(bot):
         log.info("Das Spiel gibt alle Helden vor, das Team bleibt so.")
         bot.note("Das Spiel hat das Team vorgegeben")
-        return TEAM_SIZE
-    heroes, goal, before, seen, power, why = _plan(bot, mode, faction, pictures)
+        return frozenset()
+    heroes, goal, before, seen, power, why = _plan(bot, mode, faction, pictures, skip)
     names = [entry[0].name for entry in goal]
     wanted = {key(name) for name in names}
     # Bei einer Fraktion mit weniger als fünf Helden in der Rangliste steht noch jemand anders dabei.
     if set(before) == wanted or (faction and wanted <= set(before)):
         log.info("Das beste Team für %s steht schon.", mode)
-        return TEAM_SIZE
+        return frozenset(wanted)
     log.info("Stelle das Team für %s auf: %s", mode, ", ".join(names))
     bot.save_debug("team_vorher")
     for name in before:
@@ -288,7 +298,7 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     bot.save_debug("team_neu")
     bot.note(f"Team für {mode}: {', '.join(names)} (Kampfkraft {power} -> {_power(bot.look())})")
     bot.note(f"Quelle: {why}")
-    return TEAM_SIZE
+    return frozenset(wanted)
 
 
 def _all_given(bot: Bot) -> bool:
@@ -307,8 +317,20 @@ def is_best(bot: Bot, mode: str = STAGES) -> bool:
     return set(before) == {key(entry[0].name) for entry in goal}
 
 
-def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
+def _plan(
+    bot: Bot,
+    mode: str,
+    faction: str,
+    pictures: dict[str, np.ndarray],
+    skip: Iterable[frozenset[str]] = (),
+):
     """Bestimmt das beste Team und wer gerade steht. Hier tippt der Bot noch keinen Helden an."""
+
+    def choose(entries: list[Entry]) -> tuple[list[Entry], str]:
+        if mode == STAGES and not faction and free == TEAM_SIZE:
+            return teams.pick(bot.data_dir, entries, kinds, skip)
+        return teams.choose(mode, entries, kinds, faction, free)
+
     try:
         ranked = formation.own_heroes(bot, mode)[1]
         ranked = [e for e in ranked if key(e[0].name) in pictures]
@@ -316,11 +338,13 @@ def _plan(bot: Bot, mode: str, faction: str, pictures: dict[str, np.ndarray]):
         free = TEAM_SIZE - given_heroes(screen)
         heroes = HeroList(bot, pictures)
         kinds = load_kinds(bot.data_dir)
-        first, _ = teams.choose(mode, ranked, kinds, faction, free)
+        first, _ = choose(ranked)
+        if skip and not first:
+            raise BotError("kein anderes Team mehr übrig")
         seen = heroes.survey({key(e[0].name) for e in first}, free)
     except BotError as error:
         raise NotChanged(str(error)) from error
-    goal, why = teams.choose(mode, [e for e in ranked if key(e[0].name) in seen], kinds, faction, free)
+    goal, why = choose([e for e in ranked if key(e[0].name) in seen])
     log.info("Team für %s nach %s", mode, why)
     if len(goal) < (1 if faction else free):
         raise NotChanged(f"nur {len(goal)} passende Helden gefunden")

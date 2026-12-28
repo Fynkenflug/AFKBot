@@ -142,7 +142,7 @@ def test_without_scan_the_team_stays(game, world, tmp_path, monkeypatch):
 
 def test_stages_and_arena_ask_for_their_own_team(game, tmp_path, monkeypatch):
     modes = []
-    monkeypatch.setattr(lineup, "prepare", lambda _bot, mode: modes.append(mode))
+    monkeypatch.setattr(lineup, "prepare", lambda _bot, mode, skip=(): modes.append(mode))
     game.add("prep", [("Records", 300, 1800), ("Battle", 850, 1789)], {(850, 1789): "end"})
     # Nach dem Ergebnis kam am 27.12.2026 noch ein zweites Fenster, "Tier Promotion".
     game.add("end", [("Tap to close", 540, 1800)], {(540, 1800): "promotion"})

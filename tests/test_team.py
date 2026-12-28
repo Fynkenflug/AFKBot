@@ -305,3 +305,32 @@ def test_hero_that_does_not_open_does_not_throw_him_out_of_the_hall(long_hall, t
     read_name = lambda: long_hall.state if long_hall.state in everyone else None  # noqa: E731
     assert portraits.learn(long_hall.bot(tmp_path), open_hall, read_name) == len(everyone)
     assert len(opened) == 1
+
+
+@pytest.mark.parametrize(
+    ("factions", "expected"),
+    [
+        ("Wilder Wilder Mauler Graveborn Lightbearer", 0),
+        ("Wilder Wilder Wilder Graveborn Mauler", 0.10),
+        ("Wilder Wilder Wilder Graveborn Graveborn", 0.14),
+        ("Wilder Wilder Wilder Graveborn Celestial", 0.18),
+        ("Wilder Wilder Mauler Graveborn Hypogean", 0.10),
+        ("Wilder Wilder Wilder Wilder Dimensional", 0.18),
+        ("Wilder Wilder Wilder Celestial Hypogean", 0.22),
+    ],
+)
+def test_faction_bonus(factions, expected):
+    heroes = [(Hero(f"H{i}", "Epic", 0), "A", f"A-Level {f} Mage") for i, f in enumerate(factions.split())]
+    assert team.bonus(heroes) == expected
+
+
+def test_bonus_team_has_a_tank_and_a_support():
+    heroes = [(Hero(f"{f}{r}{i}", "Epic", 0), "A", f"A-Level {f} {r}")
+              for f in ("Wilder", "Mauler")
+              for i, r in enumerate(("Tank", "Support", "Mage", "Rogue", "Mage"))]  # fmt: skip
+    chosen = team.with_bonus(heroes)
+    assert team.bonus(chosen) == 0.22
+    assert {"Tank", "Support"} < {team.role(e) for e in chosen}
+    other = team.with_bonus(heroes, unlike=chosen)
+    assert sum(e in chosen for e in other) <= 3
+    assert not team.with_bonus([e for e in heroes if team.role(e) != "Support"])

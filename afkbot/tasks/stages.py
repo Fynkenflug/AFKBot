@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
+from dataclasses import dataclass
 from enum import Enum, auto
 
 import numpy as np
 
 from ..bot import CENTER, COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
 from ..errors import BotError
+from ..guide import teams
 from ..guide.modes import STAGES
 from ..vision import LOWER, Line, Screen
 from . import lineup
@@ -20,6 +23,14 @@ NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
 RIGHT = (0.75, 0.0, 1.0, 0.9)
+
+
+@dataclass
+class Progress:
+    """Zählt mit, damit die Siege auch nach einem Fehler im Bericht stehen."""
+
+    wins: int = 0
+    lost: bool = False  # am Ende stand eine Niederlage
 
 
 class Outcome(Enum):
@@ -49,10 +60,33 @@ def _waitready(bot: Bot, timeout: float) -> bool:
 
 
 def afk_stages(bot: Bot) -> None:
-    _open_afk_screen(bot)
-    _enter(bot, (800, 1610))
-    _best_team(bot)
-    push(bot, "AFK Stages")
+    """Kämpft mit dem besten Team. Nach einer Niederlage kommen die anderen Vorschläge dran."""
+    end = bot.clock() + bot.config["kampf"]["max_minuten"] * 60
+    total = 0
+    lost_with: set[frozenset[str]] = set()
+    try:
+        while True:
+            _open_afk_screen(bot)
+            _enter(bot, (800, 1610))
+            heroes = _best_team(bot, lost_with)
+            if lost_with and not heroes:
+                break  # alle Teams haben an dieser Stage verloren
+            done = Progress()
+            try:
+                _push(bot, "AFK Stages", done)
+            finally:
+                total += done.wins
+            if done.wins:
+                lost_with.clear()  # neue Stage, da dürfen alle wieder
+                if heroes:
+                    teams.save_best(bot.data_dir, heroes)
+            if not done.lost or not heroes or bot.clock() >= end:
+                break
+            log.info("Dieses Team kommt hier nicht weiter, probiere das nächste.")
+            lost_with.add(heroes)
+            bot.goto_overview()
+    finally:
+        bot.note(f"{total} Stages geschafft")
 
 
 def afk_stages_with_records(bot: Bot) -> None:
@@ -73,9 +107,8 @@ def afk_stages_with_records(bot: Bot) -> None:
         bot.config["kampf"] = before
 
 
-def _best_team(bot: Bot) -> None:
-    if _waitready(bot, timeout=25):
-        lineup.prepare(bot, STAGES)
+def _best_team(bot: Bot, skip: Iterable[frozenset[str]] = ()) -> frozenset[str]:
+    return lineup.prepare(bot, STAGES, skip) if _waitready(bot, timeout=25) else frozenset()
 
 
 def open_afk_formation(bot: Bot) -> None:
@@ -235,32 +268,39 @@ def _stop_auto(bot: Bot) -> None:
 
 def push(bot: Bot, name: str, goal: int | None = None) -> int:
     """Kämpft sich durch die Stages und gibt die Zahl der Siege zurück. goal: nach so vielen ist Schluss."""
+    done = Progress()
+    try:
+        _push(bot, name, done, goal)
+    finally:
+        bot.note(f"{done.wins} Stages geschafft")
+    return done.wins
+
+
+def _push(bot: Bot, name: str, done: Progress, goal: int | None = None) -> None:
     cfg = bot.config["kampf"]
     most = cfg["max_siege"] if goal is None else min(goal, cfg["max_siege"])
     end = bot.clock() + cfg["max_minuten"] * 60
-    wins = 0
     auto = cfg["auto_battle"]
-    try:
-        while wins < most and bot.clock() < end:
-            if not _waitready(bot, timeout=25):
-                if wins:
-                    break  # nach dem letzten Sieg kommt keine weitere Stage
-                raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
-            button = _auto_button(bot.look()) if auto else None
-            if button:
-                more, outcome = _auto_battle(bot, button, end, None if goal is None else most - wins)
-                wins += more
-                if outcome is Outcome.STOP or (outcome is Outcome.LOST and cfg["bei_niederlage_aufhoeren"]):
-                    break
-                auto = outcome is Outcome.WON  # nach einer Niederlage weiter mit den Aufstellungen
-                continue
-            if _beat_stage(bot, end) is not Outcome.WON:
+    while done.wins < most and bot.clock() < end:
+        if not _waitready(bot, timeout=25):
+            if done.wins:
+                break  # nach dem letzten Sieg kommt keine weitere Stage
+            raise BotError(f"{name}: Der Kampfbildschirm wurde nicht gefunden. Schon alles geschafft?")
+        button = _auto_button(bot.look()) if auto else None
+        if button:
+            more, outcome = _auto_battle(bot, button, end, None if goal is None else most - done.wins)
+            done.wins += more
+            done.lost = outcome is Outcome.LOST
+            if outcome is Outcome.STOP or (done.lost and cfg["bei_niederlage_aufhoeren"]):
                 break
-            wins += 1
-            log.info("%s: %d geschafft.", name, wins)
-    finally:
-        bot.note(f"{wins} Stages geschafft")  # auch bei einem Fehler soll das im Bericht stehen
-    return wins
+            auto = outcome is Outcome.WON  # nach einer Niederlage weiter mit den Aufstellungen
+            continue
+        outcome = _beat_stage(bot, end)
+        done.lost = outcome is Outcome.LOST
+        if outcome is not Outcome.WON:
+            break
+        done.wins += 1
+        log.info("%s: %d geschafft.", name, done.wins)
 
 
 def _beat_stage(bot: Bot, end: float) -> Outcome:
@@ -284,11 +324,11 @@ def _beat_stage(bot: Bot, end: float) -> Outcome:
                 return outcome
             if cfg["bei_niederlage_aufhoeren"]:
                 bot.note("Niederlage, höre wie eingestellt auf")
-                return Outcome.STOP
+                return Outcome.LOST
             if not _waitready(bot, timeout=25):
                 raise BotError("Nach der Niederlage ging es nicht zurück zur Aufstellung.")
     log.info("Alle Aufstellungen probiert, hier geht es gerade nicht weiter.")
-    return Outcome.STOP
+    return Outcome.LOST
 
 
 def _copy_formation(bot: Bot, number: int) -> bool | None:
