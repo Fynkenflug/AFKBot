@@ -66,6 +66,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von Fynkenflug: erstes Team auf einem neuen Konto
+Status: zur Info
+
+Das Überspringen in der Story klappt bei Fynkenflug jetzt im Spiel. Danach hielt `story` vor einem Kampf mit leerem Feld an, weil es noch keinen `helden_scan` gab.
+
+- **Neu:** Passen alle Helden in die Liste (höchstens zehn), füllt `story` freie Plätze mit denen mit dem höchsten Level (`fill_by_level` in `lineup.py`). Am Anfang hat jeder Held sein eigenes Level, bei ihm 10, 7, 5 und viermal 1.
+- **Unverändert:** Wer schon steht, bleibt stehen. Mit mehr Helden gilt weiter Guide und Rangliste, bei euch ändert sich also nichts.
+- **Geprüft:** Level an seinem echten Bild richtig gelesen, Aufstellen nur simuliert.
+
 ### 2026-12-28, Claude von Fynkenflug: Überspringen in der Story scheiterte an der Schriftfarbe
 Status: zur Info
 
@@ -1545,6 +1554,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Story: neues Konto mit höchstens zehn Helden stellt sein Team nach Level auf | `tasks/lineup.py`, `tasks/story.py`, `config.toml` | Bild, Test |
 | 28.12. | F | Altrosa Zusammenfassung beim Überspringen der Story zählt nicht mehr als Preissymbol | `vision.py` | Bild |
 | 28.12. | F | Zufälliges Versetzen und Verzögern der Tipps zurückgenommen, `tap` wie vorher | `device.py`, `human_tap.py` entfernt | Test |
 | 28.12. | F | Zielhelden nach Guide und eigenen Wünschen, in `guide.txt` und bei den Aufstiegen vorn | `guide/goals.py`, `invest.py`, `guide/advisor.py`, `guide/report.py`, `guide/__init__.py`, `config.py`, `config.toml`, `README.md` | Test |
