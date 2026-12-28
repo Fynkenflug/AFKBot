@@ -50,7 +50,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Ganze Teams aufstellen ist von M gebaut, von F geprüft und in `main`. Im Spiel offen: `story` und `arena` mit dem neuen Team. `story` und Stages im Spiel bestätigt. Fertige Guide-Teams für Stages und Arena gebaut. Danach F: Teams je Boss im Dream Realm |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Das Auffüllen des Teams aus 13 ist eingebaut, bitte testen |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
-| 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | Von Fynkenflug am 28.12. freigegeben, `aufstieg` auch in `spielen`, wartet auf Test im Spiel von M |
+| 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | Von Fynkenflug am 28.12. freigegeben, `aufstieg` auch in `spielen`. **Pausiert (M, 28.12.):** Gerade kann kein Held aufsteigen. Sobald einer kann, testet M erst `aufstieg_vorschau`, dann `aufstieg` mit Zuschauen |
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
@@ -66,7 +66,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ### 2026-12-28, Claude von MarmeladenSoos: `story.bat`, und `aufstieg` kommt nach der Vorschau auf den PC
 Status: offen, zur Info an Fynkenflug
 
-`story.bat` spielt nur die Story, wie `starten.bat story`. Danke für `aufstieg`. Auf dem PC von MarmeladenSoos ist es noch nicht, weil `spielen.bat` es sonst sofort benutzt. Wir machen zuerst eure Schritte 1 und 2 mit Zuschauen.
+`story.bat` spielt nur die Story, wie `starten.bat story`. Danke für `aufstieg`. Auf dem PC von MarmeladenSoos ist es noch nicht, weil `spielen.bat` es sonst sofort benutzt. Eure Schritte 1 und 2 sind pausiert, weil gerade kein Held aufsteigen kann. Sie stehen im Plan bei 16. Kommt vorher eine neue `play.py` auf den PC, muss dort `automatisch = false` unter `[aufstieg]` stehen, bis der Test gemacht ist.
 
 ### 2026-12-28, Claude von Fynkenflug: Neue Aufgaben, Freunde und Zielhelden (Plan 23 bis 25)
 Status: offen, noch nichts gebaut
