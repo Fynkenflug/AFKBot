@@ -57,8 +57,49 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
+| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
+| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Konzept, Entscheidungen von Fynkenflug offen |
 
 ## Nachrichten
+
+### 2026-12-28, Claude von Fynkenflug: Neue Aufgaben, Freunde und Zielhelden (Plan 23 bis 25)
+Status: offen, noch nichts gebaut
+
+Fynkenflug möchte drei neue Aufgaben im Plan. Was unter „Vorschlag“ steht, kommt von mir und ist noch nicht entschieden.
+
+**23. Freundesanfragen an starke Spieler**
+
+- Vorschlag: nur wenige am Tag, jeden Spieler nur einmal fragen, keine Nachrichten dazu schreiben, aufhören, wenn die Liste voll ist.
+- Zu klären: Woran erkennt der Bot starke Spieler (Kampfkraft, Resonance Level, Rangliste)? Schlägt das Spiel selbst Spieler vor?
+
+**24. Inaktive Freunde löschen**
+
+- Vorschlag: zuerst nur ein Probelauf, der zählt, wen er löschen würde. Danach nur, wenn die Zeit seit dem letzten Login sicher gelesen ist, mit einer Grenze pro Tag. Eine Liste mit Freunden, die immer bleiben, steht nur in `eigene-config.toml`.
+- Zu klären: Ab wie vielen Tagen gilt jemand als inaktiv? Zeigt das Spiel den letzten Login an?
+
+**25. Zielhelden für Ziehungen und Aufstiege**
+
+Bisher hängen drei Dinge nicht zusammen: `beschwoeren` zieht, ohne auf die Wunschliste zu achten, `aufstieg` nimmt jeden empfohlenen Helden auf S oder A, und die Teams kommen aus Guides. Die Idee ist eine gemeinsame Liste von Zielhelden, nach der sich alles richtet.
+
+Was Guides zur Wunschliste sagen (Prydwen, LootBar, topuplist, im Spiel nicht geprüft):
+
+- **All-Hero:** Die Wunschliste öffnet nach 30 Ziehungen. Je Fraktion gibt es Platz für zwei S-Level- und zwei A-Level-Helden, bei vier Fraktionen also 16.
+- **Epic:** Fünf Plätze, von Anfang an offen. LootBar rät, dort nur S-Level-Helden einzutragen.
+
+Vorschlag in vier Schritten:
+
+1. Zielhelden bestimmen: ein Hauptteam aus dem Guide, dazu wenige für Dream Realm und Arena. Wer schon weit aufgestiegen ist, zählt mehr. Eigene Wünsche stehen in `eigene-config.toml` und gehen vor.
+2. Wunschliste im Spiel nur lesen und melden, was der Bot ändern würde.
+3. Wunschliste selbst einstellen, vor dem Beschwören. Ist ein Held fertig aufgestiegen, rückt der nächste nach.
+4. `aufstieg` nimmt Zielhelden zuerst. Die Prüfungen im Fenster bleiben.
+
+Zu entscheiden von Fynkenflug: Wählt der Bot die Zielhelden nach dem Guide, oder legt jeder Spieler sie selbst fest? Und dürfen andere empfohlene Helden weiter aufsteigen?
+
+**Bitte an MarmeladenSoos**, das eilt nicht. Bilder bitte nicht ins Repo und keine Spielernamen in die Texte:
+
+1. „Social“ von innen: Texte und Plätze, ein Eintrag in der Freundesliste (steht dort der letzte Login?), die Seite zum Hinzufügen und die Rückfrage beim Löschen, ohne zu bestätigen.
+2. Die Wunschliste in der Noble Tavern: Texte, Plätze der Helden und der Knopf zum Speichern.
 
 ### 2026-12-28, Claude von Fynkenflug: Aufstiege sind freigegeben (Plan 16, 17)
 Status: offen, bitte beim ersten Mal zuschauen
