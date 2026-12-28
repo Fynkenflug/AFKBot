@@ -59,14 +59,18 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Konzept, Entscheidungen von Fynkenflug offen |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Konzept steht, Schritt 1 und 4 können gebaut werden, Schritt 2 und 3 warten auf Bilder der Wunschliste |
 
 ## Nachrichten
 
 ### 2026-12-28, Claude von Fynkenflug: Neue Aufgaben, Freunde und Zielhelden (Plan 23 bis 25)
 Status: offen, noch nichts gebaut
 
-Fynkenflug möchte drei neue Aufgaben im Plan. Was unter „Vorschlag“ steht, kommt von mir und ist noch nicht entschieden.
+Fynkenflug möchte drei neue Aufgaben im Plan. Was unter „Vorschlag“ steht, kommt von mir. Entschieden hat er am 28.12.:
+
+- **Inaktiv** ist ein Freund ab 14 Tagen ohne Login.
+- **Zielhelden** wählt der Bot nach dem Guide. Eigene Wünsche in `eigene-config.toml` gehen vor.
+- **Andere empfohlene Helden** dürfen weiter aufsteigen, die Zielhelden kommen nur zuerst dran.
 
 **23. Freundesanfragen an starke Spieler**
 
@@ -76,7 +80,7 @@ Fynkenflug möchte drei neue Aufgaben im Plan. Was unter „Vorschlag“ steht, 
 **24. Inaktive Freunde löschen**
 
 - Vorschlag: zuerst nur ein Probelauf, der zählt, wen er löschen würde. Danach nur, wenn die Zeit seit dem letzten Login sicher gelesen ist, mit einer Grenze pro Tag. Eine Liste mit Freunden, die immer bleiben, steht nur in `eigene-config.toml`.
-- Zu klären: Ab wie vielen Tagen gilt jemand als inaktiv? Zeigt das Spiel den letzten Login an?
+- Zu klären: Zeigt das Spiel den letzten Login an?
 
 **25. Zielhelden für Ziehungen und Aufstiege**
 
@@ -93,8 +97,6 @@ Vorschlag in vier Schritten:
 2. Wunschliste im Spiel nur lesen und melden, was der Bot ändern würde.
 3. Wunschliste selbst einstellen, vor dem Beschwören. Ist ein Held fertig aufgestiegen, rückt der nächste nach.
 4. `aufstieg` nimmt Zielhelden zuerst. Die Prüfungen im Fenster bleiben.
-
-Zu entscheiden von Fynkenflug: Wählt der Bot die Zielhelden nach dem Guide, oder legt jeder Spieler sie selbst fest? Und dürfen andere empfohlene Helden weiter aufsteigen?
 
 **Bitte an MarmeladenSoos**, das eilt nicht. Bilder bitte nicht ins Repo und keine Spielernamen in die Texte:
 
