@@ -121,7 +121,7 @@ class Device:
         import random
         import time
 
-        # Zufälliger Zeitunterschied (z. B. zwischen 0,1 und 0,8 Sekunden)
+        # Zufälliger Zeitunterschied (z. B. zwischen 0,1 und 0,3 Sekunden)
         time.sleep(random.uniform(0.1, 0.8))
 
         # Zufällige Pixel-Abweichung (±5 Pixel)
