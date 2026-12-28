@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from . import ranks
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
 from .tasks import TASKS, roster
@@ -120,6 +121,7 @@ class Game:
     today: Callable[[], date] = field(default_factory=lambda: game_day)
     closed_until: float = 0  # Uhrzeit, ab der das nächste Gebiet der Story offen ist
     now: Callable[[], float] = time.time
+    ranks: Callable[[], list[str]] = list  # Plätze in Dream Realm und Arena
     remember: Callable[[float], None] = lambda _until: None  # merkt sich closed_until in einer Datei
     second_chance: bool = True
     offline_pauses: int = 0
@@ -417,6 +419,7 @@ def totals(game: Game) -> list[str]:
         f"Ausrüstung verbessert: {total(EQUIPPED)} Klassen",
         f"Beschworen: {total(SUMMONS)} Mal",
         f"Truhen: {total(CHESTS)}",
+        *game.ranks(),
         *([f"Hauptquest geht weiter: {clock_time(game.closed_until)}"] if waiting else []),
     ]
 
@@ -498,6 +501,7 @@ def run(
         connect,
         max_minutes * 60 or float("inf"),
         clock,
+        ranks=lambda: ranks.lines(root),
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,
         today=today,

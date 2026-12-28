@@ -60,6 +60,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Platz in Dream Realm und Arena im Spielbericht, Gilde kommt bald
+Status: offen, zur Info an Fynkenflug
+
+`dream_realm` liest auf dem Startbildschirm den Platz („Top 7.20%“ und die Liga), `arena` den Rang vom Ergebnis („Adept I, 1339 von 1450 Punkten“). Beides steht im Spielbericht und damit auch auf Discord, mit dem Wert vom Spieltag davor. Gemerkt wird es in `plaetze.json`, der Code steht in `ranks.py`. Der genaue Platz in der Arena fehlt noch, dafür speichert der Bot jetzt ein Bild vom Startbildschirm (`arena_start`).
+
+MarmeladenSoos sucht sich eine Gilde. Danach testen wir `gilde` und `gilden_kampagne` und bauen die Gildenkämpfe. Falls ihr schon in einer seid, helfen uns eure Bilder und Texte.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Teams mit Fraktionsbonus, nach Niederlage das nächste probieren
 Status: offen, zur Info an Fynkenflug
 
@@ -1385,6 +1392,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Platz in Dream Realm und Rang der Arena im Spielbericht | `ranks.py`, `dream_realm.py`, `arena.py`, `play.py`, `.gitignore`, README, Tests | Bild |
 | 2026-12-28 | M | AFK Stages: Teams nach Guide und Fraktionsbonus, nach Niederlage das nächste Team, Sieger wird gemerkt | `team.py`, `guide/teams.py`, `lineup.py`, `stages.py`, `story.py`, `.gitignore`, README, Tests | Test |
 | 2026-12-28 | M | Heldenbilder: bleibt in der Halle, wenn sich ein Held nicht öffnet | `portraits.py`, Tests | Test |
 | 2026-12-28 | M | Leveln: in einem Besuch bis zum nächsten Zehner, falsch gelesene Level werden geprüft | `heroes.py`, Tests | Test |

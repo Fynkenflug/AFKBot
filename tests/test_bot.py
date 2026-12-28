@@ -196,12 +196,15 @@ def test_dream_realm_uses_free_attempts_only(game, tmp_path):
 
     game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
     game.screens["dr"] = {
-        "texts": lambda: [("Battle", 550, 1790), (f"Attempts: {left[0]}/2", 550, 1850)],
+        "texts": lambda: [("Battle", 550, 1790), (f"Attempts: {left[0]}/2", 550, 1850), ("Epic", 107, 171),
+                          (f"Top {left[0] + 7}.20%", 249, 1566)],
         "actions": {(550, 1790): fight}, "blobs": (),
     }  # fmt: skip
     game.add("dr_fight", [("Skip", 550, 1790)], {(550, 1790): "dr"})
-    run(game, tmp_path, "dream_realm")
+    bot = game.bot(tmp_path)
+    TASKS["dream_realm"][1](bot)
     assert left == [0]
+    assert bot.notes == ["2 Kämpfe", "Platz Dream Realm: Top 7.20% (Epic)"]
 
 
 def test_dream_realm_result_is_no_unknown_popup(game, tmp_path):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 
+from .. import ranks
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..guide.modes import ARENA
@@ -60,14 +61,20 @@ def _ready(screen: Screen) -> bool:
     return bool(start_button(screen) or screen.find("Select Opponent", contains=True))
 
 
-def run(bot: Bot) -> None:
+def _open(bot: Bot) -> None:
     bot.open_battle_mode("Arena")
     for _ in range(2):  # wöchentliche Hinweise schließen
         if not bot.wait_for("Weekly Rewards", "Arena Master", contains=True, timeout=4):
             break
         bot.tap_point((380, 1890), "Weekly Rewards", "Arena Master", wait=2.5)
 
-    fights = 0
+    if bot.wait_until(_ready):
+        bot.save_debug("arena_start")  # für den genauen Platz fehlt noch ein Bild
+
+
+def run(bot: Bot) -> None:
+    _open(bot)
+    fights, rank = 0, None
     while fights < bot.config["arena"]["max_kaempfe"]:
         if not bot.wait_until(_ready):
             raise BotError("Arena-Startbildschirm nicht gefunden.")
@@ -85,28 +92,32 @@ def run(bot: Bot) -> None:
         if opponent is None:
             raise BotError("Kein Arena-Gegner erkannt.")
         bot.tap(opponent, wait=2.5)
-        _fight(bot)
+        rank = _fight(bot) or rank
         fights += 1
         log.info("Arena: Kampf %d beendet.", fights)
     bot.note(f"{fights} Kämpfe")
+    if rank:
+        bot.note(ranks.remember(bot.data_dir, ranks.ARENA, rank))
 
 
-def _fight(bot: Bot) -> None:
+def _fight(bot: Bot) -> str | None:
+    """Bestreitet einen Kampf und gibt den Rang vom Ergebnis zurück, falls er lesbar ist."""
     bot.need("Battle", region=LOWER)
     bot.save_debug("arena_kampf")
     lineup.prepare(bot, ARENA)
     bot.tap(bot.need("Battle", region=LOWER), wait=3)
-    end = bot.clock() + 240
+    end, rank = bot.clock() + 240, None
     while bot.clock() < end:
         screen = bot.look()
         # Nach dem Ergebnis kommt manchmal noch "Tier Promotion", auch mit "Tap to close" (27.12.2026).
         if done := screen.find("Tap to close", "Next", region=LOWER):
+            rank = ranks.arena_rank(screen) or rank
             bot.tap(done, wait=3)
             continue
         if bot.handle_popup(screen) is not PopupResult.NONE:
             continue
         if _ready(screen):
-            return
+            return rank
         if skip := screen.find("Skip"):
             bot.tap(skip, wait=2)
         else:

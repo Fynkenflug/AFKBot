@@ -377,3 +377,10 @@ def test_waiting_time_is_read():
     text = f"AFK Stage 255 fehlt. {play.WAITING} 8h 31m. Bitte hier helfen"
     assert play.wait_seconds(text) == 8 * 3600 + 31 * 60
     assert play.wait_seconds(f"{play.WAITING} bald") == 3600
+
+
+def test_report_shows_the_ranks():
+    game = play.Game(connect=None, max_seconds=1, ranks=lambda: ["Platz Arena: Adept I (Stand 28.12.)"])
+    text = play.report(game)
+    assert "Platz Arena: Adept I (Stand 28.12.)" in text
+    assert "Platz Arena" in play.summary(text)
