@@ -20,7 +20,8 @@ log = logging.getLogger("afkbot")
 def update_guide(config: dict, root: Path) -> bool:
     """Ein Fehler beim Abgleich darf den eigentlichen Lauf nie stören."""
     try:
-        log.info("%s", guide.update(root, config["guide"]["helden"], phase=config["guide"]["phase"]))
+        own = config["guide"]
+        log.info("%s", guide.update(root, own["helden"], phase=own["phase"], wishes=own["ziele"]))
     except (guide.GuideError, OSError, ValueError) as error:
         log.warning("Guide-Abgleich: %s", error)
         return False

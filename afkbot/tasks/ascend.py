@@ -220,7 +220,9 @@ def _confirm(bot: Bot, step: Step) -> bool:
 def _load(bot: Bot) -> tuple[guide.State, list[str]]:
     settings = bot.config["guide"]
     try:
-        state = guide.load(bot.data_dir, settings["helden"], phase=settings["phase"])
+        state = guide.load(
+            bot.data_dir, settings["helden"], phase=settings["phase"], wishes=settings["ziele"]
+        )
         names = store.hero_names(bot.data_dir)
     except (guide.GuideError, ValueError) as error:
         raise BotError(f"Ohne aktuellen Guide kein Aufstieg: {error}") from error

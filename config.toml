@@ -121,6 +121,9 @@ phase = "auto"
 #   "Elijah & Lailah",
 # ]
 helden = []
+# Eigene Wunschhelden, wichtigster zuerst, zum Beispiel ["Rolan", "Gunnar"]. Sie gehen den Zielhelden
+# vor, die der Bot nach dem Guide wählt. Wen er gewählt hat, steht in guide.txt.
+ziele = []
 
 [auto]
 # Gilt für den täglichen Start (zeitplan.bat).

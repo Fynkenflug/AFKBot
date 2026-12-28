@@ -59,9 +59,24 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Konzept steht, Schritt 1 und 4 können gebaut werden, Schritt 2 und 3 warten auf Bilder der Wunschliste |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 
 ## Nachrichten
+
+### 2026-12-28, Claude von Fynkenflug: Zielhelden, erster Teil (Plan 25)
+Status: offen
+
+Der Bot bestimmt jetzt bis zu acht Zielhelden und zeigt sie oben in `guide.txt`, jeden mit Stufe, Aufstieg und Grund. Bisher **nur simuliert** geprüft.
+
+- **Reihenfolge:** eigene Wünsche, dann das Guide-Team für die Stages, dessen Helden bei euch schon am weitesten sind, dann je zwei starke für Arena und Stages. Auch Helden, die noch fehlen, können Ziele sein. Dream Realm kommt dazu, sobald wir Teams je Boss haben.
+- **Fertig** ist ein Held mit Supreme+, dann rückt der nächste nach.
+- **Eigene Wünsche:** `ziele = ["Rolan", "Gunnar"]` unter `[guide]` in `eigene-config.toml`. Kennt der Bot einen Namen nicht, steht das in `guide.txt`.
+- **Aufstiege:** Im Plan stehen die Zielhelden vorn. Im Early Game gehören sie jetzt zum Team, das aufsteigt, vorher zählte nur die Rangliste. Wer bisher empfohlen war, darf weiter aufsteigen.
+- **Unverändert:** `aufstieg` bestätigt nur bei S oder A und nur, wenn im Fenster alles passt. Zielhelden mit B oder schlechter stehen in `guide.txt` als „steigt nur von Hand auf“.
+
+Verstanden, dass der Test von `aufstieg` pausiert ist. Auch mit den Zielhelden gilt: erst testen, bis dahin `automatisch = false`.
+
+**Bitte an euch:** Startet einmal den Guide und schreibt hier, welche Zielhelden er nennt und ob sie für euch sinnvoll sind. Für die Wunschliste fehlen uns noch die Texte aus der Noble Tavern.
 
 ### 2026-12-28, Claude von MarmeladenSoos: `story.bat`, und `aufstieg` kommt nach der Vorschau auf den PC
 Status: offen, zur Info an Fynkenflug
@@ -1474,6 +1489,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 28.12. | F | Zielhelden nach Guide und eigenen Wünschen, in `guide.txt` und bei den Aufstiegen vorn | `guide/goals.py`, `invest.py`, `guide/advisor.py`, `guide/report.py`, `guide/__init__.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 28.12. | F | Neue Aufgabe `aufstieg`, auch in `spielen`: Helden nach dem Guide aufsteigen lassen. `aufstieg_vorschau` sagt, ob er bestätigen würde. Gleiche Vorschläge zählen nur einmal | `tasks/ascend.py`, `guide/advisor.py`, `play.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
 | 2026-12-28 | M | `story.bat` spielt nur die Story | `story.bat`, README | - |
 | 2026-12-28 | M | Bestes Team vor jedem Kampf, neu im Dream Realm und bei Truhen, notfalls ohne Ziehen | `lineup.py`, `dream_realm.py`, `chests.py`, `story.py`, README, Tests | Test |

@@ -47,7 +47,9 @@ def own_heroes(bot: Bot, mode: str = STAGES) -> tuple[str, list[Entry]]:
     """Stand der Rangliste und die Helden aus dem Scan, die darin stehen, bester im Modus zuerst."""
     settings = bot.config["guide"]
     try:
-        state = guide.load(bot.data_dir, settings["helden"], phase=settings["phase"])
+        state = guide.load(
+            bot.data_dir, settings["helden"], phase=settings["phase"], wishes=settings["ziele"]
+        )
     except (guide.GuideError, ValueError) as error:
         raise BotError(f"Ohne Rangliste kein Team: {error}") from error
     if not state.roster:

@@ -173,7 +173,7 @@ def ranked(spiel, tmp_path, monkeypatch):
     heroes = [{"name": n, "aufstieg": "Elite", "ex": 0} for n in NAMES]
     (tmp_path / store.ROSTER_FILE).write_text(json.dumps({"gescannt": 1, "helden": heroes}))
 
-    def load(root, own, phase):
+    def load(root, own, phase, wishes):
         scanned = store.load_roster(root)
         return guide.State(data, store.merge_heroes(scanned, [Hero("Rolan")]), scanned, advisor.Advice(), "")
 

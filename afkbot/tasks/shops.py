@@ -87,7 +87,9 @@ def preview(bot: Bot) -> None:
 def _tiers(bot: Bot) -> dict[str, str]:
     settings = bot.config["guide"]
     try:
-        state = guide.load(bot.data_dir, settings["helden"], phase=settings["phase"])
+        state = guide.load(
+            bot.data_dir, settings["helden"], phase=settings["phase"], wishes=settings["ziele"]
+        )
     except (guide.GuideError, ValueError) as error:
         log.warning("Ohne Rangliste keine Vorschläge für Heldenkopien: %s", error)
         return {}

@@ -59,12 +59,13 @@ def advise(
     own: list[invest.Hero],
     wanted_phase: str,
     now: datetime,
+    goals: tuple[str, ...] = (),
 ) -> Advice:
     doubts = _old_data(guide, roster, now) + _open_questions(plan, everyone, wanted_phase)
     doubts += _contradictions(roster, own)
     if doubts:
         return Advice(doubts=doubts)
-    phase = invest.find_phase(plan, everyone, wanted_phase)
+    phase = invest.find_phase(plan, everyone, wanted_phase, goals)
     steps = invest.plan_ascensions(plan, phase)
     if not steps:
         return Advice(doubts=["Laut Plan ist gerade kein Aufstieg sinnvoll."])

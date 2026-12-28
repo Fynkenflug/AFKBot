@@ -111,24 +111,31 @@ class Phase:
     team: tuple[str, ...] = ()  # nur im Early Game: die Helden, auf die es ankommt
     supreme: int = 0
     paragon: str | None = None  # höchste freigeschaltete Paragon-Stufe
+    goals: tuple[str, ...] = ()  # Zielhelden, sie kommen immer zuerst
+    also: tuple[str, ...] = ()  # nur im Early Game: dürfen danach auch aufsteigen
 
 
 def _count(heroes: list[Hero], rank: str) -> int:
     return sum(_reached(h, rank) for h in heroes)
 
 
-def focus_team(entries: list[Entry]) -> tuple[str, ...]:
-    """Fünf Helden fürs erste Team: Tank, Unterstützer, dann die besten übrigen."""
+def focus_team(entries: list[Entry], goals: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """Fünf Helden fürs erste Team: Zielhelden, Tank, Unterstützer, dann die besten übrigen."""
     usable = [(h.name, kind) for h, tier, kind in entries if tier in "SAB"]
-    team = []
+    kinds = dict(usable)
+    team = [name for name in goals if name in kinds][:TEAM_SIZE]
     for role in ("Tank", "Support"):
+        if any(kinds[name].endswith(role) for name in team):
+            continue
         if best := next((name for name, kind in usable if kind.endswith(role)), None):
             team.append(best)
     team += [name for name, _ in usable if name not in team]
     return tuple(team[:TEAM_SIZE])
 
 
-def find_phase(entries: list[Entry], everyone: list[Hero], wanted: str = "auto") -> Phase:
+def find_phase(
+    entries: list[Entry], everyone: list[Hero], wanted: str = "auto", goals: tuple[str, ...] = ()
+) -> Phase:
     supreme = _count(everyone, "Supreme+")
     paragon = None
     for tier, needed, before in PARAGON_NEEDS:
@@ -143,8 +150,9 @@ def find_phase(entries: list[Entry], everyone: list[Hero], wanted: str = "auto")
         # 25x Supreme+ schaltet Paragon frei. Die Grenze 5 steht für ein volles Team.
         key = "frueh" if supreme < TEAM_SIZE else "mittel" if supreme < 25 else "spaet"
         reason = f"{supreme} {'Held' if supreme == 1 else 'Helden'} auf Supreme+"
-    team = focus_team(entries) if key == "frueh" else ()
-    return Phase(key, reason, team, supreme, paragon)
+    team = focus_team(entries, goals) if key == "frueh" else ()
+    also = tuple(n for n in focus_team(entries) if n not in team) if key == "frueh" else ()
+    return Phase(key, reason, team, supreme, paragon, goals, also)
 
 
 def advice(phase: Phase) -> list[str]:
@@ -186,7 +194,7 @@ def _next_paragon(hero: Hero, phase: Phase) -> str | None:
 def targets(hero: Hero, tier: str, kind: str, phase: Phase) -> tuple[str | None, int, int]:
     """(Ziel-Aufstieg, sinnvolles EX-Ziel, EX-Ziel für später)."""
     if phase.key == "frueh":
-        if hero.name not in phase.team:
+        if hero.name not in phase.team + phase.also:
             return None, 0, 0
         return ("Supreme+" if _reached(hero, "Mythic+") else "Mythic+"), 10, 15
     late = phase.key == "spaet"
@@ -323,11 +331,12 @@ def plan_ascensions(entries: list[Entry], phase: Phase) -> list[Step]:
             continue
         core = is_core(tier, kind)
         if phase.key == "frueh":
-            if hero.name not in phase.team or _reached(hero, "Supreme+"):
+            early = phase.team + phase.also
+            if hero.name not in early or _reached(hero, "Supreme+"):
                 continue
             done = _reached(hero, "Mythic+")
             goal = "Supreme+" if done else "Mythic+"
-            order = (done, phase.team.index(hero.name), 0)
+            order = (done, early.index(hero.name), 0)
         elif not _reached(hero, "Supreme+"):
             if not (core or tier == "B"):
                 continue
@@ -343,7 +352,7 @@ def plan_ascensions(entries: list[Entry], phase: Phase) -> list[Step]:
         next_tier = ASCENSIONS[ASCENSIONS.index(hero.ascension) + 1]
         text = f"{hero.name} auf {goal}: {_copies(*ascension_cost(group, hero.ascension, goal))}"
         cost = ascension_cost(group, hero.ascension, next_tier)
-        steps.append((order, Step(hero, goal, next_tier, *cost, text)))
+        steps.append(((hero.name not in phase.goals, *order), Step(hero, goal, next_tier, *cost, text)))
     return [step for _, step in sorted(steps, key=lambda s: (s[0], s[1].text))]
 
 

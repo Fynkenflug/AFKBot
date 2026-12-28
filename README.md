@@ -128,6 +128,15 @@ Die Grenze von 25 stammt aus dem Spiel, denn ab da gibt es Paragon. Die Grenze v
 
 Täglich geladen wird nur die Einstufung der Helden. Kosten und Faustregeln stehen fest in `afkbot/invest.py` und müssen nach großen Spieländerungen geprüft werden. Die Reihenfolge lehnt sich an den Exclusive Equipment Guide von Yaphalla an, die Kosten stammen von Prydwen und gacha.gg. Nach dem Plan lässt der Bot auch Helden aufsteigen, siehe unten. Alles andere darin ist nur eine Empfehlung. Abschalten geht mit `aktiv = false`.
 
+### Zielhelden
+
+Oben in `guide.txt` stehen bis zu acht Zielhelden, auf die sich die Aufstiege richten. Der Bot nimmt zuerst eure Wünsche, dann das Guide-Team, dessen Helden bei euch am weitesten sind, und dazu wenige für Arena und AFK Stages. Erreicht einer Supreme+, rückt der nächste nach. Eigene Wünsche tragt ihr in `eigene-config.toml` ein:
+
+```toml
+[guide]
+ziele = ["Rolan", "Gunnar"]
+```
+
 ### Aufstiege
 
 Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lassen würde. Jeder neue Vorschlag landet in `vorschlaege.csv`. Vergleicht ihn mit dem Spiel und tragt in der Spalte „Stimmt?“ ja oder nein ein.

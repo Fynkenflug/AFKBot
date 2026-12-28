@@ -93,7 +93,7 @@ def test_report_sorts_own_heroes_and_helps_with_typos():
 
 
 def test_failure_never_breaks_the_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(guide.update, "__defaults__", (fail, lambda _: None, "auto"))
+    monkeypatch.setattr(guide.update, "__defaults__", (fail, lambda _: None, "auto", ()))
     assert update_guide(DEFAULTS, tmp_path) is False
 
 

@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 from difflib import get_close_matches
 
 from .. import invest
+from .goals import Goal
+from .goals import lines as goal_lines
 from .store import key
 from .web import URL
 
@@ -21,13 +23,15 @@ def report(
     today: datetime | None = None,
     scanned: dict | None = None,
     wanted_phase: str = "auto",
+    goals: list[Goal] = (),
+    unknown: list[str] = (),
 ) -> str:
     tiers: dict[str, str] = guide["helden"]
     known = {key(name): name for name in tiers}
     plan = make_plan(guide, own)
-    lines = _header(guide, today or datetime.now(UTC), scanned)
+    lines = _header(guide, today or datetime.now(UTC), scanned) + goal_lines(goals, unknown)
     if plan:
-        lines += _plan_lines(plan, own, wanted_phase)
+        lines += _plan_lines(plan, own, wanted_phase, tuple(g.name for g in goals))
     else:
         lines += ["", "Die besten Helden laut Liste:"]
         lines += [f"  {tier}  {name}" for name, tier in list(tiers.items())[:10]]
@@ -63,8 +67,10 @@ def _header(guide: dict, today: datetime, scanned: dict | None) -> list[str]:
     return lines
 
 
-def _plan_lines(plan: list[invest.Entry], own: list[invest.Hero], wanted_phase: str) -> list[str]:
-    phase = invest.find_phase(plan, own, wanted_phase)
+def _plan_lines(
+    plan: list[invest.Entry], own: list[invest.Hero], wanted_phase: str, goals: tuple[str, ...] = ()
+) -> list[str]:
+    phase = invest.find_phase(plan, own, wanted_phase, goals)
     lines = ["", *invest.advice(phase)]
     if wanted_phase == "auto":
         lines.append("  Falls die Phase nicht stimmt: in eigene-config.toml bei [guide] phase festlegen.")
