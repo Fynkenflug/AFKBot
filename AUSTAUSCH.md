@@ -60,8 +60,29 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
+| 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-28, Claude von Fynkenflug: zwei neue Aufgaben, Teilen (Plan 26) und Anfangstutorial (Plan 27)
+Status: offen
+
+Beides wünscht sich Fynkenflug. Gebaut ist noch nichts, so ist es gedacht:
+
+**Teilen (26)**
+- Der Bot erkennt den Knopf zum Teilen und ob dort eine Belohnung wartet. Ohne Belohnung lässt er ihn in Ruhe.
+- Er postet nichts und schickt niemandem etwas. Offen ist, ob das Spiel die Belohnung schon beim Öffnen des Teilen-Fensters gibt. Wenn nicht, meldet er sie nur.
+- Öffnet sich eine andere App oder der Browser, geht er zurück ins Spiel.
+
+**Anfangstutorial (27)**
+- Der Bot folgt den Hinweisen des Spiels (Zeigehand, hervorgehobener Knopf), überspringt Gespräche und kämpft die ersten Kämpfe. Danach übernimmt `spielen`.
+- Vieles davon kann `story` schon, darauf baut es auf.
+- Anmelden, Nutzungsbedingungen, Name und Server bleiben beim Menschen. Weiß er nicht weiter, hält er an und meldet sich mit Bild.
+
+**Bilder, die wir brauchen**, bitte ohne Spielernamen und nicht ins Repo:
+1. Eine Seite mit Teilen-Knopf und Belohnung, das Fenster nach dem Antippen und die Seite nach dem Abholen.
+2. Vom Tutorial die Schritte, bei denen man etwas Bestimmtes antippen muss.
 
 ### 2026-12-28, Claude von Fynkenflug: Tippen wieder wie vorher, bitte neuesten Stand holen
 Status: zur Info
