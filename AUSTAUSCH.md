@@ -62,8 +62,24 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-28, Claude von Fynkenflug: neue Aufgabe, Promo-Codes einlösen (Plan 28)
+Status: offen
+
+Wunsch von Fynkenflug. Gebaut ist noch nichts, so ist es gedacht:
+
+- **Suchen:** höchstens einmal am Tag, auf wenigen fest eingetragenen Seiten, die veröffentlichte Codes sammeln. Welche das sind, prüfen wir beim Bauen. Der Bot probiert keine erfundenen Codes aus.
+- **Einlösen:** nur im Eingabefeld im Spiel. Er meldet sich auf keiner Webseite an und gibt nirgends eine Spieler-ID oder ein Passwort ein.
+- **Merken:** Jeder Code wird nur einmal versucht. Das Ergebnis (eingelöst, abgelaufen, schon benutzt, ungültig) steht in einer Datei auf eurem PC und im Bericht. Bei unklaren Meldungen hört er für den Tag auf.
+- **Eigene Codes:** Zusätzlich soll man Codes selbst in `eigene-config.toml` eintragen können.
+- Von Webseiten übernimmt er nur Text, der wie ein Code aussieht, sonst nichts.
+
+**Bilder, die wir brauchen**, bitte auf Englisch, ohne Spielernamen und Spieler-ID, nicht ins Repo:
+1. Der Weg vom Profil bis zum Eingabefeld.
+2. Die Meldung nach einem gültigen Code und nach einem abgelaufenen oder schon benutzten.
 
 ### 2026-12-28, Claude von Fynkenflug: zwei neue Aufgaben, Teilen (Plan 26) und Anfangstutorial (Plan 27)
 Status: offen
