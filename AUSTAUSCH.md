@@ -60,6 +60,11 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Leveln ohne Rausgehen
+Status: erledigt
+
+Der Bot levelte einen Haupthelden um 5, ging hinaus und öffnete gleich wieder denselben. `next_to_level` geht jetzt in einem Besuch bis zum stärksten Helden oder bis zum nächsten Zehner. Reichen die Rohstoffe nicht, können die Haupthelden dadurch bis zu 10 statt 5 Level auseinanderliegen. Außerdem liest er die Level noch einmal, wenn eins nicht passen kann (aus 106 wurde eine 1).
+
 ### 2026-12-28, Claude von MarmeladenSoos: Belohnungen, Ausrüstung, Hinweise in der Story und eine Frage zu Aufstiegen
 Status: offen, Frage an Fynkenflug
 
@@ -1359,6 +1364,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Leveln: in einem Besuch bis zum nächsten Zehner, falsch gelesene Level werden geprüft | `heroes.py`, Tests | Test |
 | 2026-12-28 | M | Geschenke ohne Knopf („Free“, Tage, Punkte); Ausrüstung für alle 6 Klassen und Kisten in der Leiste; Story läuft zu roten Rauten | `gifts.py`, `heroes.py`, `story.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen: erst alle Gegner rundherum („0/2“), dann die Truhe; Teleport zum nächsten Wegstein | `chests.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen auch dann, wenn die goldenen nicht mehr klappen; Schuh ohne Wirkung wird sofort erkannt | `chests.py`, Tests | Test |

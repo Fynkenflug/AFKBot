@@ -30,7 +30,6 @@ HERO_LEVEL = re.compile(r"L[vy][l1I]?\W*(\d{1,3})")
 HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
 # Kosten unter dem Knopf, zum Beispiel "983K/2480": vorhanden, dann nötig
 COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
-LEVELS_PER_ROUND = 5
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
 CLASS_AREA = (216, 520, 900, 1536)  # alle sechs Klassen, Support und Rogue stehen ganz oben
 CHEST_AREA = (320, 1660, 960, 1760)  # Ausrüstungskisten unten in der Leiste
@@ -113,39 +112,55 @@ def main_heroes(screen: Screen) -> list[tuple[int, int, int]]:
     return sorted(row)
 
 
+def _read_main_heroes(bot: Bot) -> list[tuple[int, int, int]]:
+    """Liest noch einmal nach, wenn ein Level nicht passen kann: Aus 106 wurde am 28.12.2026 eine 1."""
+    heroes = main_heroes(bot.look())
+    for _ in range(2):
+        if not heroes or 2 * heroes[0][0] >= heroes[-1][0]:
+            break
+        bot.sleep(1)
+        heroes = main_heroes(bot.look()) or heroes
+    return heroes
+
+
 def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tuple[int, int, int] | None:
     """Welcher Hauptheld als Nächstes dran ist, als (Zielstufe, x, y).
 
     Der niedrigste zuerst. Jeder Schritt über einen Zehner (80 auf 81, 90 auf 91) kostet seltene Hero
     Essence. Reicht sie dafür nicht, steigen die anderen, aber nur bis zum nächsten Zehner. So bleibt
     die Essence für den niedrigsten gespart (Wunsch von MarmeladenSoos, 26.12.2026).
+
+    Er geht in einem Besuch bis zum stärksten Helden oder bis zum nächsten Zehner. Vorher waren es nur
+    fünf Level, dann ging er hinaus und gleich wieder in denselben Helden (28.12.2026).
     """
     usable = [h for h in heroes if h[0] not in blocked and not (blocked and h[0] % 10 == 0)]
     if not usable:
         return None
     level, x, y = usable[0]
     highest = usable[-1][0]
-    target = highest if highest > level else level + LEVELS_PER_ROUND
-    if blocked:
-        target = min(target, (level // 10 + 1) * 10)
+    ten = (level // 10 + 1) * 10
+    target = ten if blocked or highest == level else highest
     return target, x, y
 
 
 def _level_main_heroes(bot: Bot) -> None:
     """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen."""
     left = bot.config["helden"]["max_levelschritte"]
-    steps = 0
+    steps = last = 0
     blocked: set[int] = set()  # Level, für die gerade etwas fehlt. Die Kosten hängen nur am Level.
     try:
         while left > steps:
-            heroes = main_heroes(bot.look())
+            heroes = _read_main_heroes(bot)
             if not heroes:
                 raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
-            chosen = next_to_level(heroes, blocked)
+            # Bei gleichem Level kommt erst ein anderer dran, nicht wieder der von eben.
+            order = sorted(heroes, key=lambda h: (h[0], h[1] == last))
+            chosen = next_to_level(order, blocked)
             if chosen is None:
                 log.info("Für keinen Haupthelden reichen die Rohstoffe.")
                 break
             target, x, y = chosen
+            last = x
             level = next(h[0] for h in heroes if h[1:] == (x, y))
             wanted = min(target - level, left - steps)
             bot.tap_point((x, y), "Hands of Resonance", wait=3)

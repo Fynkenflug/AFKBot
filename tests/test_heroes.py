@@ -61,7 +61,29 @@ def test_main_heroes_are_levelled_evenly_until_nothing_is_left(game, tmp_path):
     assert run(game, tmp_path) == ["27 Levelschritte"]
     assert hall.gold == 0
     assert min(hall.levels) >= 22
-    assert max(hall.levels) - min(hall.levels) <= 5
+    assert max(hall.levels) - min(hall.levels) <= 10
+
+
+def test_hero_is_not_left_in_between(game, tmp_path):
+    """Der Bot ging nach fünf Leveln hinaus und gleich wieder in denselben Helden (28.12.2026)."""
+    hall = Hall(game, [101, 110, 110, 110, 110], gold=9, cap=120)
+    visits, show = [], hall.show
+    hall.show = lambda index: (visits.append(index), show(index))
+    run(game, tmp_path)
+    assert hall.levels[0] == 110
+    assert visits.count(0) == 1
+
+
+def test_level_that_cannot_be_right_is_read_again(game, tmp_path):
+    """Aus 106 wurde beim Lesen eine 1 (28.12.2026)."""
+    hall = Hall(game, [106, 110, 110, 110, 110], gold=0, cap=120)
+    texts, wrong = game.screens["hall"]["texts"], [1]
+    game.screens["hall"]["texts"] = lambda: [
+        ("+Lvl. 1", x, y) if text == "+Lvl. 106" and wrong and not wrong.clear() else (text, x, y)
+        for text, x, y in texts()
+    ]
+    game.state = "hall"
+    assert heroes_task._read_main_heroes(game.bot(tmp_path))[0][0] == hall.levels[0]
 
 
 def test_stops_at_the_highest_level(game, tmp_path):
@@ -178,10 +200,12 @@ def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
     ("levels", "blocked", "expected"),
     [
         ([80, 81, 81, 81, 84], set(), (84, 1)),  # der niedrigste zuerst
-        ([80, 81, 81, 81, 84], {80}, (84, 2)),  # ohne Essence der nächste
+        ([80, 81, 81, 81, 84], {80}, (90, 2)),  # ohne Essence der nächste, in einem Zug bis zum Zehner
         ([80, 88, 89, 89, 93], {80}, (90, 2)),  # aber nicht über den Zehner
         ([80, 80, 90, 90, 90], {80}, None),  # 90 auf 91 braucht auch Essence, die ist für 80 gespart
         ([80, 81, 90, 90, 90], {80, 81}, None),
+        ([100, 101, 110, 110, 110], {100}, (110, 2)),
+        ([101, 101, 101, 101, 101], set(), (110, 1)),
     ],
 )
 def test_next_hero_to_level(levels, blocked, expected):
