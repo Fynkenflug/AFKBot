@@ -117,23 +117,23 @@ class Device:
             raise DeviceError("Der Emulator hat kein Bildschirmfoto geliefert.")
         return image
 
- def tap(self, x: int, y: int) -> None:
-    import random
-    import time
-    
-    # Zufälliger Zeitunterschied (z. B. zwischen 0,1 und 0,8 Sekunden)
-    time.sleep(random.uniform(0.1, 0.8))
-    
-    # Zufällige Pixel-Abweichung (±5 Pixel)
-    jitter_px = 5
-    offset_x = random.randint(-jitter_px, jitter_px)
-    offset_y = random.randint(-jitter_px, jitter_px)
-    
-    new_x = x + offset_x
-    new_y = y + offset_y
-    
-    # Klick senden
-    self._adb("shell", "input", "tap", str(new_x), str(new_y))
+    def tap(self, x: int, y: int) -> None:
+        import random
+        import time
+
+        # Zufälliger Zeitunterschied (z. B. zwischen 0,1 und 0,8 Sekunden)
+        time.sleep(random.uniform(0.1, 0.8))
+
+        # Zufällige Pixel-Abweichung (±5 Pixel)
+        jitter_px = 5
+        offset_x = random.randint(-jitter_px, jitter_px)
+        offset_y = random.randint(-jitter_px, jitter_px)
+
+        new_x = x + offset_x
+        new_y = y + offset_y
+
+        # Klick senden
+        self._adb("shell", "input", "tap", str(new_x), str(new_y))
 
     def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int) -> None:
         self._adb("shell", "input", "swipe", *map(str, (x1, y1, x2, y2, ms)))
