@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .bot import Bot
 from .errors import BotError, DeviceError, NotAvailable, SetupError
-from .tasks import TASKS
+from .tasks import TASKS, graphics
 
 log = logging.getLogger("afkbot")
 
@@ -117,6 +117,7 @@ def run_with_reconnect(
             bot = connect()
             bot.launch()
             bot.goto_overview()
+            graphics.once(bot)
             bot.done.update(n for n, r in run.results.items() if r.ok and not r.skipped)
             run.execute(bot, deadline=deadline)
             return

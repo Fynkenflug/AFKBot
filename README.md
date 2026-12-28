@@ -55,6 +55,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht (nur einzeln, nicht in `spielen.bat`) |
 | `saison_stages` | Saison-Stages |
+| `grafik` | Grafik im Spiel auf sparsam stellen: 30 Bilder je Sekunde, „Balanced“ und „Energy Saver“ (nicht im Standardlauf). Mit `automatisch = true` unter `[grafik]` macht der Bot das am Anfang einmal von selbst |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.
 

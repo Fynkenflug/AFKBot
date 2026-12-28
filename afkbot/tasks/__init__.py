@@ -8,6 +8,7 @@ from . import (
     dream_realm,
     formation,
     gifts,
+    graphics,
     guild,
     heroes,
     hourglass,
@@ -46,6 +47,7 @@ TASKS = {
     "tuerme": ("Offene Türme im Legend Trial hochkämpfen", towers.run),
     "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
     "nebenquests": ("Neben- und Stadtquests aus dem Questbuch spielen", sidequests.run),
+    "grafik": ("Grafik im Spiel auf sparsam stellen", graphics.run),
     "story": ("Story weiterspielen", story.run),
     "stages": ("AFK Stages pushen", stages.afk_stages),
     "stages_empfohlen": (

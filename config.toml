@@ -13,7 +13,7 @@ paket = "com.farlightgames.igame.gp"
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, nebenquests, sanduhr
+#          beschwoeren, story, nebenquests, sanduhr, grafik
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -38,6 +38,11 @@ max_siege = 100
 # true: Vor Kämpfen in Story, Stages und Arena stellt der Bot das beste Team für diesen Modus auf
 # und tauscht falsche Helden aus. Dafür braucht er einen helden_scan. false: Euer Team bleibt.
 automatisch = true
+
+[grafik]
+# true: Der Bot stellt die Grafik im Spiel am Anfang einmal auf sparsam (30 Bilder je Sekunde, "Balanced",
+# "Energy Saver"). Danach lässt er sie in Ruhe. Sofort geht es mit "starten.bat grafik".
+automatisch = false
 
 [dream_realm]
 max_kaempfe = 7

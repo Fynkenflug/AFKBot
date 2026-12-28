@@ -16,7 +16,7 @@ from .bot import Bot
 from .device import Device
 from .errors import BotError, DeviceError
 from .runner import Run, single_instance
-from .tasks import TASKS
+from .tasks import TASKS, graphics
 from .vision import make_ocr_reader
 
 log = logging.getLogger("afkbot")
@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def run_tasks(bot: Bot, names: list[str]) -> list[str]:
     """Führt Aufgaben nacheinander aus. Gibt die fehlgeschlagenen zurück."""
     bot.launch()
+    if "grafik" not in names:
+        graphics.once(bot)
     run = Run(names)
     run.execute(bot)
     return run.failed() + run.open()
