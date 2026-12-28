@@ -63,9 +63,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
-| 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: Grafik auf sparsam ist gebaut (Plan 29)
+Status: offen
+
+Neue Aufgabe `grafik`. Die Bilder aus der Nachricht darunter sind da, ihr müsst keine mehr machen.
+
+- **Was sie tut:** Profil, Zahnrad, Reiter „Graphics“. Dort stellt sie „Frame Rate Cap“ auf 30, „Power Mode“ auf „Balanced“ und „Quality“ auf „Energy Saver“. Auflösung, Umgebung und Effekte stellt das Spiel dann selbst mit um. Was schon stimmt, bleibt unberührt.
+- **Von selbst** läuft sie nur mit `automatisch = true` unter `[grafik]`, einmal am Anfang. In den Vorgaben ist das aus, **bei euch ändert sich also nichts**. Einzeln geht `starten.bat grafik`.
+- **Geprüft:** Werte auf acht echten Bildern richtig gelesen, Umstellen nur simuliert. Die Hauptansicht und die Quest erkennt der Bot auch mit niedriger Grafik.
+- **Noch offen mit niedriger Grafik:** Truhen, rote Rauten, Heldenbilder. Wer es ausprobiert, bitte darauf achten.
 
 ### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, Grafik auf „Low“ (Plan 29)
 Status: offen
@@ -1569,6 +1579,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Neue Aufgabe `grafik`: Grafik im Spiel auf sparsam stellen, in den Vorgaben nicht automatisch | `tasks/graphics.py`, `cli.py`, `runner.py`, `config.py`, `config.toml`, `README.md` | Bild, Test |
 | 29.12. | F | Story: neues Konto mit höchstens zehn Helden stellt sein Team nach Level auf | `tasks/lineup.py`, `tasks/story.py`, `config.toml` | Bild, Test |
 | 28.12. | F | Altrosa Zusammenfassung beim Überspringen der Story zählt nicht mehr als Preissymbol | `vision.py` | Bild |
 | 28.12. | F | Zufälliges Versetzen und Verzögern der Tipps zurückgenommen, `tap` wie vorher | `device.py`, `human_tap.py` entfernt | Test |
