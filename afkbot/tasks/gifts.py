@@ -4,18 +4,24 @@ Wo etwas bereitliegt, zeigt das Spiel ein rundes orangefarbenes Schild mit einem
 jedes Symbol damit, tippt drinnen nur auf Knöpfe wie "Claim" und schaut auch in Reitern mit demselben
 Schild nach. Schilder mit Ausrufezeichen sind nur Hinweise und zählen nicht. Mit einem Preis in der
 Nähe tippt er nichts an.
+
+Manche Belohnungen haben keinen Knopf, sie leuchten nur: gelbe Felder mit "Free", die nächste
+Belohnung in "Journey's Gift" und erreichte Belohnungen in einer Punkteleiste. In Angeboten leuchtet
+auch das, was Geld kostet. Deshalb zählt dort nur ein leuchtendes Feld, auf dem genau "Free" steht.
 """
 
 from __future__ import annotations
 
 import logging
+import re
+from collections import Counter
 
 import cv2
 import numpy as np
 
 from ..bot import Bot
 from ..vision import Screen
-from .dailies import claim_visible
+from .dailies import claim_visible, reached_rewards
 
 log = logging.getLogger("afkbot")
 
@@ -24,7 +30,9 @@ ICON_FROM_BADGE = (-37, 30)
 # Truhe und Sanduhr hinter "AFK Progress" holt die Aufgabe "belohnungen".
 AFK_CORNER = (220, 1740)
 MAX_ICONS = 8
-MAX_TABS = 5
+MAX_TABS = 6
+MAX_FREE = 10
+MAX_VISITS = 4  # so oft öffnet er dasselbe Symbol, solange er dort etwas bekommt
 Point = tuple[int, int]
 
 
@@ -59,9 +67,80 @@ def _icon(badge: Point) -> Point:
     return badge[0] + ICON_FROM_BADGE[0], badge[1] + ICON_FROM_BADGE[1]
 
 
+def free_offers(screen: Screen) -> list[Point]:
+    """Leuchtende Felder mit "Free". Gesperrte sind weiß, abgeholte grau."""
+    found = []
+    for line in screen.find_all("Free"):
+        if line.text.strip() != "Free" or line.x < 150 or line.y < 200:
+            continue
+        glow = screen.image[line.y - 110 : line.y - 55, line.x - 140 : line.x - 90]
+        hue, saturation, value = np.median(cv2.cvtColor(glow, cv2.COLOR_BGR2HSV).reshape(-1, 3), axis=0)
+        if 16 <= hue <= 32 and saturation > 120 and value > 225:
+            found.append((line.x, line.y))
+    return found
+
+
+def event_points(screen: Screen) -> list[Point]:
+    """Erreichte Belohnungen in der Punkteleiste von "Dreamdelve", die noch nicht abgeholt sind."""
+    if not screen.find("Dreamdelve", region=(0, 0, 0.6, 0.06), contains=True):
+        return []
+    numbers = [(int(ln.text), ln) for ln in screen.lines if re.fullmatch(r"\d{1,4}", ln.text)]
+    own = next(((n, ln.y) for n, ln in numbers if ln.x < 140 and 560 < ln.y < 700), None)
+    if own is None:
+        return []
+    found = []
+    for need, line in numbers:
+        if need > own[0] or line.x < 140 or abs(line.y - own[1]) > 20:
+            continue
+        card = cv2.cvtColor(
+            screen.image[line.y - 138 : line.y - 53, line.x - 30 : line.x + 30], cv2.COLOR_BGR2HSV
+        )
+        if not 60 < np.median(card[:, :, 0]) < 90:  # grün mit Haken: schon abgeholt
+            found.append((line.x, line.y - 95))
+    return found
+
+
+def next_day(screen: Screen) -> list[Point]:
+    """Das oberste Feld mit "Day" in "Journey's Gift". Abgeholte Tage zeigen nur einen Haken."""
+    if not screen.find("Journey's Gift", region=(0, 0, 1, 0.08), contains=True):
+        return []
+    days = [ln.y for ln in screen.lines if ln.x < 180 and re.match(r"Day\b", ln.text)]
+    return [(230, min(days) + 45)] if days else []
+
+
+def _shining(screen: Screen) -> list[Point]:
+    daily = reached_rewards(screen) if screen.find("Daily Quests", region=(0, 0, 1, 0.1)) else []
+    return [*free_offers(screen), *event_points(screen), *next_day(screen), *daily]
+
+
+def _take_shining(bot: Bot) -> int:
+    """Tippt an, was leuchtet, und schließt das Belohnungsfenster. Jede Stelle nur einmal."""
+    taken, tried = _close_rewards(bot), []
+    for _ in range(MAX_FREE):
+        screen = bot.look()
+        point = next((p for p in _shining(screen) if p not in tried), None)
+        if point is None or screen.popup():
+            break
+        tried.append(point)
+        if bot.tap_point(point, wait=2.5):
+            taken += _close_rewards(bot)
+    return taken
+
+
+def _close_rewards(bot: Bot) -> int:
+    """Manche Geschenke gibt es schon beim Öffnen. Das Fenster davor verdeckt sonst alles andere."""
+    for count in range(3):
+        screen = bot.look()
+        if not screen.find("Rewards Obtained", contains=True):
+            return count
+        close = screen.find("Tap to close", contains=True)
+        bot.tap(close or (540, 1812), wait=2)
+    return 3
+
+
 def _claim_inside(bot: Bot) -> int:
     """Holt auf dem geöffneten Bildschirm alles ab, danach in jedem Reiter mit Geschenk."""
-    claimed = claim_visible(bot)
+    claimed = _take_shining(bot) + claim_visible(bot)
     tried: list[Point] = []
     for _ in range(MAX_TABS):
         screen = bot.look()
@@ -69,32 +148,38 @@ def _claim_inside(bot: Bot) -> int:
         if badge is None or screen.is_overview() or screen.popup():
             break
         tried.append(badge)
-        if bot.tap_point(_icon(badge), wait=2.5):
-            claimed += claim_visible(bot)
+        arrow = screen.find("Tap to exit", contains=True) and badge[0] > 1000
+        # In Angeboten sitzt das Schild über dem Pfeil zur nächsten Seite.
+        if bot.tap_point((badge[0], badge[1] + 62) if arrow else _icon(badge), wait=2.5):
+            claimed += _take_shining(bot) + claim_visible(bot)
     return claimed
 
 
 def run(bot: Bot) -> None:
     tried: list[Point] = []
+    visits: Counter = Counter()
     claimed = 0
-    for _ in range(MAX_ICONS):
+    for _ in range(MAX_ICONS + MAX_VISITS):
         bot.goto_overview()
         badges = [b for b in gift_badges(bot.look()) if b[0] > AFK_CORNER[0] or b[1] < AFK_CORNER[1]]
         badge = next((b for b in badges if not _near(b, tried)), None)
         if badge is None:
             break
-        tried.append(badge)
+        visits[badge] += 1
         if not bot.tap_point(_icon(badge), "Battle Modes", wait=4) or bot.look().is_overview():
+            tried.append(badge)
             log.info("Geschenk bei %s ließ sich nicht öffnen.", badge)
             continue
         bot.save_debug("geschenk")  # so lernen wir die Bildschirme dahinter kennen
         got = _claim_inside(bot)
-        log.info("Geschenk bei %s: %d Knöpfe zum Abholen", badge, got)
+        log.info("Geschenk bei %s: %d Mal abgeholt", badge, got)
+        if not got or visits[badge] >= MAX_VISITS:
+            tried.append(badge)
         if not got:
             bot.save_debug("geschenk_offen")
         claimed += got
     bot.goto_overview()
-    if tried:
-        bot.note(f"{len(tried)} Geschenke gefunden, {claimed} Mal abgeholt")
+    if visits:
+        bot.note(f"{len(visits)} Geschenke gefunden, {claimed} Mal abgeholt")
     else:
         bot.note("Keine Geschenke in der Hauptansicht")

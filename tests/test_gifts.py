@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from afkbot.tasks import TASKS, gifts
-from afkbot.vision import Screen
+from afkbot.vision import Line, Screen
 
 ORANGE, PALE = (50, 115, 255), (170, 240, 255)
 
@@ -98,3 +98,53 @@ def test_badge_on_the_left_edge(world, tmp_path):
     world.screens["overview"]["actions"] |= {(75, 517): "bag"}
     world.add("bag", [("Claim", 540, 1600)], {(540, 1600): lambda: world.add("bag", [("Done", 540, 1600)])})
     assert run(world, tmp_path) == ["1 Geschenke gefunden, 1 Mal abgeholt"]
+
+
+GLOW, LOCKED, SOLD = (75, 215, 251), (255, 255, 255), (110, 110, 110)
+
+
+def test_shining_free_fields_are_taken_but_nothing_with_a_price(world, tmp_path):
+    """Angebot vom 28.12.2026: Erst leuchtet "Free", danach etwas für 20 Bernstein. Das kostet Geld."""
+    world.marks["overview"] = [(1048, 1299, True)]
+    fields = [("Free", 348, 992), ("Free", 770, 992), ("20", 770, 1266), ("Free", 348, 1266)]
+    done = []
+
+    def take():
+        done.append(len(done))
+        world.state = "reward"
+
+    actions = {(x, y): take for _text, x, y in fields}
+    world.screens["overview"]["actions"] |= {(1011, 1329): "offer"}
+    world.add("offer", [*fields, ("Tap to exit", 540, 1812)], actions)
+    world.add("reward", [("Rewards Obtained", 540, 650), ("Tap to close", 540, 1812)], {(540, 1812): "offer"})
+    plain = world.screenshot
+
+    def screenshot():
+        image = plain()
+        if world.state == "offer":
+            for i, (_text, x, y) in enumerate(fields):
+                color = SOLD if i < len(done) else GLOW if i == len(done) else LOCKED
+                cv2.rectangle(image, (x - 170, y - 180), (x + 170, y - 40), color, -1)
+        return image
+
+    world.screenshot = screenshot
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 2 Mal abgeholt"]
+    assert len(done) == 2
+    assert not [t for t in world.taps if t[0] == "offer" and t[1:] == (770, 1266)]
+
+
+def test_reached_points_of_an_event():
+    """Texte aus "Dreamdelve" vom 27.12.2026: 180 Punkte, die Belohnung bei 120 ist schon abgeholt."""
+    image = np.full((1920, 1080, 3), 200, np.uint8)
+    image[500:585, 162:222] = (120, 160, 90)
+    texts = [("Dreamdelve", 250, 97), ("180", 79, 631), ("120", 192, 638), ("140", 299, 636), ("180", 510, 639),
+             ("200", 616, 638), ("40", 272, 787)]  # fmt: skip
+    screen = Screen(image, [Line(t, x, y, x - 30) for t, x, y in texts])
+    assert gifts.event_points(screen) == [(299, 541), (510, 544)]
+
+
+def test_next_day_in_journeys_gift():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    texts = [("Journey's Gift", 440, 130), ("Day", 140, 1341), ("6", 140, 1395), ("Day", 136, 1524)]
+    screen = Screen(image, [Line(t, x, y, x - 30) for t, x, y in texts])
+    assert gifts.next_day(screen) == [(230, 1386)]

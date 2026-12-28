@@ -439,7 +439,8 @@ def test_level_up_without_button_is_fine(game, tmp_path):
 
 def test_equips_each_marked_class(game, tmp_path):
     hall(game)
-    icons = {"mage": (300, 900), "tank": (700, 1200)}
+    # Support und Rogue stehen ganz oben, die sah der Bot bis zum 28.12.2026 nie.
+    icons = {"support": (407, 658), "rogue": (835, 654), "mage": (300, 900), "tank": (700, 1200)}
     open_marks = dict(icons)
     game.add("equipment", [], {pos: name for name, pos in icons.items()})
     for name in icons:
@@ -464,6 +465,32 @@ def test_equips_each_marked_class(game, tmp_path):
     game.screenshot, game.back = screenshot, back
     run(game, tmp_path, "ausruestung")
     assert open_marks == {}
+
+
+def test_equipment_chests_in_the_bar_are_opened(game, tmp_path):
+    """Kisten mit Ausrufezeichen standen am 27.12.2026 eine Stunde lang ungeöffnet da."""
+    hall(game)
+    chests = [442, 559]
+    game.add("equipment", [("Chests", 540, 1662)])
+    game.screens["equipment"]["actions"] = {
+        (x - 50, 1777): lambda x=x: (chests.remove(x), setattr(game, "state", "reward")) for x in chests
+    }
+    game.add("reward", [("Tap to close", 540, 1800)], {(540, 1800): "equipment"})
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        if game.state == "equipment":
+            for x in chests:
+                image[1682:1722, x - 13 : x + 13] = (30, 120, 255)
+                image[1689:1714, x - 2 : x + 3] = 255
+        return image
+
+    game.screenshot = screenshot
+    bot = game.bot(tmp_path)
+    TASKS["ausruestung"][1](bot)
+    assert "2 Mal Ausrüstungskisten geöffnet" in bot.notes
+    assert chests == []
 
 
 # ---- Rückmeldungen aus dem Test im echten Spiel (22.12.2026) ----

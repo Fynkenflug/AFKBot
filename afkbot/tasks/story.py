@@ -56,6 +56,8 @@ SOLUTIONS = {
     "unten das Schwert zu sehen ist",
 }
 MAX_WALK = 90
+MAX_MARKER_TRIES, MARKER_STEPS = 9, 14  # Versuche je Aufgabe und Schritte je roter Raute
+MARKER_ABOVE = 100  # so weit schwebt die Raute über dem Gegenstand
 MAX_FIGHT = 150
 MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
 MAX_EVENTS = 8  # so viele Ereignisse, ohne dass sich der Text der Quest ändert
@@ -78,6 +80,8 @@ class Story:
         self.fighting = False
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
         self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
+        self.marker_tries = self.marker_skip = 0  # rote Rauten in der Spielwelt
+        self.trail: list[tuple[tuple[int, int], int]] = []  # Schritte, seit er sie zuerst sah
 
     def play(self, end: float, max_fights: int) -> str:
         self.end = end
@@ -200,6 +204,7 @@ class Story:
         self.bot.tap_point(TRACK, "Track", wait=2)
         if self._walk():
             self.idle = self.chests_here = self.approaches = 0
+            self.trail.clear()
             self.talked_out = False
         self._at_goal(self.bot.look())
 
@@ -215,9 +220,73 @@ class Story:
             if not self.bot.look().is_overview():
                 self.idle = 0
                 return
+        if self._go_to_marker(after):
+            return
         self.idle += 1
         if self.idle >= MAX_IDLE and not self._search_around():
             raise Stuck(f"'Track' bringt uns nicht weiter, vielleicht ein Rätsel{solution(self.quest)}")
+
+    def _go_to_marker(self, screen: Screen) -> bool:
+        """Läuft zu einer roten Raute und benutzt, was dort steht.
+
+        Bei "Search For Clues" endet "Track" mitten im Gebiet. Wo die Hinweise liegen, zeigen nur die
+        Rauten (MarmeladenSoos, 28.12.2026).
+        """
+        found = quest_markers(screen)
+        if self.marker_tries >= MAX_MARKER_TRIES or not (found or self.trail):
+            return False
+        self.marker_tries += 1
+        if not found:
+            self._go_back()
+            return True
+        log.info("%d rote Rauten zu sehen, laufe zu einer davon.", len(found))
+        # Kam er bei der nächsten nicht an, ist die danach dran.
+        way = sorted(map(_way, found), key=lambda w: np.hypot(*w))[self.marker_skip % len(found)]
+        side = 1
+        for _ in range(MARKER_STEPS):
+            if self._step(way) <= MOVING:
+                self._step((-way[1] * side, way[0] * side))  # hier steht etwas im Weg
+                side = -side
+            screen = self.bot.look()
+            if not screen.is_overview() or self._hold(screen):
+                return True
+            if usable(screen):
+                self.bot.tap_point(USE, "Track", wait=3)
+                self._event("Knopf bei einer roten Raute benutzt")
+                self.idle = self.marker_skip = 0
+                return True
+            ways = [_way(marker) for marker in quest_markers(screen)]
+            if not ways:
+                break
+            way = min(ways, key=lambda w: _turn(way, w))
+        self.marker_skip += 1
+        return True
+
+    def _go_back(self) -> None:
+        """Beim Laufen zur einen Raute sind die anderen aus dem Bild gerutscht: denselben Weg zurück."""
+        log.info("Keine Raute mehr im Bild, gehe zurück.")
+        for (dx, dy), duration in reversed(self.trail):
+            self._push((-dx, -dy), duration)
+            if quest_markers(self.bot.glance()):
+                break
+        self.trail.clear()
+
+    def _step(self, way: tuple[int, int]) -> float:
+        """Geht ein Stück in diese Richtung. Gibt zurück, wie stark sich das Bild geändert hat."""
+        before = self.bot.glance()
+        duration = int(np.clip(200 + 2 * np.hypot(*way), 300, 1200))
+        self._push(way, duration)
+        changed = change(before, self.bot.glance())
+        if changed > MOVING:  # sonst stand etwas im Weg
+            self.trail.append((way, duration))
+        return changed
+
+    def _push(self, way: tuple[int, int], duration: int) -> None:
+        length = max(float(np.hypot(*way)), 1.0)
+        x, y = JOYSTICK
+        goal = int(x + 130 * way[0] / length), int(y + 130 * way[1] / length)
+        self.bot.device.swipe(x, y, *goal, duration)
+        self.bot.sleep(0.7)
 
     def _hold(self, screen: Screen) -> bool:
         """Hält den goldenen Knopf gedrückt, wenn "TAP & HOLD" darüber steht."""
@@ -350,6 +419,7 @@ class Story:
                 self.steps += 1
             self.quest, self.events, self.idle, self.approaches, self.items = text, 0, 0, 0, 0
             self.holds, self.searched = 0, False
+            self.marker_tries = self.marker_skip = 0
             self.said.clear()
             self.talked_out = False
             log.info("Story: %s", " | ".join(text))
@@ -487,6 +557,36 @@ def quest_items(screen: Screen) -> list[tuple[int, int]]:
         if card > 0.3 and top > 0.6 and sides.mean() < 0.06 and below.mean() < 0.06:
             found.append((x, y))
     return found
+
+
+def quest_markers(screen: Screen) -> list[tuple[int, int]]:
+    """Rote Rauten mit orangem Zeichen in der Spielwelt: Dort ist etwas für die Quest zu tun."""
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image, cv2.COLOR_BGR2HSV))
+    red = (((hue <= 5) | (hue >= 174)) & (saturation > 190) & (value > 80)).astype(np.uint8)
+    red = cv2.morphologyEx(red, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    red = cv2.morphologyEx(red, cv2.MORPH_CLOSE, np.ones((17, 17), np.uint8))
+    orange = (hue >= 8) & (hue <= 22) & (saturation > 120) & (value > 200)
+    found = []
+    for x, y, w, h, area in cv2.connectedComponentsWithStats(red)[2][1:]:
+        center = int(x + w // 2), int(y + h // 2)
+        if not (60 < center[0] < 980 and 250 < center[1] < 1350 and 26 <= w <= 64 and 32 <= h <= 74):
+            continue
+        inside = orange[y + h // 4 : y + 3 * h // 4, x + w // 4 : x + 3 * w // 4]
+        if area > 0.55 * w * h and inside.mean() > 0.3:
+            found.append(center)
+    return found
+
+
+def _way(marker: tuple[int, int]) -> tuple[int, int]:
+    return marker[0] - PLAYER[0], marker[1] + MARKER_ABOVE - PLAYER[1]
+
+
+def _turn(old: tuple[int, int], new: tuple[int, int]) -> float:
+    """Welche Raute die von eben ist. Nah an der Figur zählt der Abstand, sonst die Richtung."""
+    distance = float(np.hypot(*new))
+    if distance < 200:
+        return -2 + distance / 1000
+    return -float(np.dot(old, new)) / max(float(np.hypot(*old)) * distance, 1.0)
 
 
 def nearest_enemy(screen: Screen) -> tuple[int, int] | None:

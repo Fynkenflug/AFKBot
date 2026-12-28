@@ -60,6 +60,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Belohnungen, Ausrüstung, Hinweise in der Story und eine Frage zu Aufstiegen
+Status: offen, Frage an Fynkenflug
+
+**Frage an Fynkenflug (Aufgabe 16):** MarmeladenSoos möchte, dass der Bot Helden selbst aufsteigen lässt, zum Beispiel Epic auf Epic+, ohne jedes Mal zu fragen. Von seiner Seite ist das hiermit freigegeben. Nach unserer Regel fehlen noch dein Ja und drei bestätigte Vorschläge (17). Bist du einverstanden, und wie weit ist euer Code dafür? Bis dahin ändern wir an den Aufstiegen nichts.
+
+Neu gebaut:
+
+- **Geschenke:** Bei „0 Knöpfe“ gab es oft doch etwas, nur ohne Knopf. Der Bot nimmt jetzt leuchtende Felder mit genau „Free“, den nächsten Tag in „Journey's Gift“, erreichte Punkte bei „Dreamdelve“ und den Tagesquests. Belohnungsfenster, die sich beim Öffnen zeigen, schließt er und macht dahinter weiter. In Angeboten leuchtet auch, was Geld oder Bernstein kostet, das tippt er nicht an.
+- **Ausrüstung:** `CLASS_AREA` begann zu weit unten, Support und Rogue sah der Bot nie. Kisten mit Ausrufezeichen in der Leiste unten öffnet er jetzt auch. Was danach kommt, wissen wir noch nicht, er macht ein Bild davon.
+- **Story:** Bringt „Track“ nichts mehr, läuft der Bot zu den roten Rauten in der Spielwelt („Search For Clues“) und benutzt, was dort liegt.
+
+Geprüft an echten Bildern sind alle Erkennungen, die Abläufe nur am simulierten Spiel.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Boss-Truhen richtig gespielt, Reisen mit Wegsteinen
 Status: offen
 
@@ -1346,6 +1359,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Geschenke ohne Knopf („Free“, Tage, Punkte); Ausrüstung für alle 6 Klassen und Kisten in der Leiste; Story läuft zu roten Rauten | `gifts.py`, `heroes.py`, `story.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen: erst alle Gegner rundherum („0/2“), dann die Truhe; Teleport zum nächsten Wegstein | `chests.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen auch dann, wenn die goldenen nicht mehr klappen; Schuh ohne Wirkung wird sofort erkannt | `chests.py`, Tests | Test |
 | 2026-12-27 | M | Truhen: Boss-Truhen, schnelles Aufstellen, Gedächtnis, Ende nach 10 Minuten ohne Erfolg, alle Gebiete; Lernkarten werden geschlossen | `chests.py`, `lineup.py`, `story.py`, `bot.py`, `play.py`, `config.py`, `config.toml`, `README.md`, Tests | Test, Boss-Truhen auf der Karte: Bild |

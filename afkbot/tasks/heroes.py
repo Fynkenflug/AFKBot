@@ -32,7 +32,9 @@ HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
 COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
 LEVELS_PER_ROUND = 5
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
-CLASS_AREA = (216, 768, 864, 1536)
+CLASS_AREA = (216, 520, 900, 1536)  # alle sechs Klassen, Support und Rogue stehen ganz oben
+CHEST_AREA = (320, 1660, 960, 1760)  # Ausrüstungskisten unten in der Leiste
+MAX_CHESTS = 8
 
 
 def open_hall(bot: Bot) -> None:
@@ -238,9 +240,11 @@ def _level_hero(bot: Bot, wanted: int) -> int:
     return done
 
 
-def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
-    """Orange Ausrufezeichen an Klassen, für die es bessere Ausrüstung gibt."""
-    x1, y1, x2, y2 = CLASS_AREA
+def new_item_marks(
+    image: np.ndarray, area_of: tuple[int, int, int, int] = CLASS_AREA
+) -> list[tuple[int, int]]:
+    """Orange Ausrufezeichen an Klassen, für die es bessere Ausrüstung gibt, oder an Kisten."""
+    x1, y1, x2, y2 = area_of
     area = image[y1:y2, x1:x2]
     hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
     mask = cv2.inRange(hsv, (4, 150, 200), (30, 255, 255))
@@ -260,11 +264,8 @@ def new_item_marks(image: np.ndarray) -> list[tuple[int, int]]:
 def equip(bot: Bot) -> None:
     open_hall(bot)
     bot.tap(bot.need("Equipment"), wait=4)
-    bot.save_debug("ausruestung_offen")  # bisher gibt es davon kein Bild aus dem echten Spiel
-    for _ in range(3):  # Ausrüstungstruhen
-        if not bot.tap_text("Open All", timeout=3, wait=3):
-            break
-        bot.tap_text("Tap to close", contains=True, timeout=6)
+    bot.save_debug("ausruestung_offen")
+    chests = _open_chests(bot)
 
     equipped = 0
     skipped: set[tuple[int, int]] = set()
@@ -277,7 +278,48 @@ def equip(bot: Bot) -> None:
             equipped += 1
         # Jede Klasse nur einmal, auch wenn die Markierung stehen bleibt.
         skipped.add((mark[0] // 40, mark[1] // 40))
+    if chests:
+        bot.note(f"{chests} Mal Ausrüstungskisten geöffnet")
     bot.note(f"Ausrüstung bei {equipped} Klassen verbessert")
+
+
+def _open_chests(bot: Bot) -> int:
+    """Öffnet Ausrüstungskisten: im Fenster mit "Open All" und einzeln unten in der Leiste.
+
+    In der Leiste haben Kisten, die sich öffnen lassen, ein Ausrufezeichen. Die übersah der Bot bis zum
+    27.12.2026. Kisten mit einem Schloss sind noch zu.
+    """
+    opened = 0
+    for _ in range(MAX_CHESTS):
+        screen = bot.look()
+        if button := screen.find("Open All"):
+            bot.tap(button, wait=3)
+        elif marks := new_item_marks(screen.image, CHEST_AREA):
+            x, y = marks[0]
+            if not bot.tap_point((x - 50, y + 75), "Chests", wait=2.5):
+                break
+            bot.save_debug("ausruestung_kiste")  # davon gibt es noch kein Bild
+            bot.tap_text("Open All", "Open", timeout=2, wait=3)
+        else:
+            break
+        opened += 1
+        for _ in range(3):  # Belohnung und Vergleich mit der alten Ausrüstung
+            if not bot.close_reward(timeout=3):
+                break
+        if marks_left(bot, screen):
+            break
+    return opened
+
+
+def marks_left(bot: Bot, before: Screen) -> bool:
+    """Hat sich an den Kisten nichts geändert, hört er auf, statt immer dieselbe anzutippen."""
+    old = new_item_marks(before.image, CHEST_AREA)
+    if not old:
+        return False
+    after = bot.look()
+    x1, y1, x2, y2 = CHEST_AREA
+    same = cv2.absdiff(before.image[y1 : y2 + 110, x1:x2], after.image[y1 : y2 + 110, x1:x2]).mean() < 3
+    return bool(same and new_item_marks(after.image, CHEST_AREA) == old)
 
 
 def _equip_class(bot: Bot, mark: tuple[int, int]) -> bool:

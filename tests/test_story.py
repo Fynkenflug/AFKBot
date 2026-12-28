@@ -9,7 +9,7 @@ from afkbot.config import DEFAULTS
 from afkbot.errors import NotAvailable
 from afkbot.runner import Run
 from afkbot.tasks import TASKS, lineup, story
-from afkbot.vision import Line
+from afkbot.vision import Line, Screen
 
 BAR = [
     ("AFK Progress", 96, 1860), ("Mystical", 311, 1877), ("Resonating", 614, 1878), ("Battle Modes", 463, 1890),
@@ -712,3 +712,67 @@ def test_message_board_is_closed(game, tmp_path):
     notes = run(game, tmp_path)
     assert "Unbekannter Bildschirm" not in notes[-1]
     assert game.backs == 1
+
+
+class Clues:
+    """Drei Hinweise liegen im Gebiet, "Track" bewegt die Figur nicht mehr. Ein Zaun steht im Weg."""
+
+    def __init__(self, game, places):
+        self.game, self.places, self.here, self.total = game, list(places), np.zeros(2), len(places)
+        game.add("overview", [], {story.USE: self.use})
+        game.screens["overview"]["texts"] = self.texts
+        self.plain = game.screenshot
+        game.screenshot, game.swipe = self.screenshot, self.swipe
+
+    def texts(self):
+        lines = [("Search For Clues (0/1)", 870, 493 + 46 * i) for i in range(len(self.places))]
+        return [
+            *BAR,
+            ("Starter Story", 759, 361),
+            ("Corrupted Outcome", 840, 412),
+            *lines,
+            ("Track", 778, 1461),
+        ]
+
+    def near(self):
+        return next((p for p in self.places if np.hypot(*(np.array(p) - self.here)) < 110), None)
+
+    def screenshot(self):
+        image = self.plain()
+        if self.game.state == "overview" and not self.game.popup:
+            image[300:1000, 200:900] = int(abs(self.here[0] * 3 + self.here[1] * 7)) % 120 + 30
+            for place in self.places:
+                x, y = (np.array(place) - self.here + story.PLAYER).astype(int)
+                y -= story.MARKER_ABOVE
+                if 0 < x < 1080 and 0 < y < 1900:
+                    cv2.ellipse(image, (int(x), int(y)), (23, 29), 0, 0, 360, (10, 10, 170), -1)
+                    cv2.ellipse(image, (int(x), int(y)), (13, 17), 0, 0, 360, (40, 150, 255), -1)
+            if self.near():
+                cv2.circle(image, story.USE, 82, (225, 230, 232), -1)
+        return image
+
+    def swipe(self, x1, y1, x2, y2, ms):
+        goal = self.here + np.array([x2 - x1, y2 - y1]) / 130 * ms * 0.4
+        fence = goal[0] < -200 < self.here[0] and abs(goal[1]) < 150
+        if not fence:
+            self.here = goal
+
+    def use(self):
+        if self.near():
+            self.places.remove(self.near())
+
+
+def test_red_markers_lead_to_the_clues(game, tmp_path):
+    """MarmeladenSoos, 28.12.2026: "Track" bringt nichts mehr, aber die roten Rauten zeigen den Weg."""
+    world = Clues(game, [(-360, -390), (130, -290), (-360, 40)])
+    bot = game.bot(tmp_path, story={"max_minuten": 10})
+    TASKS["story"][1](bot)
+    assert world.places == []
+
+
+def test_red_markers_are_told_apart_from_other_red_things():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    cv2.ellipse(image, (300, 600), (23, 29), 0, 0, 360, (10, 10, 170), -1)  # ohne Zeichen
+    cv2.ellipse(image, (600, 600), (23, 29), 0, 0, 360, (10, 10, 170), -1)
+    cv2.ellipse(image, (600, 600), (13, 17), 0, 0, 360, (40, 150, 255), -1)
+    assert story.quest_markers(Screen(image)) == [(600, 600)]
