@@ -147,14 +147,30 @@ def learn(bot: Bot, open_hall: Callable[[], None], read_name: Callable[[], str |
             continue
         place, crop = new
         swipes = 0
-        if not bot.tap_point(place, *HALL_LABELS, wait=4):
-            continue
         seen.append(crop)  # auch ohne lesbaren Namen nicht noch einmal öffnen
+        if not _open(bot, place):
+            continue
         if name := read_name():
             save(bot.data_dir, name, crop)
             learned += 1
         bot.back(wait=2)
     return learned
+
+
+def _open(bot: Bot, place: tuple[int, int]) -> bool:
+    """Tippt ein Heldenbild an. False: Die Halle ist noch offen, dann bloß nicht "Zurück" drücken.
+
+    Am 28.12.2026 öffneten sich nach dem Wischen vier Helden nicht. Der Bot ging trotzdem zurück, verließ
+    damit die Halle und begann jedes Mal wieder oben. Das kostete je eine halbe Minute.
+    """
+    for _ in range(2):
+        if not bot.tap_point(place, *HALL_LABELS, wait=3):
+            return False
+        if bot.wait_until(lambda s: not s.find(*HALL_LABELS), timeout=3):
+            return True
+    log.info("Der Held bei %s öffnet sich nicht, nehme den nächsten.", place)
+    bot.save_debug("held_geht_nicht_auf")
+    return False
 
 
 def _moved(before: Screen, after: Screen) -> bool:

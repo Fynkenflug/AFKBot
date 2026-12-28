@@ -280,3 +280,28 @@ def test_heroes_further_down_the_hall_are_learned_too(long_hall, tmp_path):
     for name, picture in portraits.load(tmp_path).items():
         right = next(n for n in everyone if n.lower() == name)
         assert portraits._best(face(right), picture).score > 0.95  # das richtige Bild zum Namen
+
+
+def test_hero_that_does_not_open_does_not_throw_him_out_of_the_hall(long_hall, tmp_path):
+    """Er drückte trotzdem "Zurück", verließ die Halle und begann jedes Mal oben (28.12.2026)."""
+    stuck, tap, back = MORE[1], long_hall.tap, long_hall.back
+    opened = []
+
+    def touch(x, y):
+        tap(x, y)
+        if long_hall.state == stuck:
+            long_hall.state = "hall"
+
+    def leave():
+        assert long_hall.state != "hall", "Halle verlassen"
+        back()
+
+    def open_hall():
+        opened.append(1)
+        long_hall.state, long_hall.shift = "hall", 0
+
+    long_hall.tap, long_hall.back = touch, leave
+    everyone = {*OLD_ROWS, *MORE} - {stuck}
+    read_name = lambda: long_hall.state if long_hall.state in everyone else None  # noqa: E731
+    assert portraits.learn(long_hall.bot(tmp_path), open_hall, read_name) == len(everyone)
+    assert len(opened) == 1

@@ -60,6 +60,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: `helden_scan` in der langen Halle
+Status: offen, zur Info an Fynkenflug
+
+Euer Wischen durch die ganze Halle klappt fast: Der Scan fand 38 von 38 Helden, danach kamen Valka, Eironn, Cyran und Karma mit Bild dazu. Dann öffneten sich vier angetippte Helden nicht. Der Bot drückte trotzdem „Zurück“, flog aus der Halle und fing jedes Mal oben an, nach dem vierten Mal war Schluss. Ohne Bild sind noch Zanie, Lucca, Gerda, Sinbad, Seth, Viperian, Arden, Parisa und Mirael.
+
+`portraits.learn` prüft jetzt mit `_open`, ob die Heldenseite wirklich aufging. Wenn nicht, tippt es einmal nach und nimmt dann den nächsten, ohne die Halle zu verlassen. Warum sich die Helden nicht öffnen, wissen wir noch nicht, dafür gibt es jetzt das Bild `held_geht_nicht_auf`.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Leveln ohne Rausgehen
 Status: erledigt
 
@@ -1364,6 +1371,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Heldenbilder: bleibt in der Halle, wenn sich ein Held nicht öffnet | `portraits.py`, Tests | Test |
 | 2026-12-28 | M | Leveln: in einem Besuch bis zum nächsten Zehner, falsch gelesene Level werden geprüft | `heroes.py`, Tests | Test |
 | 2026-12-28 | M | Geschenke ohne Knopf („Free“, Tage, Punkte); Ausrüstung für alle 6 Klassen und Kisten in der Leiste; Story läuft zu roten Rauten | `gifts.py`, `heroes.py`, `story.py`, Tests | Test, Erkennung: Bild |
 | 2026-12-28 | M | Boss-Truhen: erst alle Gegner rundherum („0/2“), dann die Truhe; Teleport zum nächsten Wegstein | `chests.py`, Tests | Test, Erkennung: Bild |
