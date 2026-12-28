@@ -9,6 +9,7 @@ from .. import ranks
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BOTTOM, LOWER, Line, Screen
+from . import lineup, stages
 
 log = logging.getLogger("afkbot")
 
@@ -26,8 +27,10 @@ def _tap(bot: Bot, screen: Screen, target: Line, picture: bool) -> bool:
 
     Der erste "Battle" öffnet nur die Aufstellung. Am 26.12.2026 zählte er das schon als Kampf.
     """
+    if stages.ready(screen):
+        lineup.prepare_anywhere(bot)  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
     if picture:
-        bot.save_debug("dream_realm", screen)
+        bot.save_debug("dream_realm")
     bot.tap(target, wait=3)
     return bot.look().find("Battle", "Challenge", region=BOTTOM) is None
 

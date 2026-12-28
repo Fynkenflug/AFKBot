@@ -259,12 +259,29 @@ def test_three_given_heroes_leave_two_places(game, world, tmp_path):
     assert len(field.standing) == 2
 
 
-def test_fights_with_the_old_team_if_the_best_does_not_fit(game, world, tmp_path):
+def test_best_team_also_fights_where_nobody_can_be_dragged(game, world, tmp_path):
+    """Auf den Feldern der Truhen ließ sich Hugin am 27.12.2026 vierzehnmal nicht nach hinten ziehen."""
     field = world()
     field.draggable = False
     bot = game.bot(tmp_path)
     story.need_full_team(bot, bot.look())
-    assert set(field.standing) == set(OLD)
+    assert set(field.standing) == set(BEST)
+    assert field.standing["Antandra"] in FRONT
+
+
+@pytest.mark.parametrize("drag", [True, False])
+def test_prepare_anywhere(game, world, tmp_path, drag):
+    field = world()
+    assert lineup.prepare_anywhere(game.bot(tmp_path), drag=drag) == 5
+    assert set(field.standing) == set(BEST)
+    assert bool([s for s in field.swipes if s[1] < 1200]) is drag
+
+
+def test_prepare_anywhere_keeps_the_old_team_without_a_scan(game, world, tmp_path, monkeypatch):
+    field = world()
+    monkeypatch.setattr(lineup.portraits, "load", lambda _folder: {})
+    assert lineup.prepare_anywhere(game.bot(tmp_path)) == 5
+    assert field.standing == OLD
 
 
 def test_given_team_also_counts_without_automatic_teams(game, world, tmp_path):

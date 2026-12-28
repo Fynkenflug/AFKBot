@@ -231,6 +231,26 @@ def prepare(bot: Bot, mode: str, skip: Iterable[frozenset[str]] = ()) -> frozens
         return frozenset()
 
 
+def prepare_anywhere(bot: Bot, mode: str = STAGES, drag: bool = True) -> int:
+    """Stellt das beste Team auch auf ungewohnten Feldern auf. Gibt zurück, wie viele Helden stehen.
+
+    Bei Truhen und im Dream Realm sind die Plätze anders als in den Stages. Lässt sich dort niemand nach
+    hinten ziehen (27.12.2026) oder ist drag aus, bleiben die Helden da, wo das Spiel sie hinstellt.
+    Geht auch das nicht, kämpft das bisherige Team, freie Plätze füllt er auf.
+    """
+    if bot.config["team"]["automatisch"]:
+        for way in (True, False) if drag else (False,):
+            try:
+                _arrange(bot, mode, drag=way)
+                return TEAM_SIZE
+            except NotChanged as error:
+                log.info("Team bleibt wie es ist: %s", error)
+                break
+            except BotError as error:
+                log.info("%s", error)
+    return quick_fill(bot)
+
+
 def prepare_faction(bot: Bot, faction: str) -> None:
     """Stellt für einen Turm die besten Helden der Fraktion auf und füllt mit den übrigen auf."""
     if bot.config["team"]["automatisch"]:
@@ -262,11 +282,14 @@ def arrange(bot: Bot, mode: str = STAGES, faction: str = "") -> int:
     return TEAM_SIZE
 
 
-def _arrange(bot: Bot, mode: str, faction: str = "", skip: Iterable[frozenset[str]] = ()) -> frozenset[str]:
+def _arrange(
+    bot: Bot, mode: str, faction: str = "", skip: Iterable[frozenset[str]] = (), drag: bool = True
+) -> frozenset[str]:
     """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wer steht.
 
     Steht das richtige Team schon da, tippt der Bot nichts an. Sonst nimmt er alle herunter und stellt
     neu auf: zuerst Fernkämpfer und Supports, die er nach hinten zieht, danach die Nahkämpfer vorn.
+    Ohne drag zieht er niemanden. Dann kommen die Nahkämpfer zuerst, weil das Spiel vorn anfängt.
     """
     pictures = portraits.load(bot.data_dir)
     if not pictures:
@@ -287,9 +310,9 @@ def _arrange(bot: Bot, mode: str, faction: str = "", skip: Iterable[frozenset[st
     for name in before:
         _take_down(bot, heroes.show(name, seen[name]))
     taken: list[Point] = []
-    for entry in sorted(goal, key=lambda e: not _belongs_back(e)):
+    for entry in sorted(goal, key=lambda e: _belongs_back(e) != drag):
         name = key(entry[0].name)
-        if not _place(bot, entry, heroes.show(name, seen[name]), taken):
+        if not _place(bot, entry, heroes.show(name, seen[name]), taken, drag):
             _restore(bot, heroes, before, seen)
             raise BotError(
                 f"{entry[0].name} ließ sich nicht richtig aufstellen, bitte das Team einmal selbst prüfen."
@@ -467,7 +490,7 @@ def _formation(bot: Bot) -> Screen:
     return screen
 
 
-def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point]) -> bool:
+def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point], drag: bool = True) -> bool:
     """Stellt einen Helden auf. Bei False steht er danach nicht auf dem Feld.
 
     taken: Plätze der Helden, die der Bot schon aufgestellt hat. Der neue kommt dazu.
@@ -483,6 +506,8 @@ def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point]) -> bool:
         if is_placed(screen, place):
             _take_down(bot, place)
         return False
+    if not drag:
+        return True
     start = _new_hex(bot, occupied)
     goal = _to_the_back(bot, start, occupied, place) if _belongs_back(entry) else start
     if goal:

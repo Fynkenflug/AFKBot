@@ -540,6 +540,7 @@ class Hunt:
         self.costs = False  # unterwegs kam eine Rückfrage, die etwas kostet
         self.too_far = False  # der Schuh tut nichts
         self.field = ""  # Name und Ort des Kampffelds
+        self.checked = ""  # Kampffeld, auf dem er das Team schon geprüft hat
 
     def run(self) -> str:
         while self.bot.clock() < self.end:
@@ -1108,11 +1109,12 @@ class Hunt:
             self.lost = True
             return True
         try:
-            # Steht schon ein volles Team, kämpft er sofort. Umstellen dauert hier nur lange.
             if lineup.few_slots(screen):
                 need_full_team(self.bot, screen)
-            elif not lineup.quick_fill(self.bot):
-                raise Stuck("Hier ließ sich kein Held aufstellen")
+            elif not self.field or self.field != self.checked:  # nicht vor jeder Runde neu
+                if not lineup.prepare_anywhere(self.bot, drag=False):
+                    raise Stuck("Hier ließ sich kein Held aufstellen")
+                self.checked = self.field
         except (Stuck, BotError) as stop:
             log.info("%s", stop)
             self.lost = True

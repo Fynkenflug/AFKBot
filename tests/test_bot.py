@@ -8,7 +8,7 @@ from afkbot.bot import COPY_POPUPS, NETWORK_POPUPS, PopupResult
 from afkbot.cli import run_tasks
 from afkbot.errors import BotError, DeviceError, NotAvailable
 from afkbot.guide import teams
-from afkbot.tasks import TASKS
+from afkbot.tasks import TASKS, lineup
 from afkbot.tasks import arena as arena_task
 from afkbot.tasks import stages as stage_task
 
@@ -205,6 +205,29 @@ def test_dream_realm_uses_free_attempts_only(game, tmp_path):
     TASKS["dream_realm"][1](bot)
     assert left == [0]
     assert bot.notes == ["2 Kämpfe", "Platz Dream Realm: Top 7.20% (Epic)"]
+
+
+def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypatch):
+    """Am 28.12.2026 kämpfte dort noch ein altes Team ohne Senea."""
+    left, checked = [2], []
+    monkeypatch.setattr(lineup, "prepare_anywhere", lambda _bot: checked.append(game.state) or 5)
+
+    def fight():
+        left[0] -= 1
+        game.state = "dr_fight"
+
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.screens["dr"] = {
+        "texts": lambda: [("Battle", 632, 1774), (f"Chances: {left[0]}/7", 625, 1831)],
+        "actions": {(632, 1774): "dr_prep"}, "blobs": (),
+    }  # fmt: skip
+    game.add(
+        "dr_prep", [("Records", 297, 1828), ("Skip", 556, 1791), ("Battle", 897, 1789)], {(897, 1789): fight}
+    )
+    game.add("dr_fight", [("Tap to close", 540, 1770)], {(540, 1770): "dr"})
+    run(game, tmp_path, "dream_realm")
+    assert left == [0]
+    assert checked == ["dr_prep", "dr_prep"]
 
 
 def test_dream_realm_result_is_no_unknown_popup(game, tmp_path):

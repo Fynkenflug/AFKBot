@@ -60,6 +60,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Bestes Team vor jedem Kampf, auch im Dream Realm und bei Truhen
+Status: offen, zur Info an Fynkenflug
+
+MarmeladenSoos möchte, dass der Bot vor jedem Kampf außer bei Auto Battle das beste Team prüft. Story, Stages, Türme und Arena machten das schon. Im Dream Realm kämpfte noch ein altes Team, bei den Truhen füllte er nur freie Plätze auf.
+
+Neu ist `lineup.prepare_anywhere`: Klappt das Ziehen nach hinten nicht, stellt er dieselben Helden ohne Ziehen auf. Bei Truhen zieht er gar nicht erst, weil das am 27.12. auf diesen Feldern vierzehnmal scheiterte. Die Story nutzt das jetzt auch, statt mit dem bisherigen Team zu kämpfen. Im Dream Realm nimmt er vorerst das Team der AFK Stages. Falls ihr Teams je Boss baut (13), gehört das in `dream_realm._tap`.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Neue Teams im Spiel, je Stage höchstens zwei
 Status: offen, zur Info an Fynkenflug
 
@@ -1399,6 +1406,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | Bestes Team vor jedem Kampf, neu im Dream Realm und bei Truhen, notfalls ohne Ziehen | `lineup.py`, `dream_realm.py`, `chests.py`, `story.py`, README, Tests | Test |
 | 2026-12-28 | M | AFK Stages: je Stage höchstens zwei Teams, `stages_empfohlen` nicht mehr in `spielen` | `stages.py`, `guide/teams.py`, `play.py`, README, Tests | Test |
 | 2026-12-28 | M | Platz in Dream Realm und Rang der Arena im Spielbericht | `ranks.py`, `dream_realm.py`, `arena.py`, `play.py`, `.gitignore`, README, Tests | Bild |
 | 2026-12-28 | M | AFK Stages: Teams nach Guide und Fraktionsbonus, nach Niederlage das nächste Team, Sieger wird gemerkt | `team.py`, `guide/teams.py`, `lineup.py`, `stages.py`, `story.py`, `.gitignore`, README, Tests | Test |
