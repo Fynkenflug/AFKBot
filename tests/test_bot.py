@@ -354,14 +354,22 @@ def with_teams(monkeypatch, names):
 
 def test_stages_try_another_team_after_a_defeat(game, tmp_path, monkeypatch):
     """Auch wenn sonst nach einer Niederlage Schluss ist. Der Sieger bleibt gemerkt."""
-    with_teams(monkeypatch, "ab")
+    with_teams(monkeypatch, "abc")
     log = stages(game, ["loss", "win", "loss", "loss"])
     bot = game.bot(tmp_path, kampf={"bei_niederlage_aufhoeren": True})
     TASKS["stages"][1](bot)
     # b gewinnt und verliert danach, an der neuen Stage darf a wieder ran.
-    assert log == ["afk", "loss", "afk", "win", "loss", "afk", "loss", "afk"]
+    assert log == ["afk", "loss", "afk", "win", "loss", "afk", "loss"]
+    assert stage_task.TEAMS_LOST in bot.notes
     assert teams.load_best(tmp_path) == {"b"}
     assert [n for n in bot.notes if "Stages" in n] == ["1 Stages geschafft"]
+
+
+def test_stages_try_two_teams_at_most(game, tmp_path, monkeypatch):
+    with_teams(monkeypatch, "abcd")
+    log = stages(game, ["loss"] * 4)
+    run(game, tmp_path, "stages", kampf={"bei_niederlage_aufhoeren": True})
+    assert log == ["afk", "loss", "afk", "loss"]
 
 
 def test_stages_without_a_known_team_stop_after_the_defeat(game, tmp_path):

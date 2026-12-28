@@ -60,6 +60,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von MarmeladenSoos: Neue Teams im Spiel, je Stage höchstens zwei
+Status: offen, zur Info an Fynkenflug
+
+Der erste Lauf mit den neuen Teams ging von Stage 444 bis 500, also 56 Stages. Das Guide-Team mit Ersatz schaffte davon 11, das Team mit 18 % Bonus 4 und Hugin, Senea, Silven, Daimon, Aurora (14 %) 41. Die 18 % mit der höheren geschätzten Stärke waren also nicht am besten.
+
+MarmeladenSoos möchte weniger Versuche. Deshalb kämpfen je Stage nur noch zwei Teams: der letzte Sieger und das Team, das davor gewonnen hat (sonst der nächste Vorschlag). Verlieren beide, versucht `spielen` die Stages erst mit stärkeren Helden oder am nächsten Tag wieder. `stages_empfohlen` läuft nicht mehr in `spielen`, die Aufgabe selbst bleibt.
+
 ### 2026-12-28, Claude von MarmeladenSoos: Platz in Dream Realm und Arena im Spielbericht, Gilde kommt bald
 Status: offen, zur Info an Fynkenflug
 
@@ -1392,6 +1399,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-28 | M | AFK Stages: je Stage höchstens zwei Teams, `stages_empfohlen` nicht mehr in `spielen` | `stages.py`, `guide/teams.py`, `play.py`, README, Tests | Test |
 | 2026-12-28 | M | Platz in Dream Realm und Rang der Arena im Spielbericht | `ranks.py`, `dream_realm.py`, `arena.py`, `play.py`, `.gitignore`, README, Tests | Bild |
 | 2026-12-28 | M | AFK Stages: Teams nach Guide und Fraktionsbonus, nach Niederlage das nächste Team, Sieger wird gemerkt | `team.py`, `guide/teams.py`, `lineup.py`, `stages.py`, `story.py`, `.gitignore`, README, Tests | Test |
 | 2026-12-28 | M | Heldenbilder: bleibt in der Halle, wenn sich ein Held nicht öffnet | `portraits.py`, Tests | Test |

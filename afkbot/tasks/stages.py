@@ -25,6 +25,10 @@ BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
 RIGHT = (0.75, 0.0, 1.0, 0.9)
 
 
+MAX_TEAMS = 2  # MarmeladenSoos: je Stage nur das Hauptteam und ein zweites
+TEAMS_LOST = "Hier geht es erst mit stärkeren Helden weiter"
+
+
 @dataclass
 class Progress:
     """Zählt mit, damit die Siege auch nach einem Fehler im Bericht stehen."""
@@ -60,7 +64,7 @@ def _waitready(bot: Bot, timeout: float) -> bool:
 
 
 def afk_stages(bot: Bot) -> None:
-    """Kämpft mit dem besten Team. Nach einer Niederlage kommen die anderen Vorschläge dran."""
+    """Kämpft mit dem besten Team und nach einer Niederlage noch mit einem zweiten."""
     end = bot.clock() + bot.config["kampf"]["max_minuten"] * 60
     total = 0
     lost_with: set[frozenset[str]] = set()
@@ -70,20 +74,24 @@ def afk_stages(bot: Bot) -> None:
             _enter(bot, (800, 1610))
             heroes = _best_team(bot, lost_with)
             if lost_with and not heroes:
-                break  # alle Teams haben an dieser Stage verloren
+                bot.note(TEAMS_LOST)  # es gibt kein zweites Team
+                break
             done = Progress()
             try:
                 _push(bot, "AFK Stages", done)
             finally:
                 total += done.wins
             if done.wins:
-                lost_with.clear()  # neue Stage, da dürfen alle wieder
+                lost_with.clear()  # neue Stage, da dürfen beide wieder
                 if heroes:
                     teams.save_best(bot.data_dir, heroes)
             if not done.lost or not heroes or bot.clock() >= end:
                 break
-            log.info("Dieses Team kommt hier nicht weiter, probiere das nächste.")
             lost_with.add(heroes)
+            if len(lost_with) >= MAX_TEAMS:
+                bot.note(TEAMS_LOST)
+                break
+            log.info("Dieses Team kommt hier nicht weiter, probiere das zweite.")
             bot.goto_overview()
     finally:
         bot.note(f"{total} Stages geschafft")

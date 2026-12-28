@@ -4,8 +4,8 @@ Die Teams stehen fest im Code, jedes mit Quelle und Datum. Ist ein Team zu alt, 
 nicht mehr. Fehlt genau ein Held, nimmt er dafür den besten eigenen Helden derselben Klasse.
 Passt kein Team, stellt er es wie bisher nach der Rangliste zusammen.
 
-Für die AFK Stages gibt es mit options() mehrere Teams, die der Bot nach Niederlagen der Reihe nach
-ausprobiert. Womit er zuletzt gewonnen hat, steht in teams.json.
+Für die AFK Stages gibt es mit options() mehrere Teams, die der Bot je Stage höchstens zwei
+ausprobiert. Womit er zuletzt gewonnen hat, steht in teams.json, dazu das Team davor als zweites.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ from .store import key
 log = logging.getLogger("afkbot")
 
 BEST_FILE = "teams.json"
+MAIN, SECOND = "stages", "stages_zweites"
+LAST_WINNER = "dem letzten Sieg"
 MAX_AGE_DAYS = 150  # eine Season dauert etwa vier Monate
 
 
@@ -181,21 +183,25 @@ def pick(
     """Das Team vom letzten Sieg, sonst der nächste Vorschlag. skip: Diese haben hier schon verloren."""
     own = {key(e[0].name): e for e in entries}
     found = options(entries, kinds)
-    best = load_best(folder)
-    if best and best <= set(own):
-        found.insert(0, ([own[name] for name in sorted(best)], "damit hat er zuletzt gewonnen"))
+    for names, why in ((load_best(folder, SECOND), "das zweite Team"), (load_best(folder), LAST_WINNER)):
+        if names and names <= set(own):
+            found.insert(0, ([own[name] for name in sorted(names)], why))
     return next((option for option in found if team_key(option[0]) not in set(skip)), ([], ""))
 
 
-def load_best(folder: Path) -> frozenset[str]:
+def load_best(folder: Path, which: str = MAIN) -> frozenset[str]:
     try:
-        return frozenset(json.loads((folder / BEST_FILE).read_text(encoding="utf-8"))["stages"])
+        return frozenset(json.loads((folder / BEST_FILE).read_text(encoding="utf-8"))[which])
     except (OSError, ValueError, KeyError, TypeError):
         return frozenset()
 
 
 def save_best(folder: Path, names: frozenset[str]) -> None:
+    """Merkt sich den Sieger. Gewann vorher ein anderes Team, wird das zum zweiten."""
+    before = load_best(folder)
+    second = load_best(folder, SECOND) if before == names else before
+    known = {MAIN: sorted(names), SECOND: sorted(second)}
     try:
-        (folder / BEST_FILE).write_text(json.dumps({"stages": sorted(names)}), encoding="utf-8")
+        (folder / BEST_FILE).write_text(json.dumps(known), encoding="utf-8")
     except OSError as error:
         log.warning("Das beste Team ließ sich nicht merken: %s", error)

@@ -108,10 +108,18 @@ def test_last_winner_comes_first_and_losers_are_skipped(tmp_path):
     assert teams.team_key(teams.pick(tmp_path, mine(), {})[0]) == first
     teams.save_best(tmp_path, second)
     chosen, why = teams.pick(tmp_path, mine(), {})
-    assert (teams.team_key(chosen), why) == (second, "damit hat er zuletzt gewonnen")
+    assert (teams.team_key(chosen), why) == (second, teams.LAST_WINNER)
     assert teams.team_key(teams.pick(tmp_path, mine(), {}, {second})[0]) == first
     everyone = {teams.team_key(o[0]) for o in teams.options(mine(), {})}
     assert teams.pick(tmp_path, mine(), {}, everyone) == ([], "")
+
+
+def test_former_winner_becomes_the_second_team(tmp_path):
+    third, last = (teams.team_key(o[0]) for o in teams.options(mine(), {})[2:4])
+    for winner in (third, last, last):
+        teams.save_best(tmp_path, winner)
+    assert teams.team_key(teams.pick(tmp_path, mine(), {})[0]) == last
+    assert teams.team_key(teams.pick(tmp_path, mine(), {}, {last})[0]) == third
 
 
 def test_winner_with_a_missing_hero_or_a_broken_file_is_ignored(tmp_path):

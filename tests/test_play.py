@@ -8,6 +8,7 @@ from afkbot import play
 from afkbot.config import DEFAULTS
 from afkbot.errors import BotError, NotAvailable
 from afkbot.tasks import TASKS
+from afkbot.tasks.stages import TEAMS_LOST
 from afkbot.tasks.story import CALL_FOR_HELP
 
 TODAY = date(2026, 12, 26)
@@ -95,7 +96,6 @@ def test_order_is_the_one_marmeladensoos_wants(script):
         "stages",
         "tuerme",
         "quests",
-        "stages_empfohlen",
         "story",
         "quests",
         "truhen",
@@ -133,7 +133,6 @@ def test_chests_are_the_last_thing_before_he_stops(script):
     text = run(minutes=0, notify=lambda text, _files: messages.append(text))
     assert "Pause" not in done
     assert done[-1] == "truhen"
-    assert done.index("stages_empfohlen") < done.index("truhen")
     assert "Truhen: 4" in text
     assert "nichts mehr zu tun" in messages[-1]
 
@@ -349,13 +348,22 @@ def test_collects_and_reports_in_a_long_run(script):
     assert reports[0].startswith("**Zwischenstand nach 3 Stunden**")
 
 
-def test_recommended_teams_before_the_chests(script):
+@pytest.mark.parametrize(("levels", "times"), [(0, 1), (5, 2)])
+def test_no_new_try_at_the_stage_where_both_teams_lost(script, monkeypatch, levels, times):
+    """Erst mit stärkeren Helden. Fremde Aufstellungen kopiert er beim Spielen nicht."""
     prepare, run, done = script
-    prepare(stages_empfohlen=[4, 0])
+    prepare(leveln=[0, levels])
+
+    def fight(bot):
+        done.append("stages")
+        bot.note(TEAMS_LOST)
+        bot.note(f"{56 if done.count('stages') == 1 else 0} Stages geschafft")
+
+    monkeypatch.setitem(TASKS, "stages", ("stages", fight))
     text = run(minutes=60)
-    assert done.index("stages_empfohlen") < done.index("truhen")
-    assert done.count("stages_empfohlen") == 2
-    assert "AFK Stages: 4" in text
+    assert done.count("stages") == times
+    assert "stages_empfohlen" not in done
+    assert "AFK Stages: 56" in text
 
 
 def test_same_quest_again_and_again_is_no_progress(script, monkeypatch):
