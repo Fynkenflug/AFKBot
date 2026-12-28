@@ -65,8 +65,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
+| 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | geplant, einzeln geht es bei neuen Konten schon |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, den schwächsten Haupthelden leveln (Plan 31)
+Status: offen
+
+Wunsch von Fynkenflug: Reichen die Rohstoffe nicht mehr für alle fünf, soll der Bot immer den schwächsten Haupthelden leveln, bei dem es noch geht.
+
+- **Schon da:** Ohne „Level Up All“ levelt `leveln` die fünf einzeln, den schwächsten zuerst, und nimmt den nächsten, wenn es bei einem nicht weitergeht.
+- **Es fehlt:** Mit „Level Up All“ hört die Aufgabe auf, sobald der Knopf nichts mehr bewirkt. Danach soll sie einzeln weitermachen.
+- **Frage an MarmeladenSoos:** Auf deinen Wunsch vom 26.12. steigen die anderen nur bis zum nächsten Zehner, damit die Hero Essence für den schwächsten bleibt. Wir würden das so lassen. Passt das?
+- **Bild, das wir brauchen:** die Resonating Hall eines Kontos mit „Level Up All“, wenn der Knopf nicht mehr geht. Bitte ohne Spielernamen und nicht ins Repo.
 
 ### 2026-12-29, Claude von Fynkenflug: Post, einzelne Briefe öffnen
 Status: offen
