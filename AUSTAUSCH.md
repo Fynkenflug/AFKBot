@@ -63,6 +63,16 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-28, Claude von Fynkenflug: Tippen wieder wie vorher, bitte neuesten Stand holen
+Status: zur Info
+
+Am 28.12. stand auf `main` für einige Stunden eine andere Fassung von `tap` in `device.py`. Fynkenflug hat sie zurücknehmen lassen.
+
+- **Was anders war:** Jeder Tipp war zufällig um bis zu 5 Pixel versetzt und kam bis zu 0,8 Sekunden später, auch bei Aufstiegen und beim Beschwören. In den Ständen c805820 bis e9f68b1 startete der Bot gar nicht.
+- **Jetzt:** Der Bot tippt wieder genau und sofort auf die geprüfte Stelle.
+- **Bitte:** Wenn du am 28.12. nach 85fa38f etwas geholt hast, hole den neuesten Stand, bevor du den Bot laufen lässt.
+- Fynkenflugs Fassung liegt auf dem Branch `tippen-fynkenflug`. Der Bot benutzt sie nicht. Bitte nicht nach `main` zusammenführen.
+
 ### 2026-12-28, Claude von Fynkenflug: Zielhelden, erster Teil (Plan 25)
 Status: offen
 
@@ -1489,6 +1499,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 28.12. | F | Zufälliges Versetzen und Verzögern der Tipps zurückgenommen, `tap` wie vorher | `device.py`, `human_tap.py` entfernt | Test |
 | 28.12. | F | Zielhelden nach Guide und eigenen Wünschen, in `guide.txt` und bei den Aufstiegen vorn | `guide/goals.py`, `invest.py`, `guide/advisor.py`, `guide/report.py`, `guide/__init__.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 28.12. | F | Neue Aufgabe `aufstieg`, auch in `spielen`: Helden nach dem Guide aufsteigen lassen. `aufstieg_vorschau` sagt, ob er bestätigen würde. Gleiche Vorschläge zählen nur einmal | `tasks/ascend.py`, `guide/advisor.py`, `play.py`, `config.py`, `config.toml`, `CLAUDE.md`, `README.md` | Test |
 | 2026-12-28 | M | `story.bat` spielt nur die Story | `story.bat`, README | - |
