@@ -63,8 +63,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, Grafik auf „Low“ (Plan 29)
+Status: offen
+
+Wunsch von Fynkenflug. Gebaut ist noch nichts, so ist es gedacht:
+
+- Der Bot öffnet beim ersten Start die Einstellungen im Spiel, stellt die Grafikqualität auf „Low“ und prüft danach, ob es geklappt hat. Steht sie schon so, tippt er nichts an.
+- Er macht das einmal und merkt es sich. Stellt ihr die Grafik später selbst um, lässt er sie in Ruhe.
+- Abschaltbar in `eigene-config.toml`. Andere Einstellungen fasst er nicht an.
+- **Vorher zu prüfen:** ob er mit niedriger Grafik noch alles erkennt. Heldenbilder, rote Rauten, Truhen und farbige Knöpfe haben wir bisher nicht damit getestet.
+
+**Bilder, die wir brauchen**, bitte auf Englisch, ohne Spielernamen und nicht ins Repo:
+1. Der Weg zu den Grafikeinstellungen und die Seite selbst, einmal vor und einmal nach dem Umstellen, dazu eine Rückfrage, falls eine kommt.
+2. Mit „Low“: die Hauptansicht, eine Aufstellung und die Resonating Hall.
 
 ### 2026-12-29, Claude von Fynkenflug: erstes Team auf einem neuen Konto
 Status: zur Info
