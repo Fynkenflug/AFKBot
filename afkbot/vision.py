@@ -31,6 +31,9 @@ MENU_ENTRIES = (
 )  # fmt: skip
 
 
+# Unter "skip this part of the story line?" steht die Zusammenfassung in Altrosa (HSV 171, 46, 150). Das
+# liegt knapp über der Grenze für ein Symbol, der Bot übersprang deshalb nichts (Fynkenflug, 28.12.2026).
+SUMMARY_COLOR = (167, 0, 140), (175, 52, 160)
 # Farbige Zeilen in der Frage der Sanduhr: orange die Versuche, blass rot die Zeit bis zu den nächsten.
 ATTEMPTS = re.compile(
     r"Remaining attempts\s*:?\s*\d{1,2}|Free attempts?\s*\+\s*\d\s*in\s*\d{1,2}:\d{2}:\d{2}", re.I
@@ -187,7 +190,9 @@ class Screen:
             return {"faint": True, "icon": False}
         # Der Text ist dunkel auf hell. Kräftige Farben dazwischen sind ein Symbol.
         band = self.image[max(0, min(rows) - 35) : max(rows) + 35, 150:930]
-        saturation = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)[:, :, 1]
+        hsv = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)
+        saturation = hsv[:, :, 1]
+        saturation[cv2.inRange(hsv, *SUMMARY_COLOR) > 0] = 0
         for ln in question:
             # Diese Zeilen sind im Spiel farbig. Ausgenommen ist nur ihr eigener Text, ein Symbol
             # daneben oder in einer anderen Zeile zählt weiter.

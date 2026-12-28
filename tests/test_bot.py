@@ -1,6 +1,7 @@
 import contextlib
 import re
 
+import cv2
 import pytest
 from fake_game import OVERVIEW
 
@@ -77,6 +78,23 @@ def test_known_question_with_price_is_declined(game, tmp_path, text, icon):
     game.ask(text, icon=icon)
     assert game.bot(tmp_path).handle_popup() is PopupResult.DECLINED
     assert game.confirmed == []
+
+
+@pytest.mark.parametrize("icon", [False, True])
+def test_pink_summary_is_no_price(game, tmp_path, icon):
+    """Die Farbe stammt aus dem echten Spiel. Ein Symbol daneben zählt weiter als Preis (28.12.2026)."""
+    game.ask("Are you sure you want to skip this part of the story line? Go see Hogan.", icon=icon)
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        if game.popup:
+            cv2.putText(image, "Go see Hogan", (200, 970), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (131, 123, 150), 5)
+        return image
+
+    game.screenshot = screenshot
+    result = game.bot(tmp_path).handle_popup()
+    assert result is (PopupResult.DECLINED if icon else PopupResult.CONFIRMED)
 
 
 def test_counts_are_no_prices(game, tmp_path):
