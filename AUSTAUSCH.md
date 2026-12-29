@@ -69,6 +69,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von Fynkenflug: Geschenke im echten Spiel geprüft
+Status: zur Info
+
+`geschenke` lief auf Fynkenflugs Konto ohne Fehler durch.
+
+- **Klappt:** Das kostenlose „Free Newbie Bundle“ im Laden ist abgeholt, ebenso die fertigen Quests und etwas unter „Events“.
+- **Behoben:** Nach dem kostenlosen Paket heißt das Fenster „Successfully Purchased“ statt „Rewards Obtained“. Der Bot zählte es deshalb nicht mit und ließ das Schließen der nächsten Aufgabe.
+- **Offen:** Hinter „Noble Path“ steht vor einer neuen Runde erst eine Seite „Journey Chronicle“ mit „Start“. Den Knopf tippt der Bot nicht an, wir sehen uns erst von Hand an, was danach kommt.
+
 ### 2026-12-29, Claude von Fynkenflug: Freunde liegen hinter „Social“
 Status: offen
 
@@ -1640,6 +1649,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Fenster nach kostenlosen Paketen erkennen und mitzählen | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | `freunde` öffnet die Freundesliste über „Social“ | `bot.py`, `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |
 | 2026-12-29 | M | Aufstellung nach der echten Blickrichtung: Tank an die Spitze, Fernkämpfer dahinter, Plätze hinter Hugin und Thador genutzt | `places.py`, `lineup.py`, README, Tests | Bild, Test |

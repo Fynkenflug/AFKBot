@@ -172,14 +172,15 @@ SHOP = [("17,99 €", 357, 361), ("Purchase", 100, 1020), ("Free Newbie Bundle",
         ("Elite Mauler Bundle", 858, 955), ("20", 885, 1139)]  # fmt: skip
 
 
-def test_free_bundle_is_taken_next_to_a_shop_tab(world, tmp_path):
+@pytest.mark.parametrize("title", ["Rewards Obtained", "Successfully Purchased"])
+def test_free_bundle_is_taken_next_to_a_shop_tab(world, tmp_path, title):
     world.marks["overview"] = [(1048, 1299, True)]
     world.marks["shop"] = [(1007, 621, True)]
     world.screens["overview"]["actions"] |= {(1011, 1329): "shop"}
 
     def take():
         world.marks["shop"] = []
-        world.add("shop", [*SHOP, ("Rewards Obtained", 540, 700), ("Tap to close", 540, 1812)],
+        world.add("shop", [*SHOP, (title, 540, 700), ("Tap to close", 540, 1812)],
                   {(540, 1812): lambda: world.add("shop", SHOP)})  # fmt: skip
 
     world.add("shop", SHOP, {(854, 844): take})

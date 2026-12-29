@@ -184,10 +184,13 @@ def _close_new_hero(bot: Bot) -> int:
 
 
 def _close_rewards(bot: Bot) -> int:
-    """Manche Geschenke gibt es schon beim Öffnen. Das Fenster davor verdeckt sonst alles andere."""
+    """Manche Geschenke gibt es schon beim Öffnen. Das Fenster davor verdeckt sonst alles andere.
+
+    Nach einem kostenlosen Paket im Laden steht dort "Successfully Purchased" (29.12.2026).
+    """
     for count in range(3):
         screen = bot.look()
-        if not screen.find("Rewards Obtained", contains=True):
+        if not screen.find("Rewards Obtained", "Successfully Purchased", contains=True):
             return count
         close = screen.find("Tap to close", contains=True)
         bot.tap(close or (540, 1812), wait=2)
