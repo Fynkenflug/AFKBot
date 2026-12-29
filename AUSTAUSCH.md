@@ -66,8 +66,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Tausch der Haupthelden in den Vorgaben aus, Test im Spiel offen |
+| 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | geplant, ein Bild fehlt |
+| 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | geplant, Bilder sind da |
+| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, zu klären, welche Seite gemeint ist |
+| 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | geplant, Bilder sind da |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: vier neue Aufgaben (Plan 32 bis 35)
+Status: offen
+
+Wünsche von Fynkenflug, gebaut ist noch nichts. Die Texte habe ich mit dem Bot an echten Bildern gelesen.
+
+- **32, Helden freischalten:** Unter „Resonance Heroes“ steht auf neuen Helden „Unlock“ statt eines Levels, mit rotem Ausrufezeichen (gelesen bei (133, 1288)). Der Bot soll sie antippen und freischalten, aber nichts bestätigen, was Diamanten oder Eicheln kostet. Danach braucht er einen neuen `helden_scan`. Das Fenster nach dem Antippen haben wir noch nicht gesehen.
+- **33, Noble Path:** Unten liegen Reiter wie „Noble Path“, „Journey Chronicle“, „Winter Journal“ und „Fabled Road“. Zahl und Namen wechseln, und die Leiste verschiebt sich nach jedem Tipp. `geschenke` merkt sich Stellen statt Reiter und kann so einen auslassen. Künftig soll er die Leiste ganz durchgehen und in jedem Reiter mit Geschenk „Quick Claim“ antippen. Die Knöpfe „Unlock ...“ und „+“ bleiben tabu.
+- **34, AFK Stages:** Das Bild dazu zeigt „Fabled Road“, also einen Reiter aus 33. Wir klären noch, ob es außerdem eine eigene Seite bei den AFK Stages gibt.
+- **35, Limited Bundle:** Mehrere Seiten mit Pfeilen und Punkten, darin gelbe Felder mit „Free“. Das Feld glitzert, deshalb liest der Bot „Free“ dort nicht immer. Er soll mehrmals hinsehen und nur tippen, wenn er es gelesen hat. Gesperrte Felder und Felder mit Preis bleiben tabu.
+- **Für 31, Haupthelden tauschen:** Neben „Hands of Resonance“ ist rechts ein runder Knopf mit Helm und Feder (996, 688). Vielleicht tauscht man die Haupthelden dort statt durch Ziehen.
 
 ### 2026-12-29, Claude von MarmeladenSoos: Zeitlimit für Truhen, Arena mit Mauern
 Status: offen, zur Info an Fynkenflug
