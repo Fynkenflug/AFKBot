@@ -3,41 +3,46 @@
 import json
 from datetime import date
 
+import cv2
 import numpy as np
 import pytest
 from test_heroes import Hall
 from test_team import put
 
-from afkbot.tasks import TASKS, hands, portraits
+from afkbot.tasks import TASKS, hands, portraits, roster
 
 HANDS_AT = [(136, 868), (340, 868), (540, 868), (740, 868), (944, 868)]
 OTHERS_AT = [(136, 1207), (300, 1207), (462, 1207), (628, 1207)]
 GOOD = ["Rowan", "Koko", "Cecia", "Thoran", "Odie"]
 
 
+BLUE, PURPLE = (209, 180, 144), (214, 126, 182)
+
+
 class World:
-    """Halle mit gemalten Helden. Ziehen tauscht zwei Plätze, wie im Guide beschrieben."""
+    """Halle und Tauschseite mit gemalten Helden. Aufbau aus den Bildern vom 29.12.2026."""
 
     def __init__(self, game, tmp_path, hands_, others):
-        self.game, self.hands, self.others, self.works, self.drags = (
-            game,
-            list(hands_),
-            list(others),
-            True,
-            [],
-        )
+        self.game, self.hands, self.others = game, list(hands_), list(others)
+        self.old = self.new = None
+        self.swaps, self.works = [], True
         for name in [*hands_, *others]:
             image = np.zeros((1920, 1080, 3), np.uint8)
             put(image, name, 500, 900, 0.88)
             w, h = round(48 / 0.88), round(42 / 0.88)
-            picture = hands.portraits.cv2.resize(image[900 - h : 900 + h, 500 - w : 500 + w], (96, 84))
+            picture = cv2.resize(image[900 - h : 900 + h, 500 - w : 500 + w], (96, 84))
             portraits.save(tmp_path, name, picture)
-        game.add("hall", [])
+        game.add("hall", [], {hands.CHANGE: "change"})
         game.screens["hall"]["texts"] = self.texts
+        game.add("change", [("Choose the hero to be replaced", 538, 160), ("Confirm", 538, 1797)], {
+            **{(x, hands.HANDS_ROW): lambda i=i: setattr(self, "old", i) for i, (x, _) in enumerate(HANDS_AT)},
+            **{(127 + 165 * i, 786): lambda i=i: setattr(self, "new", i) for i in range(5)},
+            (538, 1797): self.confirm,
+        })  # fmt: skip
         game.state = "hall"
-        plain = game.screenshot
+        plain, plain_back = game.screenshot, game.back
         game.screenshot = lambda: self.paint(plain())
-        game.drag = self.drag
+        game.back = lambda: setattr(game, "state", "hall") if game.state == "change" else plain_back()
 
     def texts(self):
         return [
@@ -47,18 +52,26 @@ class World:
         ]  # fmt: skip
 
     def paint(self, image):
-        if self.game.state == "hall" and not self.game.popup:
-            for name, place in zip(self.hands, HANDS_AT, strict=True):
-                put(image, name, *place, 0.88)
-            for name, place in zip(self.others, OTHERS_AT, strict=False):
-                put(image, name, *place, 1.04)
+        if self.game.popup:
+            return image
+        if self.game.state == "hall":
+            for name, (x, y) in zip(self.hands, HANDS_AT, strict=True):
+                put(image, name, x, y, 0.88)
+                image[y + 100 : y + 114, x - 80 : x + 80] = BLUE if name in roster.COMPANIONS else PURPLE
+            for name, (x, y) in zip(self.others, OTHERS_AT, strict=False):
+                put(image, name, x, y, 1.04)
+                image[y + 82 : y + 95, x - 65 : x + 65] = BLUE if name in roster.COMPANIONS else PURPLE
+        elif self.game.state == "change":
+            for i, name in enumerate(self.others):
+                put(image, name, 127 + 165 * i, 786)
         return image
 
-    def drag(self, x1, y1, x2, y2, _ms):
-        self.drags.append(((x1, y1), (x2, y2)))
+    def confirm(self):
+        i, j = self.old, self.new
+        self.swaps.append((self.hands[i], self.others[j]))
         if self.works:
-            i, j = OTHERS_AT.index((x1, y1)), HANDS_AT.index((x2, y2))
-            self.others[i], self.hands[j] = self.hands[j], self.others[i]
+            self.hands[i], self.others[j] = self.others[j], self.hands[i]
+        self.game.state = "hall"
 
 
 RANKS = {"Rowan": "Mythic", "Koko": "Epic", "Cecia": "Epic+", "Thoran": "Legendary", "Odie": "Epic",
@@ -84,12 +97,12 @@ def test_higher_ascended_heroes_become_main_heroes(game, tmp_path, world):
     assert bot.notes == ["Neuer Hauptheld: Thoran (Legendary)", "Neuer Hauptheld: Koko (Epic)"]
 
 
-def test_nothing_is_dragged_when_the_best_are_there_or_it_is_off(game, tmp_path, world):
+def test_nothing_is_swapped_when_the_best_are_there_or_it_is_off(game, tmp_path, world):
     hall = world(GOOD, ["Fay", "Valen"])
     assert hands.swap(bot_for(game, tmp_path)) == 0
     hall.hands[0], hall.others[0] = "Fay", "Rowan"
     assert hands.swap(bot_for(game, tmp_path, on=False)) == 0
-    assert hall.drags == []
+    assert hall.swaps == []
 
 
 def test_failed_swap_is_not_repeated_on_the_same_day(game, tmp_path, world):
@@ -98,16 +111,25 @@ def test_failed_swap_is_not_repeated_on_the_same_day(game, tmp_path, world):
     assert hands.swap(bot) == 0
     assert "Rowan ließ sich nicht als Hauptheld einsetzen" in bot.notes[0]
     assert json.loads((tmp_path / hands.FILE).read_text())["fehlgeschlagen"] == date.today().isoformat()
-    count = len(hall.drags)
+    count = len(hall.swaps)
     assert hands.swap(bot) == 0
-    assert len(hall.drags) == count
+    assert len(hall.swaps) == count
+
+
+def test_companions_are_replaced_first(game, tmp_path, world):
+    """Chippy und Hammie können nicht aufsteigen. Auch ein Held auf Elite ist besser."""
+    hall = world(["Rowan", "Hammie", "Chippy", "Cecia", "Odie"], ["Koko", "Lenya"])
+    assert hands.swap(bot_for(game, tmp_path)) == 2
+    assert hall.swaps == [("Hammie", "Koko"), ("Chippy", "Lenya")]
+    assert set(hall.others) == {"Hammie", "Chippy"}
 
 
 def test_unknown_question_is_declined(game, tmp_path, world):
     hall = world(["Valen", "Koko", "Cecia", "Thoran", "Odie"], ["Rowan"])
-    game.drag = lambda *_: game.ask("Swap heroes for 50 Diamonds?", icon=True)
+    game.screens["change"]["actions"][(538, 1797)] = lambda: game.ask("Swap for 50 Diamonds?", icon=True)
     assert hands.swap(bot_for(game, tmp_path)) == 0
     assert game.confirmed == []
+    assert game.state == "hall"
     assert "Rowan" in hall.others
 
 
@@ -126,11 +148,11 @@ def test_heroes_with_unknown_rank_stay():
     assert hands.next_swap(hall, {"Fay": 9, "Rowan": 1}) == ("Fay", (0, 868))
 
 
-def test_without_a_scan_nothing_is_dragged(game, tmp_path, world):
+def test_without_a_scan_nothing_is_swapped(game, tmp_path, world):
     hall = world(["Valen", "Koko", "Cecia", "Thoran", "Odie"], ["Rowan"])
     (tmp_path / "helden.json").unlink()
     assert hands.swap(bot_for(game, tmp_path)) == 0
-    assert hall.drags == []
+    assert hall.swaps == []
 
 
 # ---- Zusammenspiel mit dem Leveln ----

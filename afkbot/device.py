@@ -123,10 +123,6 @@ class Device:
     def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int) -> None:
         self._adb("shell", "input", "swipe", *map(str, (x1, y1, x2, y2, ms)))
 
-    def drag(self, x1: int, y1: int, x2: int, y2: int, ms: int) -> None:
-        """Wie swipe, hält aber am Anfang kurz fest. So lässt sich etwas in einer Liste greifen."""
-        self._adb("shell", "input", "draganddrop", *map(str, (x1, y1, x2, y2, ms)))
-
     def back(self) -> None:
         self._adb("shell", "input", "keyevent", "4")
 

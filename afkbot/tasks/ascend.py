@@ -26,7 +26,7 @@ from ..guide import store
 from ..invest import Step
 from ..vision import Line, Screen
 from .heroes import HALL_LABELS, first_hero, open_hall
-from .roster import END_MARKERS, MAX_HEROES, MAX_UNKNOWN, NEXT_HERO, match_rank, read_hero
+from .roster import MAX_HEROES, MAX_UNKNOWN, NEXT_HERO, match_rank, read_hero
 
 log = logging.getLogger("afkbot")
 
@@ -257,7 +257,7 @@ def _browse(bot: Bot, names: list[str]) -> Iterator[dict | None]:
             unknown = 0
             repeated = repeated + 1 if hero["name"] in seen else 0
             seen.add(hero["name"])
-            if hero["name"] in END_MARKERS or repeated >= 2:
+            if repeated >= 2:  # nicht bei Chippy und Hammie aufhören, sie können auch vorn stehen
                 return
         bot.tap(NEXT_HERO, wait=1.5)
 

@@ -32,8 +32,9 @@ NEXT_HERO = (1045, 1080)
 NAME_AREA = (110, 60, 950, 260)
 RANK_AREA = (5, 5, 130, 170)
 EX_AREA = (10, 1400, 450, 1650)
-# Diese Begleiter stehen immer am Ende der Liste.
-END_MARKERS = ("Chippy", "Hammie")
+# Begleiter ohne Aufstieg. Sie stehen am Ende der Liste, bei neuen Konten aber oft unter den Haupthelden: Am
+# 29.12.2026 kam Hammie gleich nach Valen, und der Scan hörte nach einem einzigen Helden auf.
+COMPANIONS = ("Chippy", "Hammie")
 MAX_HEROES = 220
 MAX_UNKNOWN = 3
 BASES = ("Supreme", "Legendary", "Mythic", "Epic", "Elite")
@@ -124,7 +125,7 @@ def read_hero(bot: Bot, image: np.ndarray, names: list[str]) -> dict | None:
     name = match_name(_read(bot, image, NAME_AREA, 2), names) or _name_on_screen(bot, image, names)
     if name is None:
         return None
-    if name in END_MARKERS:
+    if name in COMPANIONS:
         return {"name": name, "aufstieg": None, "ex": None}
     rank = match_rank(" ".join(ln.text for ln in _read(bot, image, RANK_AREA, 4)))
     ex = match_ex(" ".join(ln.text for ln in _read(bot, image, EX_AREA, 3)), rank)
@@ -135,6 +136,7 @@ def _collect(bot: Bot, names: list[str]) -> tuple[dict[str, dict], bool]:
     """Liest alle Helden. Der zweite Wert sagt, ob die Liste sicher vollständig ist."""
     complete = True
     heroes: dict[str, dict] = {}
+    companions: set[str] = set()
     unknown = repeated = 0
     for number in range(MAX_HEROES):
         image = bot.device.screenshot()
@@ -150,9 +152,10 @@ def _collect(bot: Bot, names: list[str]) -> tuple[dict[str, dict], bool]:
             if unknown >= MAX_UNKNOWN:
                 log.warning("Drei Helden hintereinander nicht erkannt, breche den Scan ab.")
                 break
-        elif hero["name"] in END_MARKERS:
-            break
-        elif hero["name"] in heroes:
+        elif hero["name"] in COMPANIONS and hero["name"] not in companions:
+            companions.add(hero["name"])
+            unknown = repeated = 0
+        elif hero["name"] in heroes or hero["name"] in companions:
             # Einmal kann ein Tipp verloren gehen, danach ist die Liste zu Ende.
             repeated += 1
             if repeated >= 2:

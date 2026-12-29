@@ -109,6 +109,12 @@ def name_of(crop: np.ndarray, pictures: dict[str, np.ndarray]) -> str | None:
     return name if name is not None and scores[name] >= SAME else None
 
 
+def find_in(image: np.ndarray, rows: slice, picture: np.ndarray) -> Hit | None:
+    """Sucht einen Helden in einem Streifen des Bildes, wo er so groß ist wie in der Aufstellung."""
+    hit = _best(image[rows], picture[6:-6, 6:-6])
+    return Hit(hit.x, hit.y + rows.start, hit.score) if hit.score >= SAME else None
+
+
 def load(folder: Path) -> dict[str, np.ndarray]:
     """Gespeicherte Bilder nach Vergleichsname, siehe guide.store.key."""
     pictures = {}

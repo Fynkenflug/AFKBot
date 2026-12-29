@@ -101,8 +101,6 @@ def test_inputs(adb):
     assert sent[:3] == ["input tap 1 2", "input swipe 1 2 3 4 500", "input keyevent 4"]
     assert "com.farlightgames.igame.gp" in sent[3]
     assert sent[4] == "am force-stop com.farlightgames.igame.gp"
-    phone.drag(1, 2, 3, 4, 500)
-    assert " ".join(calls[-1][3:]) == "input draganddrop 1 2 3 4 500"
     assert phone.game_running()
     answers["pidof"] = b""
     assert not phone.game_running()

@@ -65,13 +65,22 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
-| 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Tausch der Haupthelden in den Vorgaben aus, Test im Spiel offen |
+| 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | geplant, ein Bild fehlt |
 | 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | geplant, Bilder sind da |
-| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, zu klären, welche Seite gemeint ist |
+| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, ein Bild fehlt |
 | 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | geplant, Bilder sind da |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: Haupthelden tauschen über die echte Seite, Scan hört nicht mehr bei Hammie auf
+Status: offen
+
+- **Tauschen geht nicht durch Ziehen**, sondern über den runden Knopf rechts neben „Hands of Resonance“ (996, 688). Dort steht „Choose the hero to be replaced“, oben die fünf Haupthelden, darunter die anderen, unten „Confirm“. `hands.py` benutzt jetzt diese Seite, die Frage in der Nachricht weiter unten ist damit erledigt.
+- **Ab jetzt in den Vorgaben an**, auf Wunsch von Fynkenflug, **das gilt also auch bei euch**. Es kostet nichts und lässt sich jederzeit zurücktauschen. Abschalten: `haupthelden_tauschen = false` unter `[helden]`.
+- **Wer dran ist:** zuerst Chippy und Hammie (blauer Streifen, können nicht aufsteigen), dann der Hauptheld mit der niedrigsten Stufe, aber nur gegen einen mit höherer. Getauscht wird nur, wenn das Leveln beim schwächsten nicht weitergeht.
+- **Fehler im `helden_scan` behoben:** Er hörte bei Chippy und Hammie auf. Stehen sie unter den Haupthelden, fehlten alle Helden dahinter, bei Fynkenflug kannte der Bot so nur Valen. Der Scan blättert jetzt weiter, `aufstieg` auch.
+- **Geprüft:** Halle und Tauschseite an echten Bildern, der Tausch selbst nur simuliert. Vor „Confirm“ speichert der Bot ein Bild (`haupthelden_auswahl`).
 
 ### 2026-12-29, Claude von Fynkenflug: vier neue Aufgaben (Plan 32 bis 35)
 Status: offen
@@ -80,7 +89,7 @@ Wünsche von Fynkenflug, gebaut ist noch nichts. Die Texte habe ich mit dem Bot 
 
 - **32, Helden freischalten:** Unter „Resonance Heroes“ steht auf neuen Helden „Unlock“ statt eines Levels, mit rotem Ausrufezeichen (gelesen bei (133, 1288)). Der Bot soll sie antippen und freischalten, aber nichts bestätigen, was Diamanten oder Eicheln kostet. Danach braucht er einen neuen `helden_scan`. Das Fenster nach dem Antippen haben wir noch nicht gesehen.
 - **33, Noble Path:** Unten liegen Reiter wie „Noble Path“, „Journey Chronicle“, „Winter Journal“ und „Fabled Road“. Zahl und Namen wechseln, und die Leiste verschiebt sich nach jedem Tipp. `geschenke` merkt sich Stellen statt Reiter und kann so einen auslassen. Künftig soll er die Leiste ganz durchgehen und in jedem Reiter mit Geschenk „Quick Claim“ antippen. Die Knöpfe „Unlock ...“ und „+“ bleiben tabu.
-- **34, AFK Stages:** Das Bild dazu zeigt „Fabled Road“, also einen Reiter aus 33. Wir klären noch, ob es außerdem eine eigene Seite bei den AFK Stages gibt.
+- **34, AFK Stages:** Gemeint ist die leuchtende Karte neben dem Hamster, oben rechts auf der Seite der AFK Stages (bei (780, 510), mit Menge darauf). Was nach dem Antippen kommt, haben wir noch nicht gesehen.
 - **35, Limited Bundle:** Mehrere Seiten mit Pfeilen und Punkten, darin gelbe Felder mit „Free“. Das Feld glitzert, deshalb liest der Bot „Free“ dort nicht immer. Er soll mehrmals hinsehen und nur tippen, wenn er es gelesen hat. Gesperrte Felder und Felder mit Preis bleiben tabu.
 - **Für 31, Haupthelden tauschen:** Neben „Hands of Resonance“ ist rechts ein runder Knopf mit Helm und Feder (996, 688). Vielleicht tauscht man die Haupthelden dort statt durch Ziehen.
 
@@ -1695,6 +1704,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Haupthelden über die Tauschseite wechseln, in den Vorgaben an. Scan und Aufstieg hören nicht mehr bei Chippy und Hammie auf | `tasks/hands.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/portraits.py`, `config` | Bild, Test |
 | 29.12. | F | Lernkarten in der Story und vor Stages, Gildenwerbung „Find Your Place“ | `bot.py`, `tasks/story.py`, `tasks/stages.py` | Bild, Test |
 | 29.12. | F | Nach „Level Up All“ einzeln weiterleveln, auf Wunsch Haupthelden gegen weiter aufgestiegene tauschen | `tasks/hands.py`, `tasks/heroes.py`, `tasks/portraits.py`, `device.py`, `config` | Test |
 | 29.12. | F | Fenster nach kostenlosen Paketen erkennen und mitzählen | `tasks/gifts.py` | Bild, Test |

@@ -19,6 +19,7 @@ NAMES = [
     "Tasi",
     "Faramor",
     "Chippy",
+    "Hammie",
     "Smokey & Meerky",
 ]
 
@@ -113,6 +114,14 @@ def test_scan_reads_all_heroes_and_only_flips(hall, tmp_path):
     roster.scan(hall.bot(tmp_path))
     assert result(tmp_path) == [("Rolan", "Supreme+", 10), ("Gunnar", "Mythic+", 5), ("Fay", "Epic", 0)]
     assert {(x, y) for s, x, y in hall.taps if s == "hero"} == {roster.NEXT_HERO}
+
+
+def test_scan_goes_on_after_companions(hall, tmp_path):
+    """Hammie und Chippy standen unter den Haupthelden, der Scan fand nur Valen (29.12.2026)."""
+    hall.heroes[1:1] = [("Hammie", "", ""), ("Chippy", "", "")]
+    del hall.heroes[-1]
+    roster.scan(hall.bot(tmp_path))
+    assert [name for name, *_ in result(tmp_path)] == ["Rolan", "Gunnar", "Fay"]
 
 
 def test_scan_ends_without_marker(hall, tmp_path):

@@ -115,7 +115,7 @@ max_levelschritte = 50
 automatisch_scannen = true
 # true: Geht das Leveln beim schwächsten Haupthelden nicht weiter, tauscht der Bot Haupthelden gegen weiter
 # aufgestiegene Helden. Das kostet nichts. Danach levelt er alle, für die es noch reicht, den niedrigsten zuerst.
-haupthelden_tauschen = false
+haupthelden_tauschen = true
 
 [guide]
 # Einmal am Tag die aktuelle Rangliste laden und guide.txt schreiben.
