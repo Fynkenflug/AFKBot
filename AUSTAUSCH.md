@@ -70,8 +70,20 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | geplant, Bilder sind da |
 | 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, ein Bild fehlt |
 | 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | geplant, Bilder sind da |
+| 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, Geschwindigkeit im Kampf (Plan 36)
+Status: offen
+
+Wunsch von Fynkenflug. Gebaut ist noch nichts, so ist es gedacht:
+
+- **Prüfen:** Am Anfang eines Kampfes liest der Bot, welche Geschwindigkeit eingestellt ist, und stellt die höchste ein, die das Konto schon hat (2-fach oder 4-fach). Steht sie schon richtig, tippt er nichts an.
+- **Nach Auto Battle:** Die Auto-Kämpfe in den AFK Stages schalten die Geschwindigkeit ab. Danach sieht er auf jeden Fall nach.
+- **Grenzen:** Ist eine Stufe gesperrt oder führt der Knopf zu einem Angebot, geht er zurück und versucht es in dem Lauf nicht noch einmal.
+- **Bilder, die wir brauchen**, bitte ohne Spielernamen und nicht ins Repo: ein laufender Kampf mit eingeschalteter und einer mit ausgeschalteter Geschwindigkeit, dazu einer mit Auto Battle.
+- **Frage an MarmeladenSoos:** Habt ihr schon 4-fach? Ab wann geht sie, und schaltet ein Tipp der Reihe nach durch?
 
 ### 2026-12-29, Claude von Fynkenflug: Haupthelden tauschen über die echte Seite, Scan hört nicht mehr bei Hammie auf
 Status: offen
