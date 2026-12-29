@@ -70,7 +70,9 @@ NEAR = 60  # so genau genügt es beim Verschieben
 PATCH = 70  # so viel Karte um eine Truhe herum merkt sich der Bot, um sie wiederzuerkennen
 MAX_WALK = 150
 MAX_STANDING = 4
-MAX_TRIES = 2  # so oft versucht er dieselbe Truhe
+MAX_TRIES = 1  # so oft versucht er dieselbe Truhe, der zweite Versuch scheiterte immer (29.12.2026)
+MAX_CHEST = 120  # so viele Sekunden für den Weg zu einer Truhe, nach jedem Sieg kommt Zeit dazu
+AFTER_FIGHT = 60
 MAX_FAILURES = 8
 MAX_ERRORS = 3  # so oft hintereinander darf etwas ganz schiefgehen
 MAX_PICTURES = 8  # je Art, sonst füllt ein langer Lauf die Festplatte
@@ -526,6 +528,7 @@ class Hunt:
         self.bot, self.memory = bot, _memory()
         minutes = bot.config["truhen"]["max_minuten"]
         self.end = bot.clock() + minutes * 60 if minutes else float("inf")
+        self.until = float("inf")  # bis dahin muss er bei der Truhe sein
         self.pictures: Counter[str] = Counter()
         self.errors = 0
         self.tried: list[Tried] = []  # in diesem Lauf versucht
@@ -812,6 +815,7 @@ class Hunt:
                 entry.tries = MAX_TRIES
             return False
         fights = self.fights
+        self.until = bot.clock() + MAX_CHEST
         if self._reach() and self._open():
             entry.opened = True
             return True
@@ -965,7 +969,7 @@ class Hunt:
         Unterwegs reicht das schnelle Bild. Texte liest der Bot erst, wenn sich nichts mehr bewegt.
         """
         bot = self.bot
-        end = bot.clock() + MAX_WALK
+        end = min(bot.clock() + MAX_WALK, self.until)
         still, rounds, last = 0, 0, bot.glance()
         while bot.clock() < end:
             bot.sleep(0.6)
@@ -1007,6 +1011,9 @@ class Hunt:
         """Die letzten Schritte: erst die Gegner davor besiegen, dann nach der kleinen Karte zur Truhe."""
         bot = self.bot
         for push in range(MAX_PUSHES):
+            if bot.clock() > self.until:
+                log.info("Das dauert zu lange, lasse diese Truhe aus.")
+                return False
             screen = bot.look()
             if can_open(screen):
                 return True
@@ -1071,6 +1078,7 @@ class Hunt:
                     bot.tap_point(USE, "Battle Modes", wait=3)
                     continue
                 self.fights += 1
+                self.until = max(self.until, bot.clock() + AFTER_FIGHT)
                 log.info("Gegner besiegt")
                 return True
             else:

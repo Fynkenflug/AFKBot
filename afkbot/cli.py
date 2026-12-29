@@ -52,6 +52,7 @@ BOT_COMMANDS = {
 
 def play_alone(config: dict) -> None:
     """Startet BlueStacks, falls nötig, und lässt den Bot selbst entscheiden."""
+    limit = config["truhen"]["max_minuten"]
     config = play.settings(config)
     player, reader = BlueStacks(config["geraet"]), make_ocr_reader()
     with_pictures = config["auto"]["bilder_senden"]
@@ -62,6 +63,7 @@ def play_alone(config: dict) -> None:
             ROOT,
             config["spielen"]["max_minuten"],
             scan_days=config["guide"]["scan_tage"],
+            chest_limit=limit,
             notify=lambda text, files: discord.notify(ROOT, text, files if with_pictures else []),
         )
     finally:

@@ -60,3 +60,12 @@ def test_everyone_gets_a_place_of_his_own(names):
     assert set(spots) == set(names.lower().split())
     assert len(set(spots.values())) == len(spots)
     assert set(spots.values()) <= set(places.FIELD)
+
+
+def test_walled_field_still_uses_the_usual_places():
+    """In "Arena III" fängt Senea hinter der Mauer bei (203, 581) an (29.12.2026)."""
+    senea = (Hero("Senea", "Epic", 0), "S", "S-Level Graveborn Marksman")
+    first, second, *_ = places.choices(senea, places.CENTER, (203, 581))
+    assert (first, second) == (places.CENTER, places.BACK)
+    thador = (Hero("Thador", "Epic", 0), "S", "A-Level Wilder Tank")
+    assert places.choices(thador, places.TIP, (203, 581)) == []

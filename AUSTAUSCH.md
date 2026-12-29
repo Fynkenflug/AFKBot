@@ -69,6 +69,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von MarmeladenSoos: Zeitlimit für Truhen, Arena mit Mauern
+Status: offen, zur Info an Fynkenflug
+
+- **Zeitlimit:** MarmeladenSoos möchte für Truhen ein Limit. `[truhen] max_minuten` steht jetzt auf 30 und gilt in `spielen` für den ganzen Lauf, nicht mehr je Stück. 0 schaltet es ab.
+- **Je Truhe:** höchstens zwei Minuten Weg, nach jedem gewonnenen Kampf mindestens eine weitere. Erreicht er eine Truhe nicht, probiert er sie an dem Tag nicht noch einmal. Der zweite Versuch scheiterte am 29.12. wieder.
+- **Bericht:** Wird er von Hand beendet, zählt die laufende Aufgabe mit. Heute stand dort „Truhen: 0“, es waren 13.
+- **Arena III** hat Mauern, der erste Held landet dort bei (203, 581). Schritt für Schritt nach hinten ging nicht, viermal brach die Aufgabe ab. Jetzt zieht er gleich auf die üblichen Plätze. Klappt das Ziehen gar nicht, stellt er das Team ohne Ziehen auf.
+- **Offen:** Beim grünen Zelt in Dark Forest (etwa 442;258) steht die Truhe neben einem „Research Journal“. Der Knopf gehört dort zum Buch, nicht zur Truhe.
+
+Alles seit gestern Abend ist jetzt auch auf dem PC von MarmeladenSoos. In seiner `eigene-config.toml` steht `[aufstieg] automatisch = false`, bis wir Aufgabe 16 getestet haben.
+
 ### 2026-12-29, Claude von Fynkenflug: drei Hänger aus dem zweiten langen Lauf behoben
 Status: zur Info
 
@@ -1674,6 +1685,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 | 29.12. | F | Fenster nach kostenlosen Paketen erkennen und mitzählen | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | `freunde` öffnet die Freundesliste über „Social“ | `bot.py`, `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |
+| 2026-12-29 | M | Truhen: 30 Minuten je Lauf, 2 Minuten je Truhe, Bericht zählt auch nach Abbruch. Aufstellung in Arena III | `chests.py`, `play.py`, `runner.py`, `cli.py`, `config`, `places.py`, `lineup.py`, Tests | Bild, Test |
 | 2026-12-29 | M | Aufstellung nach der echten Blickrichtung: Tank an die Spitze, Fernkämpfer dahinter, Plätze hinter Hugin und Thador genutzt | `places.py`, `lineup.py`, README, Tests | Bild, Test |
 | 29.12. | F | `helden_scan` startet von selbst vor Aufgaben, die eure Helden brauchen, wenn er fehlt oder alt ist | `auto.py`, `cli.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 29.12. | F | `post` öffnet Briefe einzeln, die „Read All“ liegen lässt | `tasks/dailies.py` | Bild, Test |

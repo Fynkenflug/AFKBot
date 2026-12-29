@@ -342,3 +342,11 @@ def test_faction_with_few_ranked_heroes(world, game, tmp_path, monkeypatch):
     taps = len(game.taps)
     lineup.arrange(game.bot(tmp_path), STAGES, "Lightbearer")  # steht schon, mit einem Helden mehr
     assert len(game.taps) == taps
+
+
+def test_arena_also_works_without_dragging(game, world, tmp_path):
+    """Scheiterte das Ziehen, brach die ganze Aufgabe ab (29.12.2026)."""
+    field = world()
+    field.draggable = False
+    assert lineup.prepare(game.bot(tmp_path), STAGES) == {name.lower() for name in BEST}
+    assert set(field.standing) == set(BEST)

@@ -138,6 +138,8 @@ class Game:
     offline: int = 0
     stage_missing: int = 0  # so viele AFK Stages braucht die Story noch
     loot: bool = True  # seit dem letzten Leveln kam neues Material dazu
+    chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
+    chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
 
     def __post_init__(self) -> None:
@@ -154,7 +156,12 @@ class Game:
         log.info("Entscheidung: %s, weil %s", TASKS[name][0], why)
         begin = self.clock()
         run = Run([name])
-        run_with_reconnect(run, self.connect, self.left(), clock=self.clock)
+        try:
+            run_with_reconnect(run, self.connect, self.left(), clock=self.clock)
+        except KeyboardInterrupt:  # was bis hierhin geschafft ist, gehört trotzdem in den Bericht
+            if name in run.results:
+                self.steps.append(Step(run.results[name], (self.clock() - begin) / 60, why))
+            raise
         result = run.results.get(name) or Result(name, False, error=run.aborted or "nicht gestartet")
         step = Step(result, (self.clock() - begin) / 60, why)
         self.steps.append(step)
@@ -345,10 +352,14 @@ class Game:
         return self.closed_until <= self.now()
 
     def _chests(self) -> bool:
-        """Als Allerletztes Truhen auf der Karte. True: Er hat welche geöffnet."""
-        if not self._may("truhen"):
+        """Als Allerletztes Truhen auf der Karte. True: Er hat welche geöffnet.
+
+        MarmeladenSoos möchte dafür ein Zeitlimit (29.12.2026). Es gilt für den ganzen Lauf.
+        """
+        if self.chest_time >= self.chest_limit or not self._may("truhen"):
             return False
         step = self.do("truhen", "sonst nichts mehr zu tun ist")
+        self.chest_time += step.minutes if step else 0
         opened = step.count(CHESTS) if step else 0
         if opened:
             self.loot = self.active = True
@@ -458,7 +469,8 @@ def settings(config: dict) -> dict:
     """Eigene Einstellungen, aber mit kürzeren Kämpfen und ohne fremde Aufstellungen zu kopieren."""
     config = copy.deepcopy(config)
     config["kampf"].update(auto_battle=True, bei_niederlage_aufhoeren=True)
-    config["truhen"].update(max_minuten=30, melden=False)  # danach sieht er nach, ob es anderes gibt
+    # Nach höchstens 30 Minuten sieht er nach, ob es anderes gibt.
+    config["truhen"].update(max_minuten=min(config["truhen"]["max_minuten"] or 30, 30), melden=False)
     config["story"]["stages_freispielen"] = True  # fehlende AFK Stages gewinnt er gleich dafür
     config["helden"]["max_levelschritte"] = max(config["helden"]["max_levelschritte"], 150)
     config["kampf"]["max_minuten"] = min(config["kampf"]["max_minuten"], 30)
@@ -490,14 +502,16 @@ def run(
     today: Callable[[], date] = game_day,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.time,
+    chest_limit: float = 0,
 ) -> Path:
-    """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt."""
+    """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt. chest_limit: Minuten für Truhen, 0 = egal."""
     path, state = root / FILE, root / STATE
     game = Game(
         connect,
         max_minutes * 60 or float("inf"),
         clock,
         ranks=lambda: ranks.lines(root),
+        chest_limit=chest_limit or float("inf"),
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,
         today=today,

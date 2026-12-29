@@ -84,6 +84,9 @@ class Run:
             TASKS[name][1](bot)
         except DeviceError:
             raise
+        except KeyboardInterrupt:
+            self.results[name] = Result(name, True, list(bot.notes), attempts=attempts)
+            raise
         except NotAvailable as problem:
             log.info("Übersprungen: %s", problem)
             self.results[name] = Result(name, True, [str(problem)], attempts=attempts, skipped=True)

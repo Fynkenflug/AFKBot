@@ -687,3 +687,12 @@ def test_teleports_to_a_waystone_when_the_shoe_does_nothing(game, tmp_path):
     assert world.teleports == [(1000, 1200)]
     assert world.opened == [(800, 1000)]
     assert notes[0] == "1 Truhen geöffnet, 0 nicht"
+
+
+def test_walking_to_one_chest_has_a_limit(game, tmp_path, monkeypatch):
+    """Ein Weg, der nie endet, kostet höchstens zwei Minuten."""
+    hunt = chests.Hunt(game.bot(tmp_path))
+    hunt.until = game.now - 1
+    monkeypatch.setattr(hunt, "_push", lambda *_: pytest.fail("läuft noch weiter"))
+    assert not hunt._arrive()
+    assert not hunt._approach()

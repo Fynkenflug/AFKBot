@@ -162,6 +162,29 @@ def test_failing_task_is_left_out_until_tomorrow(script):
     assert text.count("- Kein Gegner") == 1
 
 
+def test_chests_stop_at_the_time_limit(script):
+    """MarmeladenSoos: Truhen brauchen ein Zeitlimit. Es gilt für den ganzen Lauf."""
+    prepare, run, done = script
+    prepare(truhen=[3] * 9)
+    text = run(minutes=600, chest_limit=30)
+    assert 1 <= done.count("truhen") <= 30
+    assert "alles erledigt" in text
+
+
+def test_result_of_an_interrupted_task_is_in_the_report(monkeypatch, game, tmp_path):
+    """Am 29.12.2026 stand "Truhen: 0" im Bericht, dabei waren es 13."""
+
+    def stopped(bot):
+        bot.note("13 Truhen geöffnet, 6 nicht")
+        raise KeyboardInterrupt
+
+    monkeypatch.setitem(TASKS, "truhen", ("Truhen", stopped))
+    one = play.Game(connect=lambda: game.bot(tmp_path), max_seconds=600)
+    with pytest.raises(KeyboardInterrupt):
+        one.do("truhen", "Test")
+    assert "Truhen: 13" in play.report(one)
+
+
 def test_story_waits_until_enough_stages_are_won(script):
     """Für das nächste Gebiet fehlte Stage 255. Vorher lief er in jeder Runde umsonst hin."""
     prepare, run, done = script

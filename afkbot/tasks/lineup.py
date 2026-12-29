@@ -223,11 +223,17 @@ def prepare(bot: Bot, mode: str, skip: Iterable[frozenset[str]] = ()) -> frozens
     """
     if not bot.config["team"]["automatisch"]:
         return frozenset()
-    try:
-        return _arrange(bot, mode, skip=skip)
-    except NotChanged as error:
-        log.info("Team bleibt wie es ist: %s", error)
-        return frozenset()
+    for drag in (True, False):
+        try:
+            return _arrange(bot, mode, skip=skip, drag=drag)
+        except NotChanged as error:
+            log.info("Team bleibt wie es ist: %s", error)
+            break
+        except BotError as error:
+            if not drag:
+                raise
+            log.info("%s Versuche es ohne Ziehen.", error)
+    return frozenset()
 
 
 def prepare_anywhere(bot: Bot, mode: str = STAGES, drag: bool = True) -> int:

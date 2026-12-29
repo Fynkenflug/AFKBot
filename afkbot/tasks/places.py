@@ -95,6 +95,9 @@ def choices(entry: Entry, target: Point, start: Point) -> list[Point]:
     if not near(start, FIELD):
         if not belongs_back(entry):
             return []
-        return [(start[0] + dx, start[1] + dy) for dx, dy in STEPS_BACK]
+        # In "Arena III" fängt das Spiel hinter einer Mauer an, dahinter liegen aber die üblichen Plätze.
+        # Schritt für Schritt kam dort niemand nach hinten (29.12.2026).
+        steps = [(start[0] + dx, start[1] + dy) for dx, dy in STEPS_BACK]
+        return [target, BACK, *steps[:2], BACK_R, *steps[2:]]
     order = BACK_ORDER if belongs_back(entry) else FRONT_ORDER
     return [target, *(p for p in order if p != target)]

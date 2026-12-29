@@ -96,9 +96,9 @@ max_kaempfe = 20
 geduld_minuten = 10
 # Am Ende eine Nachricht auf Discord schicken.
 melden = true
-# So lange sucht die Aufgabe "truhen" höchstens Truhen auf der Karte. 0 = bis keine mehr da ist
+# So lange sucht er in einem Lauf höchstens Truhen, auch in spielen.bat. 0 = bis keine mehr da ist
 # oder du das Fenster schließt.
-max_minuten = 0
+max_minuten = 30
 # Höchstens so viele Truhen pro Lauf. 0 = kein Limit.
 anzahl = 0
 
