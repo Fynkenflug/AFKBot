@@ -69,6 +69,16 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von Fynkenflug: Helden-Scan startet bei Bedarf von selbst
+Status: zur Info
+
+Wunsch von Fynkenflug. In `spielen` gab es das schon, jetzt gilt es auch für `auto` und alle Einzelstarts wie `story.bat`.
+
+- **Wann:** Der Scan fehlt, ist älter als `scan_tage` oder es gibt noch keine Heldenbilder, und eine der gewählten Aufgaben braucht die Helden (Story, Stages, Arena, Türme, Truhen, Aufstiege und andere). Dann kommt `helden_scan` direkt vor diese Aufgabe (`with_scan` in `auto.py`).
+- **Wann nicht:** bei Post, Freunden, Quests, Leveln und Ähnlichem.
+- **Abschalten:** `automatisch_scannen = false` unter `[helden]`.
+- **Geprüft:** nur Tests.
+
 ### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, den schwächsten Haupthelden leveln (Plan 31)
 Status: offen
 
@@ -1599,6 +1609,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | `helden_scan` startet von selbst vor Aufgaben, die eure Helden brauchen, wenn er fehlt oder alt ist | `auto.py`, `cli.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 29.12. | F | `post` öffnet Briefe einzeln, die „Read All“ liegen lässt | `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Neue Aufgabe `grafik`: Grafik im Spiel auf sparsam stellen, in den Vorgaben nicht automatisch | `tasks/graphics.py`, `cli.py`, `runner.py`, `config.py`, `config.toml`, `README.md` | Bild, Test |
 | 29.12. | F | Story: neues Konto mit höchstens zehn Helden stellt sein Team nach Level auf | `tasks/lineup.py`, `tasks/story.py`, `config.toml` | Bild, Test |

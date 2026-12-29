@@ -110,6 +110,9 @@ erlaubt = ["belohnungen", "freunde", "post", "dream_realm", "arena"]
 [helden]
 # So oft tippt der Bot pro Lauf höchstens auf "Level Up All".
 max_levelschritte = 50
+# true: Fehlt der helden_scan oder ist er älter als scan_tage, macht der Bot ihn von selbst vor der
+# ersten Aufgabe, die eure Helden braucht, zum Beispiel vor "story". Das dauert einige Minuten.
+automatisch_scannen = true
 
 [guide]
 # Einmal am Tag die aktuelle Rangliste laden und guide.txt schreiben.

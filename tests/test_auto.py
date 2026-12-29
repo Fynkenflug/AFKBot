@@ -1,17 +1,20 @@
 import json
 import os
 import subprocess
+import time
 import urllib.error
 from email.message import Message
 
+import numpy as np
 import pytest
 
 import afkbot.auto as auto_module
 from afkbot import bluestacks, discord, runner, schedule
+from afkbot.auto import NEEDS_HEROES, with_scan
 from afkbot.config import DEFAULTS
 from afkbot.errors import BotError, DeviceError, NotAvailable, SetupError
 from afkbot.runner import Result, Run, run_with_reconnect, single_instance
-from afkbot.tasks import TASKS
+from afkbot.tasks import TASKS, portraits
 
 URL = "https://discord.com/api/webhooks/123456/geheim-ABC_def"
 
@@ -322,7 +325,7 @@ def test_errors_never_show_the_address():
 
 
 def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
-    tasks(post=failing(0), arena=failing(9))
+    tasks(post=failing(0), helden_scan=failing(0), arena=failing(9))
     sent, closed = [], []
 
     class Player:
@@ -344,7 +347,7 @@ def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
     assert auto_module.auto(config, tmp_path) == 2
     ((url, text, files),) = sent
     assert url == URL
-    assert "1 geschafft, 1 fehlgeschlagen" in text
+    assert "2 geschafft, 1 fehlgeschlagen" in text  # vor der Arena kommt der helden_scan
     assert len(files) == 1
     assert closed == [1]
 
@@ -378,3 +381,45 @@ def test_notify_needs_setup_and_never_stops_the_game(tmp_path, monkeypatch, capl
     discord.notify(tmp_path, "Hilfe", [])
     assert "nicht erreichbar" in caplog.text
     assert URL not in caplog.text
+
+
+# ---- Helden-Scan bei Bedarf ----
+
+
+@pytest.fixture
+def scanned(tmp_path):
+    (tmp_path / "helden.json").write_text(json.dumps({"gescannt": time.time() - 60, "helden": []}))
+    portraits.save(tmp_path, "Valen", np.zeros((84, 96, 3), np.uint8))
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (["story"], ["helden_scan", "story"]),
+        (["post", "arena", "quests", "helden_scan"], ["post", "helden_scan", "arena", "quests"]),
+        (["helden_scan", "story"], ["helden_scan", "story"]),
+        (["post", "quests"], ["post", "quests"]),
+    ],
+)
+def test_missing_scan_comes_before_the_first_task_that_needs_it(tmp_path, names, expected):
+    assert with_scan(names, DEFAULTS, tmp_path) == expected
+
+
+def test_no_scan_when_known_or_switched_off(scanned, tmp_path):
+    assert with_scan(["story"], DEFAULTS, scanned) == ["story"]
+    off = {**DEFAULTS, "helden": {**DEFAULTS["helden"], "automatisch_scannen": False}}
+    assert with_scan(["story"], off, tmp_path / "leer") == ["story"]
+
+
+def test_old_scan_or_missing_pictures_mean_a_new_scan(scanned):
+    for path in (scanned / portraits.FOLDER).iterdir():
+        path.unlink()
+    assert with_scan(["story"], DEFAULTS, scanned) == ["helden_scan", "story"]
+    portraits.save(scanned, "Valen", np.zeros((84, 96, 3), np.uint8))
+    (scanned / "helden.json").write_text(json.dumps({"gescannt": time.time() - 8 * 86400, "helden": []}))
+    assert with_scan(["story"], DEFAULTS, scanned) == ["helden_scan", "story"]
+
+
+def test_tasks_that_need_heroes_exist():
+    assert set(TASKS) >= NEEDS_HEROES

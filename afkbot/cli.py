@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import config as config_module
 from . import discord, play, schedule, testround
-from .auto import auto, clean_debug, keep_awake, planned_tasks, update_guide
+from .auto import auto, clean_debug, keep_awake, planned_tasks, update_guide, with_scan
 from .bluestacks import BlueStacks
 from .bot import Bot
 from .device import Device
@@ -195,7 +195,7 @@ def _play(args: argparse.Namespace, config: dict) -> int:
             return 0
         keep_awake(True)  # sonst schläft der PC in einem langen Lauf ein
         try:
-            failed = run_tasks(bot, names)
+            failed = run_tasks(bot, with_scan(names, config, ROOT))
         finally:
             keep_awake(False)
         if config["guide"]["aktiv"]:

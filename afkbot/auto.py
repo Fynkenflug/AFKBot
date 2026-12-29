@@ -11,10 +11,16 @@ from . import discord, guide
 from .bluestacks import BlueStacks
 from .bot import Bot
 from .runner import Run, run_with_reconnect
-from .tasks import roster
+from .tasks import portraits, roster
 from .vision import make_ocr_reader
 
 log = logging.getLogger("afkbot")
+
+# Diese Aufgaben stellen ein Team auf oder richten sich nach dem Stand der Helden.
+NEEDS_HEROES = {
+    "story", "nebenquests", "stages", "stages_empfohlen", "saison_stages", "gilden_kampagne", "arena",
+    "dream_realm", "tuerme", "truhen", "team_vorschau", "team_aufstellen", "aufstieg", "aufstieg_vorschau",
+}  # fmt: skip
 
 
 def update_guide(config: dict, root: Path) -> bool:
@@ -36,6 +42,18 @@ def planned_tasks(config: dict, root: Path) -> list[str]:
     return names
 
 
+def with_scan(names: list[str], config: dict, root: Path) -> list[str]:
+    """Stellt helden_scan vor die erste Aufgabe, die eure Helden kennen muss, wenn der Scan fehlt oder alt ist."""
+    first = next((i for i, name in enumerate(names) if name in NEEDS_HEROES), None)
+    known = roster.is_fresh(root, config["guide"]["scan_tage"]) and portraits.load(root)
+    if first is None or known or not config["helden"]["automatisch_scannen"]:
+        return names
+    if "helden_scan" in names[:first]:
+        return names
+    log.info("Für '%s' brauche ich eure Helden, deshalb scanne ich sie zuerst.", names[first])
+    return [*names[:first], "helden_scan", *(n for n in names[first:] if n != "helden_scan")]
+
+
 def keep_awake(active: bool) -> None:
     """Hält Windows während des Laufs wach. Der Bildschirm darf ausgehen."""
     if os.name == "nt":
@@ -47,7 +65,7 @@ def keep_awake(active: bool) -> None:
 def auto(config: dict, root: Path, names: list[str] | None = None) -> int:
     """Unbeaufsichtigter Lauf: BlueStacks starten, spielen, berichten, aufräumen."""
     started = time.monotonic()
-    run = Run(names or planned_tasks(config, root))
+    run = Run(with_scan(names or planned_tasks(config, root), config, root))
     player = BlueStacks(config["geraet"])
     keep_awake(True)
     try:

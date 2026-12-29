@@ -103,7 +103,7 @@ Nach jedem Lauf, aber höchstens einmal am Tag, lädt der Bot die Rangliste von 
 
 ### Eigene Helden
 
-`helden-scannen.bat` liest eure Helden aus dem Spiel: Name, Aufstieg und EX-Stufe. Der Bot blättert dafür in der Resonating Hall durch alle Helden, das dauert einige Minuten. Er tippt dabei nur auf „weiter“ und gibt nichts aus. Im Standardlauf wiederholt er das alle sieben Tage. Das Ergebnis steht in `helden.json`.
+`helden-scannen.bat` liest eure Helden aus dem Spiel: Name, Aufstieg und EX-Stufe. Der Bot blättert dafür in der Resonating Hall durch alle Helden, das dauert einige Minuten. Er tippt dabei nur auf „weiter“ und gibt nichts aus. Im Standardlauf wiederholt er das alle sieben Tage. Fehlt der Scan oder ist er älter, macht er ihn auch vor Aufgaben wie `story` oder `arena` von selbst. Abschalten: `automatisch_scannen = false` unter `[helden]`. Das Ergebnis steht in `helden.json`.
 
 Schaut nach dem ersten Scan in `guide.txt`, ob Aufstieg und EX-Stufe stimmen. Falsches korrigiert ihr in `eigene-config.toml`, diese Angaben haben Vorrang:
 
