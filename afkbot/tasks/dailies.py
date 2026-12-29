@@ -10,7 +10,7 @@ import numpy as np
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
-from ..vision import LOWER, Screen
+from ..vision import BAR, LOWER, Screen
 from . import hourglass
 
 log = logging.getLogger("afkbot")
@@ -91,9 +91,13 @@ def afk_rewards(bot: Bot) -> None:
 
 
 def friends(bot: Bot) -> None:
-    bot.open_menu("Friends")
+    bot.open_menu("Friends", "Social")  # im Menü heißt es "Social", die Seite dahinter "Friends" (29.12.2026)
+    if not bot.wait_for("Friends", region=TITLE, contains=True, timeout=5):
+        bot.tap_text("Friends", region=BAR, timeout=2, wait=2.5)
     if bot.tap_text("Send & Receive", timeout=6):
         bot.close_reward()
+    elif bot.look().find("Add new friends now", contains=True):
+        bot.note("Noch keine Freunde im Spiel, deshalb gibt es keine Freundschaftspunkte")
     else:
         log.info("Freundschaftspunkte waren schon abgeholt.")
 

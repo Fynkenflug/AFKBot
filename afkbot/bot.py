@@ -334,17 +334,17 @@ class Bot:
                 self.sleep(3)
         raise BotError("Die Hauptansicht wurde nicht gefunden.")
 
-    def open_menu(self, entry: str) -> None:
-        """Öffnet einen Eintrag im Menü unten rechts."""
+    def open_menu(self, *entries: str) -> None:
+        """Öffnet einen Eintrag im Menü unten rechts. Mehrere Namen: Der erste gefundene zählt."""
         if not self.look().menu_open():
             self.open_from_overview(MENU, "Menü")
         # Bei offenem Menü liegt auf dem Punkt MENU ein Hinweis-Knopf, also nicht noch einmal tippen.
         if not self.wait_until(lambda s: s.menu_open(), timeout=8):
             raise BotError("Das Menü hat sich nicht geöffnet.")
-        hit = self.wait_for(entry, timeout=4)
+        hit = self.wait_for(*entries, timeout=4)
         if hit is None:
             self.save_debug("menueeintrag_fehlt")
-            raise NotAvailable(f"'{entry}' fehlt im Menü, vermutlich noch nicht freigeschaltet")
+            raise NotAvailable(f"'{entries[0]}' fehlt im Menü, vermutlich noch nicht freigeschaltet")
         self.tap(hit, wait=2.5)
 
     def open_from_overview(self, point: tuple[int, int], name: str, label: str | None = None) -> None:

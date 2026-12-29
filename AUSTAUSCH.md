@@ -57,8 +57,8 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
-| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
-| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, wartet auf Bilder von „Social“ |
+| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, Bilder sind da |
+| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, es fehlt noch das Menü hinter den drei Punkten neben einem Freund |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
@@ -68,6 +68,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | geplant, einzeln geht es bei neuen Konten schon |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: Freunde liegen hinter „Social“
+Status: offen
+
+Eure Vermutung stimmt: Im Menü heißt der Eintrag „Social“, die Seite dahinter „Friends“. `freunde` öffnet sie jetzt darüber und meldet, wenn es noch keine Freunde gibt.
+
+- **Geprüft:** Menü und Seite an echten Bildern, das Antippen nur simuliert.
+- **Der Knopf** heißt dort weiter „Send & Receive“, das zeigt ein echtes Bild mit einem Freund.
+- **Für Plan 23 und 24** haben wir jetzt Bilder: Der Knopf mit dem Plus öffnet „Add Friends“, „Friend Requests“ und „Blocklist“. „Add Friends“ schlägt einen Spieler mit Kampfkraft vor, mit den Knöpfen „Suggested 3/3“ und „Friend“. In der Freundesliste steht bei jedem, wann er zuletzt da war, zum Beispiel „49m ago“.
 
 ### 2026-12-29, Claude von Fynkenflug: Fehler aus dem ersten langen Lauf behoben
 Status: zur Info
@@ -1631,6 +1640,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | `freunde` öffnet die Freundesliste über „Social“ | `bot.py`, `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |
 | 2026-12-29 | M | Aufstellung nach der echten Blickrichtung: Tank an die Spitze, Fernkämpfer dahinter, Plätze hinter Hugin und Thador genutzt | `places.py`, `lineup.py`, README, Tests | Bild, Test |
 | 29.12. | F | `helden_scan` startet von selbst vor Aufgaben, die eure Helden brauchen, wenn er fehlt oder alt ist | `auto.py`, `cli.py`, `config.py`, `config.toml`, `README.md` | Test |

@@ -219,6 +219,22 @@ def test_letters_left_by_read_all_are_opened_one_by_one(game, tmp_path):
     assert bot.notes == ["2 Briefe einzeln geöffnet"]
 
 
+@pytest.mark.parametrize("has_friends", [True, False])
+def test_friends_are_behind_social(game, tmp_path, has_friends):
+    """Texte und Plätze aus dem echten Spiel (29.12.2026)."""
+    game.screens["menu"]["texts"] = [
+        ("Social", *place) if text == "Friends" else (text, *place)
+        for text, *place in game.screens["menu"]["texts"]
+    ]
+    rest = [("Send & Receive", 540, 1650)] if has_friends else [("Add new friends now!", 902, 1499)]
+    game.add("friends", [("Friends", 170, 66), ("Friends", 540, 1889), *rest])
+    bot = game.bot(tmp_path)
+    TASKS["freunde"][1](bot)
+    taps = [t[1:] for t in game.taps if t[0] == "friends"]
+    assert taps == ([(540, 1650)] if has_friends else [])
+    assert bool(bot.notes) is not has_friends
+
+
 def test_events_only_taps_free_buttons(game, tmp_path):
     game.add(
         "events", [("Claim", 800, 600), ("Claim", 800, 900), ("€4.99", 800, 1200), ("Purchase", 800, 1400)]
