@@ -217,3 +217,131 @@ def test_heroes_for_logging_in_are_taken(world, tmp_path):
     page()
     assert run(world, tmp_path) == ["1 Geschenke gefunden, 2 Mal abgeholt"]
     assert left == []
+
+
+# ---- Reiterleiste und begrenzte Angebote, Bilder vom 29.12.2026 ----
+
+
+class Strip:
+    """Noble Path: Der gewählte Reiter rückt in die Mitte, es sind immer drei zu sehen."""
+
+    def __init__(self, world, tabs, gifts_in):
+        self.world, self.tabs, self.open, self.first = world, tabs, 0, 0
+        self.gifts, self.claimed = set(gifts_in), []
+        world.marks["overview"] = [(1048, 1299, True)]
+        world.screens["overview"]["actions"] |= {(1011, 1329): "pass"}
+        world.add("pass", [])
+        world.screens["pass"]["texts"] = self.texts
+        plain = world.tap
+        world.tap = lambda x, y: self.tap(x, y) if world.state == "pass" else plain(x, y)
+        world.swipe = self.swipe
+        self.mark()
+
+    def shown(self):
+        return [(name, 343 + 270 * i) for i, name in enumerate(self.tabs[self.first : self.first + 3])]
+
+    def mark(self):
+        marks = [(x + 100, 1743, True) for name, x in self.shown() if name in self.gifts]
+        if self.tabs[self.open] in self.gifts:
+            marks.append((482, 434, True))
+        self.world.marks["pass"] = marks
+
+    def texts(self):
+        name = self.tabs[self.open]
+        claim = [("Quick Claim", 837, 1646)] if name in self.gifts else []
+        return [(name, 300, 80), ("Unlock Secret Trek", 887, 350), ("+", 622, 364), *claim,
+                *((tab, x, 1848) for tab, x in self.shown())]  # fmt: skip
+
+    def tap(self, x, y):
+        self.world.taps.append(("pass", x, y))
+        assert not (x > 580 and 300 < y < 400), "Beim Kaufknopf getippt!"
+        if abs(x - 837) < 200 and abs(y - 1646) < 40 and self.tabs[self.open] in self.gifts:
+            self.gifts.remove(self.tabs[self.open])
+            self.claimed.append(self.tabs[self.open])
+        for name, place in self.shown():
+            if abs(x - place) < 110 and y > 1730:
+                self.open = self.tabs.index(name)
+                self.first = max(0, min(self.open - 1, len(self.tabs) - 3))
+        self.mark()
+
+    def swipe(self, x1, _y1, x2, _y2, _ms):
+        step = 1 if x1 > x2 else -1
+        self.first = max(0, min(self.first + step, len(self.tabs) - 3))
+        self.mark()
+
+
+@pytest.mark.parametrize(
+    ("tabs", "gifts_in"),
+    [
+        (["Noble Path", "Journey Chronicle", "Winter Journal", "Fabled Road"],
+         ["Noble Path", "Winter Journal", "Fabled Road"]),
+        (["Noble Path", "A", "B", "C", "D", "E", "Letzter"], ["Letzter"]),
+        (["Noble Path", "A", "B"], ["A", "B"]),
+    ],
+)  # fmt: skip
+def test_every_tab_of_the_strip_is_claimed(world, tmp_path, tabs, gifts_in):
+    strip = Strip(world, tabs, gifts_in)
+    run(world, tmp_path)
+    assert sorted(strip.claimed) == sorted(gifts_in)
+
+
+class Offers:
+    """Drei Seiten Angebote. free: Seite -> so viele kostenlose Felder hintereinander."""
+
+    def __init__(self, world, free, start=0):
+        self.world, self.free, self.page, self.taken = world, dict(free), start, []
+        world.screens["overview"]["texts"] += [("22:59:48", 78, 554)]
+        world.screens["overview"]["actions"][(78, 499)] = "offers"
+        world.add("offers", [("Special Limited Bundle", 537, 686), ("Concludes in 70:57:33", 534, 756),
+                             ("20", 794, 1266), ("Tap to exit", 539, 1814)],
+                  {(52, 960): lambda: self.turn(-1), (1028, 960): lambda: self.turn(1),
+                   (347, 990): self.take, (794, 1266): lambda: pytest.fail("Gekauft!")})  # fmt: skip
+        world.add(
+            "reward", [("Rewards Obtained", 540, 650), ("Tap to close", 540, 1812)], {(540, 1812): "offers"}
+        )
+        plain, full = world.screenshot, world.read
+
+        def screenshot():
+            image = plain()
+            if world.state == "offers":
+                image[:] = 40
+                if self.page > 0:
+                    cv2.rectangle(image, (45, 930), (58, 990), (255, 255, 255), -1)
+                if self.page < 2:
+                    cv2.rectangle(image, (1022, 930), (1035, 990), (255, 255, 255), -1)
+                if self.free.get(self.page):
+                    image[806:1038, 175:520] = (90, 220, 250)
+            return image
+
+        def read(image):
+            if world.state == "offers" and image.shape[:2] != (1920, 1080):
+                return [Line("Free", 344, 370)]
+            return full(image)
+
+        world.screenshot, world.read = screenshot, read
+
+    def turn(self, step):
+        assert 0 <= self.page + step <= 2, "Neben die Pfeile getippt, das Fenster wäre zu"
+        self.page += step
+
+    def take(self):
+        assert self.free.get(self.page)
+        self.free[self.page] -= 1
+        self.taken.append(self.page)
+        self.world.state = "reward"
+
+
+@pytest.mark.parametrize("start", [0, 1, 2])
+def test_free_fields_on_all_offer_pages_are_taken(world, tmp_path, start):
+    offers = Offers(world, {0: 1, 2: 1}, start)
+    notes = run(world, tmp_path)
+    assert offers.taken == [0, 2]
+    assert notes[0] == "2 Mal etwas Kostenloses in den begrenzten Angeboten abgeholt"
+    assert world.state == "overview"
+
+
+def test_offers_without_anything_free_are_only_looked_at(world, tmp_path):
+    offers = Offers(world, {})
+    assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
+    assert offers.taken == []
+    assert {t[1:] for t in world.taps if t[0] == "offers"} <= {(52, 960), (1028, 960), (539, 1814)}

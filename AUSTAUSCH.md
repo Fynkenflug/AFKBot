@@ -67,12 +67,21 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | geplant, ein Bild fehlt |
-| 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | geplant, Bilder sind da |
+| 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, ein Bild fehlt |
-| 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | geplant, Bilder sind da |
+| 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Noble Path ganz abholen und begrenzte Angebote durchsehen (Plan 33 und 35)
+Status: offen
+
+Beides steckt in `geschenke` und gilt auch bei euch.
+
+- **Reiterleiste unten** (Noble Path, Events und Ähnliches): Der Bot merkt sich jetzt die Namen statt der Stellen, wischt die Leiste ganz durch und holt in jedem Reiter mit Geschenk-Schild ab. Zahl und Namen der Reiter sind egal. „Unlock ...“ und „+“ tippt er nicht an.
+- **Begrenzte Angebote:** Er öffnet den Geldsack mit dem Countdown links in der Hauptansicht, auch ohne Schild, und sieht alle Seiten durch. Angetippt wird nur ein gelbes Feld, auf dem er „Free“ liest. Neben die Pfeile tippt er nicht, das würde das Fenster schließen.
+- **Geprüft:** Reiter, Schilder, Pfeil und „Free“ an echten Bildern, der Ablauf nur simuliert. Dass hinter dem Geldsack die Angebote liegen, ist eine Vermutung. Der Bot speichert dort ein Bild (`angebote`).
 
 ### 2026-12-29, Claude von Fynkenflug: neue Aufgabe, Geschwindigkeit im Kampf (Plan 36)
 Status: offen
@@ -1716,6 +1725,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | `geschenke`: alle Reiter im Noble Path und alle Seiten der begrenzten Angebote | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | Haupthelden über die Tauschseite wechseln, in den Vorgaben an. Scan und Aufstieg hören nicht mehr bei Chippy und Hammie auf | `tasks/hands.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/portraits.py`, `config` | Bild, Test |
 | 29.12. | F | Lernkarten in der Story und vor Stages, Gildenwerbung „Find Your Place“ | `bot.py`, `tasks/story.py`, `tasks/stages.py` | Bild, Test |
 | 29.12. | F | Nach „Level Up All“ einzeln weiterleveln, auf Wunsch Haupthelden gegen weiter aufgestiegene tauschen | `tasks/hands.py`, `tasks/heroes.py`, `tasks/portraits.py`, `device.py`, `config` | Test |

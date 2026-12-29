@@ -8,6 +8,9 @@ Nähe tippt er nichts an.
 Manche Belohnungen haben keinen Knopf, sie leuchten nur: gelbe Felder mit "Free", die nächste
 Belohnung in "Journey's Gift" und erreichte Belohnungen in einer Punkteleiste. In Angeboten leuchtet
 auch das, was Geld kostet. Deshalb zählt dort nur ein leuchtendes Feld, auf dem genau "Free" steht.
+
+Zwei Bildschirme sieht er ganz durch: im Noble Path alle Reiter unten (ihre Zahl und Namen wechseln) und in
+den zeitlich begrenzten Angeboten alle Seiten.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import cv2
 import numpy as np
 
 from ..bot import WIDTH, Bot, PopupResult
-from ..vision import Screen
+from ..vision import Line, Screen
 from .dailies import claim_visible, reached_rewards
 
 log = logging.getLogger("afkbot")
@@ -43,6 +46,17 @@ GIFT_SHAPE = """
 GIFT_WIDTH = 42
 GIFT_MATCH = 0.64
 FREE_SIDEWAYS = 300
+
+# Reiterleiste ganz unten, etwa "Noble Path", "Winter Journal". Gemessen am 29.12.2026: Namen auf Höhe 1846 bis
+# 1853, das Schild sitzt 90 bis 109 rechts von der Mitte des Namens.
+STRIP = (1835, 1862)
+STRIP_TOP = 1700
+STRIP_SWIPES = ((900, 1795, 400, 1795), (400, 1795, 900, 1795))
+MAX_STRIP = 15
+# Begrenzte Angebote: Pfeile links und rechts zum Blättern
+ARROWS = {"links": (52, 960), "rechts": (1028, 960)}
+MAX_PAGES = 8
+OFFER_ICON_ABOVE = 55  # so weit über dem Countdown sitzt der Geldsack in der Hauptansicht
 
 
 def gift_badges(screen: Screen) -> list[Point]:
@@ -197,12 +211,123 @@ def _close_rewards(bot: Bot) -> int:
     return 3
 
 
+def strip_tabs(screen: Screen) -> list[Line]:
+    """Namen in der Reiterleiste unten, von links nach rechts."""
+    if screen.is_overview():
+        return []
+    return sorted(
+        (ln for ln in screen.lines if STRIP[0] < ln.y < STRIP[1] and ln.x > 200), key=lambda ln: ln.x
+    )
+
+
+def _tab_with_gift(screen: Screen, done: set[str]) -> Line | None:
+    badges = [x for x, y in gift_badges(screen) if y > STRIP_TOP]
+    tabs = strip_tabs(screen)
+    return next((t for t in tabs if t.text not in done and any(60 < x - t.x < 140 for x in badges)), None)
+
+
+def _claim_strip(bot: Bot) -> int:
+    """Geht die Reiterleiste ganz durch und holt in jedem Reiter mit Geschenk ab.
+
+    Nach jedem Tipp verschiebt sich die Leiste. Deshalb merkt er sich die Namen und nicht die Stellen.
+    """
+    claimed, done = 0, set()
+    for swipe in STRIP_SWIPES:
+        names = None
+        for _ in range(MAX_STRIP):
+            screen = bot.look()
+            tabs = [t.text for t in strip_tabs(screen)]
+            if not tabs:
+                return claimed
+            if tab := _tab_with_gift(screen, done):
+                done.add(tab.text)
+                if bot.tap_point((tab.x, tab.y - 60), wait=2.5, sideways=100):
+                    got = _claim_page(bot)
+                    log.info("Reiter %s: %d Mal abgeholt", tab.text, got)
+                    claimed += got
+                continue
+            if tabs == names:
+                break  # hier geht die Leiste nicht weiter
+            names = tabs
+            bot.device.swipe(*swipe, 600)
+            bot.sleep(1.5)
+    return claimed
+
+
+def is_offer(screen: Screen) -> bool:
+    """Fenster mit begrenzten Angeboten, etwa "Special Limited Bundle"."""
+    return bool(
+        screen.find("Tap to exit", contains=True)
+        and screen.find("Concludes in", "Limited Bundle", contains=True)
+    )
+
+
+def glittering_free(bot: Bot, screen: Screen) -> Point | None:
+    """Das gelbe Feld mit "Free". Es glitzert, deshalb liest er es im blauen Farbkanal."""
+    area = screen.image[780:1520, 150:930]
+    hue, saturation, value = cv2.split(cv2.cvtColor(area, cv2.COLOR_BGR2HSV))
+    yellow = ((hue >= 14) & (hue <= 32) & (saturation > 90) & (value > 225)).astype(np.uint8)
+    yellow = cv2.morphologyEx(yellow, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    for x, y, w, h, size in cv2.connectedComponentsWithStats(yellow)[2][1:]:
+        if size < 25000 or h < 150:
+            continue
+        blue = cv2.resize(area[y : y + h, x : x + w, 0], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        for line in bot.reader(cv2.cvtColor(blue, cv2.COLOR_GRAY2BGR)):
+            if line.text.strip() == "Free":
+                return int(150 + x + line.x / 2), int(780 + y + line.y / 2)
+    return None
+
+
+def _arrow(screen: Screen, side: str) -> bool:
+    x, y = ARROWS[side]
+    area = screen.image[y - 45 : y + 45, max(0, x - 27) : x + 27]
+    return bool((area.min(axis=2) > 215).sum() > 150)
+
+
+def _claim_offers(bot: Bot) -> int:
+    """Blättert durch alle Seiten der Angebote. Ohne Pfeil tippt er dort nicht, das würde sie schließen."""
+    for _ in range(MAX_PAGES):
+        if not (is_offer(screen := bot.look()) and _arrow(screen, "links")):
+            break
+        bot.tap(ARROWS["links"], wait=2)
+    claimed = 0
+    for _ in range(MAX_PAGES):
+        claimed += _take_shining(bot) + _take_glittering(bot)
+        if not (is_offer(screen := bot.look()) and _arrow(screen, "rechts")):
+            break
+        bot.tap(ARROWS["rechts"], wait=2)
+    return claimed
+
+
+def _take_glittering(bot: Bot) -> int:
+    taken, last = 0, None
+    for _ in range(MAX_FREE):
+        screen = bot.look()
+        point = glittering_free(bot, screen) if is_offer(screen) else None
+        if point is None or (last and _near(point, [last])):
+            break
+        last = point
+        if bot.tap_point(point, wait=2.5, sideways=FREE_SIDEWAYS):
+            taken += _close_rewards(bot)
+    return taken
+
+
 def _claim_inside(bot: Bot) -> int:
-    """Holt auf dem geöffneten Bildschirm alles ab, danach in jedem Reiter mit Geschenk."""
+    """Holt auf dem geöffneten Bildschirm alles ab, was es dort gibt."""
+    if is_offer(bot.look()):
+        return _claim_offers(bot)
+    claimed = _claim_page(bot)
+    return claimed + _claim_strip(bot) if strip_tabs(bot.look()) else claimed
+
+
+def _claim_page(bot: Bot) -> int:
+    """Holt auf dieser Seite ab, danach in jedem Reiter mit Geschenk. Die Leiste unten kommt extra dran."""
     claimed = _take_shining(bot) + claim_visible(bot)
     tried: list[Point] = []
     for _ in range(MAX_TABS):
         screen = bot.look()
+        if strip_tabs(screen):
+            tried += [b for b in gift_badges(screen) if b[1] > STRIP_TOP]
         badge = _next(screen, tried)
         if badge is None or screen.is_overview() or screen.popup():
             break
@@ -212,6 +337,19 @@ def _claim_inside(bot: Bot) -> int:
         if bot.tap_point((badge[0], badge[1] + 62) if arrow else _icon(badge), wait=2.5):
             claimed += _take_shining(bot) + claim_visible(bot)
     return claimed
+
+
+def _open_offers(bot: Bot) -> int:
+    """Der Geldsack mit Countdown links. Er trägt nicht immer ein Schild, auch wenn drinnen etwas frei ist."""
+    bot.goto_overview()
+    timers = (ln for ln in bot.look().lines if ln.x < 200 and 400 < ln.y < 700)
+    timer = next((ln for ln in timers if re.fullmatch(r"\d{1,3}:\d{2}:\d{2}", ln.text.strip())), None)
+    if timer is None:
+        return 0
+    if not bot.tap_point((timer.x, timer.y - OFFER_ICON_ABOVE), "Battle Modes", wait=4):
+        return 0
+    bot.save_debug("angebote")
+    return _claim_offers(bot) if is_offer(bot.look()) else 0
 
 
 def run(bot: Bot) -> None:
@@ -237,6 +375,8 @@ def run(bot: Bot) -> None:
         if not got:
             bot.save_debug("geschenk_offen")
         claimed += got
+    if offers := _open_offers(bot):
+        bot.note(f"{offers} Mal etwas Kostenloses in den begrenzten Angeboten abgeholt")
     bot.goto_overview()
     if visits:
         bot.note(f"{len(visits)} Geschenke gefunden, {claimed} Mal abgeholt")
