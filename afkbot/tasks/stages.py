@@ -60,7 +60,7 @@ def _victory(screen: Screen) -> bool:
 
 
 def _waitready(bot: Bot, timeout: float) -> bool:
-    return bool(bot.wait_until(lambda s: not bot.close_guide_card(s) and ready(s), timeout))
+    return bool(bot.wait_until(lambda s: not bot.turn_guide_card(s) and ready(s), timeout))
 
 
 def afk_stages(bot: Bot) -> None:

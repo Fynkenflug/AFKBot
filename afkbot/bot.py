@@ -207,7 +207,7 @@ class Bot:
         bekannte Fragen ab. Erwartete müssen außerdem vollständig lesbar sein.
         """
         screen = screen or self.look()
-        if self.close_guide_card(screen):
+        if self.turn_guide_card(screen):
             return PopupResult.CLOSED
         popup = screen.popup()
         if popup is None:
@@ -243,13 +243,6 @@ class Bot:
         return any(
             matches(" ".join(have[i : i + len(need)]), wanted) for i in range(len(have) - len(need) + 1)
         )
-
-    def close_guide_card(self, screen: Screen) -> bool:
-        """Schließt Erklärkarten zu neuen Gegnern. Ihre Belohnung ist da schon verbucht."""
-        if screen.find("Guide entry unlocked", contains=True) is None:
-            return False
-        self.back()
-        return True
 
     def _decline(self, popup: Popup) -> None:
         if popup.cancel:
@@ -294,7 +287,8 @@ class Bot:
     def turn_guide_card(self, screen: Screen) -> bool:
         """Neue Spielregeln erklärt das Spiel auf Karten wie "1/4". Blättert eine weiter oder schließt sie.
 
-        Am 27.12.2026 stand der Bot vor "Crystal Defense" und startete am Ende das Spiel neu.
+        Ihre Belohnung ist da schon verbucht. "Zurück" allein schließt sie erst auf der letzten Seite: Am
+        27.12.2026 ("Crystal Defense") und 29.12.2026 ("Elite Gruglin") startete der Bot das Spiel neu.
         """
         if not screen.find("Guide entry unlocked", contains=True):
             return False
@@ -358,7 +352,8 @@ class Bot:
         self.goto_overview()
         if label and self.look().find(label, region=BAR, contains=True) is None:
             raise NotAvailable(f"'{name}' fehlt in der Leiste, vermutlich noch nicht freigeschaltet")
-        for _ in range(3):
+        # Ist der Knopf dunkel, liegt ein Schloss darauf. Drei Versuche kosteten dort über eine Minute.
+        for _ in range(1 if label and self._looks_locked(point) else 3):
             self.tap(point, wait=1)
             screen = self.look()
             # Kurzer Hinweis wie "Unlocks at ...". Er zählt nur, solange die Hauptansicht noch da ist:
@@ -375,6 +370,12 @@ class Bot:
             self.save_debug("gesperrt")
             raise NotAvailable(f"'{name}' reagiert nicht, vermutlich noch nicht freigeschaltet")
         raise BotError(f"'{name}' hat sich nicht geöffnet.")
+
+    def _looks_locked(self, point: tuple[int, int]) -> bool:
+        """Offene Symbole in der Leiste sind zu mindestens 24 % hell, das der gesperrten Gilde gar nicht."""
+        x = point[0]
+        icon = self.look().image[1775:1865, x - 35 : x + 35].min(axis=2)
+        return bool((icon > 190).mean() < 0.05)
 
     def open_battle_mode(self, *names: str, tab: str | None = None) -> None:
         """Öffnet einen Modus unter 'Battle Modes' und scrollt bei Bedarf."""

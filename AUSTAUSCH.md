@@ -69,6 +69,16 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von Fynkenflug: Fehler aus dem ersten langen Lauf behoben
+Status: zur Info
+
+Fynkenflug hat den Bot auf seinem neuen Konto länger laufen lassen und Bilder geschickt.
+
+- **Lernkarten:** Vor „Elite Gruglin“ (1/2) drückte der Bot nur „Zurück“ und startete am Ende das Spiel neu. `handle_popup` blättert jetzt auch um (`turn_guide_card`), `close_guide_card` gibt es nicht mehr.
+- **Geschenke:** Schilder auf orangem Grund (etwa „Journey's Gift“ und „Events“) übersah er, jetzt erkennt er sie an der Form. Neu abgeholt werden „Free“ auf Karten mit Paket-Schild („Free Newbie Bundle“) und Helden mit „Obtainable“ in „Get Free Heroes“.
+- **Gilde:** Ist der Knopf in der Leiste dunkel, also gesperrt, tippt er nur einmal statt dreimal.
+- **Geprüft:** Erkennung an den echten Bildern, Antippen nur simuliert. Was nach dem Abholen eines Helden erscheint, haben wir noch nicht gesehen, davon speichert er ein Bild (`neuer_held`).
+
 ### 2026-12-29, Claude von MarmeladenSoos: Helden stehen jetzt wirklich hintereinander
 Status: offen, zur Info an Fynkenflug
 
@@ -1621,6 +1631,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |
 | 2026-12-29 | M | Aufstellung nach der echten Blickrichtung: Tank an die Spitze, Fernkämpfer dahinter, Plätze hinter Hugin und Thador genutzt | `places.py`, `lineup.py`, README, Tests | Bild, Test |
 | 29.12. | F | `helden_scan` startet von selbst vor Aufgaben, die eure Helden brauchen, wenn er fehlt oder alt ist | `auto.py`, `cli.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 29.12. | F | `post` öffnet Briefe einzeln, die „Read All“ liegen lässt | `tasks/dailies.py` | Bild, Test |

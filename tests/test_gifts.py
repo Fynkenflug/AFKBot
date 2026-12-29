@@ -148,3 +148,71 @@ def test_next_day_in_journeys_gift():
     texts = [("Journey's Gift", 440, 130), ("Day", 140, 1341), ("6", 140, 1395), ("Day", 136, 1524)]
     screen = Screen(image, [Line(t, x, y, x - 30) for t, x, y in texts])
     assert gifts.next_day(screen) == [(230, 1386)]
+
+
+# ---- Erster langer Lauf bei Fynkenflug, 29.12.2026 ----
+
+
+def draw_shape(image, x, y):
+    """Schild mit Paket nach der echten Form."""
+    rows = [f"{int(r, 16):0{gifts.GIFT_WIDTH}b}" for r in gifts.GIFT_SHAPE.split()]
+    for dy, row in enumerate(rows):
+        for dx, bit in enumerate(row):
+            image[y - len(rows) // 2 + dy, x - gifts.GIFT_WIDTH // 2 + dx] = ORANGE if bit == "1" else PALE
+
+
+def test_gift_on_orange_ground_is_found():
+    image = np.zeros((1920, 1080, 3), np.uint8)
+    image[660:860, 40:345] = ORANGE  # das Bild von "Journey's Gift" verschmilzt mit dem Schild
+    draw_shape(image, 347, 669)
+    assert gifts.gift_badges(Screen(image)) == [(347, 669)]
+
+
+SHOP = [("17,99 €", 357, 361), ("Purchase", 100, 1020), ("Free Newbie Bundle", 858, 654), ("Free", 854, 844),
+        ("Elite Mauler Bundle", 858, 955), ("20", 885, 1139)]  # fmt: skip
+
+
+def test_free_bundle_is_taken_next_to_a_shop_tab(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True)]
+    world.marks["shop"] = [(1007, 621, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "shop"}
+
+    def take():
+        world.marks["shop"] = []
+        world.add("shop", [*SHOP, ("Rewards Obtained", 540, 700), ("Tap to close", 540, 1812)],
+                  {(540, 1812): lambda: world.add("shop", SHOP)})  # fmt: skip
+
+    world.add("shop", SHOP, {(854, 844): take})
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 1 Mal abgeholt"]
+    assert {t[1:] for t in world.taps if t[0] == "shop"} == {(854, 844), (540, 1812)}
+
+
+def test_free_without_a_gift_badge_stays_untouched(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "shop"}
+    world.add("shop", SHOP)
+    run(world, tmp_path)
+    assert [t for t in world.taps if t[0] == "shop"] == []
+
+
+def test_heroes_for_logging_in_are_taken(world, tmp_path):
+    world.marks["overview"] = [(1048, 1299, True)]
+    world.screens["overview"]["actions"] |= {(1011, 1329): "login"}
+    title, left = ("Get Free Heroes", 433, 173), [101, 250]
+
+    def page():
+        world.add("login", [title, *(("Obtainable", x, 1107) for x in left), ("3", 394, 1107)],
+                  {(x, 1217): take(x) for x in left})  # fmt: skip
+
+    def take(x):
+        def action():
+            left.remove(x)
+            page()
+            world.add("hero", [("Valen", 540, 900), ("Tap to continue", 540, 1800)], {(540, 1800): "login"})
+            world.state = "hero"
+
+        return action
+
+    page()
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 2 Mal abgeholt"]
+    assert left == []

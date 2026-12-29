@@ -892,14 +892,19 @@ def test_new_account_fights_without_records(game, tmp_path):
 @pytest.mark.parametrize("before", ["enter", "next_stage"])
 def test_guide_card_is_closed(game, tmp_path, before):
     log = new_account_stages(game, ["win", "loss"])
-    card = [
-        ("Elite Gruglin", 509, 1103),
-        ("-1/2-", 529, 1496),
-        ("Guide entry unlocked. Earned  x30", 519, 1579),
-    ]
-    game.add("card", card)
+    text = [("Elite Gruglin", 509, 1103), ("Guide entry unlocked. Earned  x30", 519, 1579)]
+    # Im echten Spiel schloss "Zurück" die Karte auf Seite 1/2 nicht (29.12.2026).
+    game.add("card", [*text, ("-1/2-", 529, 1496)], {(926, 1094): "last_card"})
+    game.add("last_card", [*text, ("-2/2-", 529, 1496)])
     plain_back = game.back
-    game.back = lambda: setattr(game, "state", "prep") if game.state == "card" else plain_back()
+
+    def back():
+        if game.state == "last_card":
+            game.state = "prep"
+        elif game.state != "card":
+            plain_back()
+
+    game.back = back
     if before == "enter":
         enter = game.screens["afk"]["actions"][(800, 1610)]
         game.screens["afk"]["actions"][(800, 1610)] = lambda: (enter(), setattr(game, "state", "card"))
@@ -907,7 +912,34 @@ def test_guide_card_is_closed(game, tmp_path, before):
         game.screens["win"]["actions"][(750, 1800)] = "card"
     run(game, tmp_path, "stages", kampf={"aufstellungen": 0, "versuche": 1})
     assert log == ["afk", "win", "loss"]
-    assert [t for t in game.taps if t[0] == "card"] == []
+    assert [t for t in game.taps if "card" in t[0]] == [("card", 926, 1094)]
+
+
+def test_guide_card_does_not_restart_the_game(game, tmp_path):
+    text = [("Guide entry unlocked. Earned x30", 519, 1579)]
+    game.add("card", [*text, ("-1/2-", 529, 1496)], {(926, 1094): "last_card"})
+    game.add("last_card", [*text, ("-2/2-", 529, 1496)])
+    game.state, plain_back = "card", game.back
+    game.back = lambda: None if game.state == "card" else plain_back()
+    game.bot(tmp_path).goto_overview()
+    assert (game.state, game.starts) == ("overview", 0)
+
+
+@pytest.mark.parametrize(("locked", "taps"), [(True, 1), (False, 3)])
+def test_locked_button_is_tapped_only_once(game, tmp_path, locked, taps):
+    """An der gesperrten Gilde wartete der Bot über eine Minute (29.12.2026)."""
+    game.screens["overview"]["actions"][(769, 1850)] = lambda: None
+    plain = game.screenshot
+
+    def screenshot():
+        image = plain()
+        image[1770:1870, 730:810] = 60 if locked else 230
+        return image
+
+    game.screenshot = screenshot
+    with pytest.raises(NotAvailable):
+        run(game, tmp_path, "gilde")
+    assert len([t for t in game.taps if t[1:] == (769, 1850)]) == taps
 
 
 # ---- Kontoseite: dort stehen "Log Out" und "Delete Account" ----
