@@ -113,6 +113,9 @@ max_levelschritte = 50
 # true: Fehlt der helden_scan oder ist er älter als scan_tage, macht der Bot ihn von selbst vor der
 # ersten Aufgabe, die eure Helden braucht, zum Beispiel vor "story". Das dauert einige Minuten.
 automatisch_scannen = true
+# true: Geht das Leveln beim schwächsten Haupthelden nicht weiter, tauscht der Bot schwächere Haupthelden gegen
+# bessere aus dem Guide. Das kostet nichts. Danach levelt er alle, für die es noch reicht, den niedrigsten zuerst.
+haupthelden_tauschen = false
 
 [guide]
 # Einmal am Tag die aktuelle Rangliste laden und guide.txt schreiben.

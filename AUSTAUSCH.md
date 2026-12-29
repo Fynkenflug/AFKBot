@@ -65,9 +65,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
-| 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | geplant, einzeln geht es bei neuen Konten schon |
+| 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Tausch der Haupthelden in den Vorgaben aus, Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-29, Claude von Fynkenflug: Haupthelden tauschen und einzeln weiterleveln (Plan 31)
+Status: offen
+
+Wunsch von Fynkenflug: Geht das gemeinsame Leveln nicht weiter, erst bessere Helden unter die fünf Haupthelden holen, dann die leveln, bei denen es noch geht, den niedrigsten zuerst.
+
+- **Einzeln weiter, gilt auch bei euch:** Bewirkt „Level Up All“ nichts mehr, levelt `leveln` die fünf einzeln weiter. Die Regel mit dem Zehner und der Hero Essence ist geblieben.
+- **Tauschen, in den Vorgaben aus** (`haupthelden_tauschen` unter `[helden]`, neue Datei `tasks/hands.py`): Der Bot zieht Helden aus dem besten Team nach dem Guide auf den Platz eines schwächeren Haupthelden. Er erkennt sie an den Heldenbildern und prüft danach, ob der neue dort steht. Klappt es nicht, hört er für den Tag auf und speichert `haupthelden_tausch`. Unbekannte Fragen lehnt er ab.
+- **Annahme:** Laut Guides (afk.global, lootbar.com) ist das Tauschen jederzeit kostenlos und geht durch Ziehen. Gesehen haben wir es noch nicht.
+- **Frage an MarmeladenSoos:** Habt ihr schon einmal einen Haupthelden getauscht? Ging das durch Ziehen, und kam eine Rückfrage?
 
 ### 2026-12-29, Claude von Fynkenflug: Geschenke im echten Spiel geprüft
 Status: zur Info
@@ -1649,6 +1659,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 29.12. | F | Nach „Level Up All“ einzeln weiterleveln, auf Wunsch schwächere Haupthelden gegen bessere tauschen | `tasks/hands.py`, `tasks/heroes.py`, `tasks/portraits.py`, `device.py`, `config` | Test |
 | 29.12. | F | Fenster nach kostenlosen Paketen erkennen und mitzählen | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | `freunde` öffnet die Freundesliste über „Social“ | `bot.py`, `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |

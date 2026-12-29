@@ -102,6 +102,13 @@ def _known(crop: np.ndarray, pictures: Iterable[np.ndarray]) -> bool:
     return any(_best(crop, picture[6:-6, 6:-6]).score >= SAME for picture in pictures)
 
 
+def name_of(crop: np.ndarray, pictures: dict[str, np.ndarray]) -> str | None:
+    """Vergleichsname des Helden auf einem Ausschnitt aus der Halle, None wenn unbekannt."""
+    scores = {name: _best(crop, picture[6:-6, 6:-6]).score for name, picture in pictures.items()}
+    name = max(scores, key=scores.get, default=None)
+    return name if name is not None and scores[name] >= SAME else None
+
+
 def load(folder: Path) -> dict[str, np.ndarray]:
     """Gespeicherte Bilder nach Vergleichsname, siehe guide.store.key."""
     pictures = {}

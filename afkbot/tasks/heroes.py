@@ -17,6 +17,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Line, Screen
+from . import hands
 
 log = logging.getLogger("afkbot")
 
@@ -96,6 +97,10 @@ def level_up(bot: Bot) -> None:
         else:
             unchanged = 0
             steps += 1
+    if steps < limit and main_heroes(bot.look()):
+        # Für alle zugleich reicht es nicht mehr, dann einzeln weiter (Plan 31).
+        _level_main_heroes(bot, steps)
+        return
     bot.note(f"{steps} Levelschritte")
 
 
@@ -143,16 +148,26 @@ def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tupl
     return target, x, y
 
 
-def _level_main_heroes(bot: Bot) -> None:
-    """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen."""
+def _level_main_heroes(bot: Bot, steps: int = 0) -> None:
+    """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen.
+
+    Geht es beim schwächsten nicht weiter, holt er erst bessere Helden herein, falls es welche gibt
+    (hands.py). Danach levelt er alle, für die es noch reicht, den niedrigsten zuerst. steps: So viele
+    Schritte gab es schon mit "Level Up All".
+    """
     left = bot.config["helden"]["max_levelschritte"]
-    steps = last = 0
+    last, checked = 0, False
     blocked: set[int] = set()  # Level, für die gerade etwas fehlt. Die Kosten hängen nur am Level.
     try:
         while left > steps:
             heroes = _read_main_heroes(bot)
             if not heroes:
                 raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
+            if blocked and not checked:
+                checked = True
+                if hands.swap(bot):
+                    blocked.clear()
+                    continue
             # Bei gleichem Level kommt erst ein anderer dran, nicht wieder der von eben.
             order = sorted(heroes, key=lambda h: (h[0], h[1] == last))
             chosen = next_to_level(order, blocked)

@@ -36,7 +36,7 @@ DEFAULTS: dict[str, dict] = {
     "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},
     "truhen": {"max_minuten": 0, "anzahl": 0, "geduld_minuten": 10, "melden": True},
     "tagesquests": {"erlaubt": ["belohnungen", "freunde", "post", "dream_realm", "arena"]},
-    "helden": {"max_levelschritte": 50, "automatisch_scannen": True},
+    "helden": {"max_levelschritte": 50, "automatisch_scannen": True, "haupthelden_tauschen": False},
     "auto": {"max_stunden": 3, "bluestacks_beenden": True, "bilder_senden": True},
     "guide": {"aktiv": True, "scan_tage": 7, "phase": "auto", "helden": [], "ziele": []},
 }  # fmt: skip

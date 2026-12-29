@@ -39,7 +39,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
 | `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |
-| `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“) |
+| `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“), danach einzeln |
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen und ihre Bilder für die Aufstellung merken, nur auf eurem PC (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
@@ -95,7 +95,9 @@ Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bil
 
 Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, lässt `leveln` in `eigene-config.toml` aus der Liste `aufgaben` weg.
 
-Nicht automatisch: exklusive Ausrüstung, Schmieden und die Auswahl der Haupthelden.
+Reicht es nicht mehr für alle, levelt er einzeln weiter, den niedrigsten zuerst. Mit `haupthelden_tauschen = true` unter `[helden]` holt er vorher bessere Helden aus dem Guide unter die fünf Haupthelden. Dafür braucht er einen `helden_scan`.
+
+Nicht automatisch: exklusive Ausrüstung und Schmieden.
 
 ## Abgleich mit aktuellen Guides
 
