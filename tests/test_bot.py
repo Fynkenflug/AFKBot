@@ -941,6 +941,34 @@ def test_guide_card_does_not_restart_the_game(game, tmp_path):
     assert (game.state, game.starts) == ("overview", 0)
 
 
+def test_many_guide_pages_do_not_use_up_the_waiting_time(game, tmp_path):
+    """Fünf Seiten vor einer Stage, und auf einem langsamen PC dauert jede einige Sekunden (29.12.2026)."""
+    game.add("prep", [("Auto Battle", 418, 1786), ("Battle", 850, 1789)])
+    for page in range(1, 6):
+        lines = [("Guide entry unlocked. Earned x30", 519, 1579), (f"-{page}/5-", 540, 1496)]
+        game.add(f"card{page}", lines, {(926, 1094): f"card{page + 1}"})
+    game.state = "card1"
+    game.back = lambda: setattr(game, "state", "prep")
+    plain = game.screenshot
+
+    def slow():
+        game.now += 8
+        return plain()
+
+    game.screenshot = slow
+    assert stage_task._waitready(game.bot(tmp_path), timeout=10)
+
+
+def test_guild_advert_is_left_without_a_restart(game, tmp_path):
+    game.add("advert", [("Find Your Place", 536, 225), ("Go", 538, 1619)], {(538, 1619): "guilds"})
+    game.add("guilds", [("Join", 800, 600)], {(800, 600): lambda: pytest.fail("Gilde beigetreten!")})
+    plain = game.back
+    game.back = lambda: None if game.state == "advert" else plain()
+    game.state = "advert"
+    game.bot(tmp_path).goto_overview()
+    assert (game.state, game.starts) == ("overview", 0)
+
+
 @pytest.mark.parametrize(("locked", "taps"), [(True, 1), (False, 3)])
 def test_locked_button_is_tapped_only_once(game, tmp_path, locked, taps):
     """An der gesperrten Gilde wartete der Bot über eine Minute (29.12.2026)."""

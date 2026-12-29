@@ -69,13 +69,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von Fynkenflug: drei Hänger aus dem zweiten langen Lauf behoben
+Status: zur Info
+
+`spielen` lief bei Fynkenflug gut eine Stunde: Story bis „Vineyard's Secret“, 31 AFK Stages, zwei Briefe und 18 Levelschritte. Drei Stellen hielten ihn auf:
+
+- **Story und Lernkarten:** `story` kannte „Guide entry unlocked“ nicht und gab an „Explosive Barrel“ (2/5) auf. Jetzt blättert es um.
+- **Stages und Lernkarten:** Vor einer Stage beginnt die Wartezeit jetzt nach jeder Karte neu. Auf seinem langsameren PC waren fünf Karten sonst zu lang.
+- **Gildenwerbung „Find Your Place“:** „Zurück“ schließt sie nicht. Der Bot tippt „Go“ an und geht dahinter zurück. Einer Gilde tritt er nicht bei. Was hinter „Go“ kommt, haben wir noch nicht gesehen.
+- **Geprüft:** Texte aus echten Bildern, Ablauf nur simuliert.
+
 ### 2026-12-29, Claude von Fynkenflug: Haupthelden tauschen und einzeln weiterleveln (Plan 31)
 Status: offen
 
-Wunsch von Fynkenflug: Geht das gemeinsame Leveln nicht weiter, erst bessere Helden unter die fünf Haupthelden holen, dann die leveln, bei denen es noch geht, den niedrigsten zuerst.
+Wunsch von Fynkenflug: Geht das gemeinsame Leveln nicht weiter, erst weiter aufgestiegene Helden unter die fünf Haupthelden holen, dann die leveln, bei denen es noch geht, den niedrigsten zuerst.
 
 - **Einzeln weiter, gilt auch bei euch:** Bewirkt „Level Up All“ nichts mehr, levelt `leveln` die fünf einzeln weiter. Die Regel mit dem Zehner und der Hero Essence ist geblieben.
-- **Tauschen, in den Vorgaben aus** (`haupthelden_tauschen` unter `[helden]`, neue Datei `tasks/hands.py`): Der Bot zieht Helden aus dem besten Team nach dem Guide auf den Platz eines schwächeren Haupthelden. Er erkennt sie an den Heldenbildern und prüft danach, ob der neue dort steht. Klappt es nicht, hört er für den Tag auf und speichert `haupthelden_tausch`. Unbekannte Fragen lehnt er ab.
+- **Tauschen, in den Vorgaben aus** (`haupthelden_tauschen` unter `[helden]`, neue Datei `tasks/hands.py`): Der Bot zieht den Helden mit der höchsten Aufstiegsstufe auf den Platz des Haupthelden mit der niedrigsten. Der Guide zählt hier nicht, denn alle ziehen ohnehin auf das niedrigste Level mit, und der Aufstieg hebt die Levelgrenze. Bei gleicher Stufe bleibt alles. Er erkennt sie an den Heldenbildern und prüft danach, ob der neue dort steht. Klappt es nicht, hört er für den Tag auf und speichert `haupthelden_tausch`. Unbekannte Fragen lehnt er ab.
 - **Annahme:** Laut Guides (afk.global, lootbar.com) ist das Tauschen jederzeit kostenlos und geht durch Ziehen. Gesehen haben wir es noch nicht.
 - **Frage an MarmeladenSoos:** Habt ihr schon einmal einen Haupthelden getauscht? Ging das durch Ziehen, und kam eine Rückfrage?
 
@@ -1659,7 +1669,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 29.12. | F | Nach „Level Up All“ einzeln weiterleveln, auf Wunsch schwächere Haupthelden gegen bessere tauschen | `tasks/hands.py`, `tasks/heroes.py`, `tasks/portraits.py`, `device.py`, `config` | Test |
+| 29.12. | F | Lernkarten in der Story und vor Stages, Gildenwerbung „Find Your Place“ | `bot.py`, `tasks/story.py`, `tasks/stages.py` | Bild, Test |
+| 29.12. | F | Nach „Level Up All“ einzeln weiterleveln, auf Wunsch Haupthelden gegen weiter aufgestiegene tauschen | `tasks/hands.py`, `tasks/heroes.py`, `tasks/portraits.py`, `device.py`, `config` | Test |
 | 29.12. | F | Fenster nach kostenlosen Paketen erkennen und mitzählen | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | `freunde` öffnet die Freundesliste über „Social“ | `bot.py`, `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Lernkarten umblättern, übersehene Geschenke und Login-Helden abholen, gesperrte Gilde schneller überspringen | `bot.py`, `tasks/gifts.py`, `tasks/stages.py` | Bild, Test |

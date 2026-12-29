@@ -21,6 +21,7 @@ log = logging.getLogger("afkbot")
 
 NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
+MAX_CARDS = 12  # Seiten von Lernkarten vor einem Kampf
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
 RIGHT = (0.75, 0.0, 1.0, 0.9)
 
@@ -60,7 +61,15 @@ def _victory(screen: Screen) -> bool:
 
 
 def _waitready(bot: Bot, timeout: float) -> bool:
-    return bool(bot.wait_until(lambda s: not bot.turn_guide_card(s) and ready(s), timeout))
+    """Blättert vorher durch Lernkarten. Danach beginnt die Wartezeit neu, denn fünf Seiten dauern lange."""
+
+    def card_or_ready(screen: Screen) -> str:
+        return "Karte" if bot.turn_guide_card(screen) else "bereit" if ready(screen) else ""
+
+    for _ in range(MAX_CARDS):
+        if (found := bot.wait_until(card_or_ready, timeout)) != "Karte":
+            return found is not None
+    return False
 
 
 def afk_stages(bot: Bot) -> None:

@@ -151,7 +151,7 @@ def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tupl
 def _level_main_heroes(bot: Bot, steps: int = 0) -> None:
     """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen.
 
-    Geht es beim schwächsten nicht weiter, holt er erst bessere Helden herein, falls es welche gibt
+    Geht es beim schwächsten nicht weiter, holt er erst weiter aufgestiegene Helden herein, falls es welche gibt
     (hands.py). Danach levelt er alle, für die es noch reicht, den niedrigsten zuerst. steps: So viele
     Schritte gab es schon mit "Level Up All".
     """

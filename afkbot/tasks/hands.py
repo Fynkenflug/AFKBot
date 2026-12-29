@@ -1,6 +1,8 @@
-"""Tauscht in der Resonating Hall schwächere Haupthelden gegen bessere aus dem Guide.
+"""Tauscht in der Resonating Hall Haupthelden gegen weiter aufgestiegene.
 
-Nur die fünf Helden unter "Hands of Resonance" lassen sich leveln, alle anderen ziehen mit. Laut mehreren
+Nur die fünf Helden unter "Hands of Resonance" lassen sich leveln, alle anderen ziehen auf das niedrigste
+Level mit. Deshalb zählt nicht, wer laut Guide stark ist, sondern wer am weitesten aufgestiegen ist: Der
+Aufstieg hebt die Levelgrenze (Hinweis von Fynkenflug, 29.12.2026). Laut mehreren
 Guides (afk.global, lootbar.com) darf man sie jederzeit kostenlos tauschen, indem man einen anderen Helden
 darauf zieht. Im echten Spiel haben wir das noch nicht gesehen (29.12.2026). Deshalb prüft der Bot nach jedem
 Ziehen am Bild, wer dort steht. Klappt es nicht, versucht er es an dem Tag nicht noch einmal. Fragt das
@@ -18,13 +20,11 @@ from pathlib import Path
 import numpy as np
 
 from ..bot import Bot, PopupResult
-from ..errors import BotError, NotAvailable
-from ..guide import teams
-from ..guide.modes import STAGES
-from ..guide.store import key, load_kinds
-from ..invest import TEAM_SIZE
+from ..guide import store
+from ..guide.store import key
+from ..invest import ASCENSIONS, TEAM_SIZE, Hero, parse_entry
 from ..vision import Screen
-from . import formation, portraits
+from . import portraits
 
 log = logging.getLogger("afkbot")
 
@@ -42,47 +42,38 @@ class Hall:
 
 
 def swap(bot: Bot) -> int:
-    """Holt bessere Helden unter die fünf Haupthelden. Die Halle muss offen sein. Gibt die Zahl zurück."""
+    """Holt weiter aufgestiegene Helden unter die fünf Haupthelden. Die Halle muss offen sein. Gibt die Zahl zurück."""
     if not bot.config["helden"]["haupthelden_tauschen"] or _failed_today(bot.data_dir):
         return 0
     pictures = portraits.load(bot.data_dir)
-    names = _best_five(bot, pictures)
-    if not names:
+    heroes = own_heroes(bot)
+    ranks = {k: ASCENSIONS.index(h.ascension) for k, h in heroes.items() if h.ascension and k in pictures}
+    if not ranks:
+        log.info("Zum Tauschen der Haupthelden fehlt ein helden_scan.")
         return 0
     swapped = 0
     for _ in range(TEAM_SIZE):
         hall = read_hall(bot.look(), pictures)
-        pair = next_swap(hall, list(names))
+        pair = next_swap(hall, ranks)
         if pair is None:
             break
         new, place = pair
         if not _drag(bot, pictures, new, hall.others[new], place):
             bot.save_debug("haupthelden_tausch")
-            bot.note(f"{names[new]} ließ sich nicht als Hauptheld einsetzen, Bild siehe Ordner debug")
+            bot.note(f"{heroes[new].name} ließ sich nicht als Hauptheld einsetzen, Bild siehe Ordner debug")
             _remember_failure(bot.data_dir)
             break
         swapped += 1
-        bot.note(f"Neuer Hauptheld: {names[new]}")
+        bot.note(f"Neuer Hauptheld: {heroes[new].name} ({heroes[new].ascension})")
     if not swapped:
         log.info("Bei den Haupthelden gibt es gerade nichts zu tauschen.")
     return swapped
 
 
-def _best_five(bot: Bot, pictures: dict[str, np.ndarray]) -> dict[str, str]:
-    """Das beste Team nach dem Guide, nur aus Helden mit gespeichertem Bild."""
-    if not pictures:
-        log.info("Ohne Heldenbilder kann ich keine Haupthelden tauschen, bitte helden_scan starten.")
-        return {}
-    try:
-        entries = [e for e in formation.own_heroes(bot, STAGES)[1] if key(e[0].name) in pictures]
-    except (BotError, NotAvailable) as error:
-        log.info("Haupthelden bleiben, wie sie sind: %s", error)
-        return {}
-    chosen, _ = teams.choose(STAGES, entries, load_kinds(bot.data_dir))
-    if len(chosen) < TEAM_SIZE:
-        log.info("Haupthelden bleiben, wie sie sind: Erst %d gute Helden vorhanden.", len(chosen))
-        return {}
-    return {key(entry[0].name): entry[0].name for entry in chosen}
+def own_heroes(bot: Bot) -> dict[str, Hero]:
+    """Die Helden aus dem Scan mit ihrem Aufstieg, dazu eure Angaben aus der Konfiguration."""
+    own = [parse_entry(text) for text in bot.config["guide"]["helden"]]
+    return {key(h.name): h for h in store.merge_heroes(store.load_roster(bot.data_dir), own)}
 
 
 def read_hall(screen: Screen, pictures: dict[str, np.ndarray]) -> Hall:
@@ -102,21 +93,18 @@ def read_hall(screen: Screen, pictures: dict[str, np.ndarray]) -> Hall:
     return hall
 
 
-def next_swap(hall: Hall, wanted: list[str]) -> tuple[str, Point] | None:
-    """Welcher bessere Held auf welchen Platz soll. None: nichts zu tun oder nicht sicher genug.
+def next_swap(hall: Hall, ranks: dict[str, int]) -> tuple[str, Point] | None:
+    """Der am weitesten aufgestiegene Held kommt auf den Platz des Haupthelden mit der niedrigsten Stufe.
 
-    Einen Haupthelden, den der Bot nicht erkennt, tauscht er nur aus, wenn er alle guten Helden sieht.
-    Sonst könnte es selbst einer davon sein.
+    Bei gleicher Stufe bleibt alles, wie es ist. Wessen Stufe der Bot nicht kennt, den rührt er nicht an.
     """
     if len(hall.hands) + len(hall.unknown) != TEAM_SIZE:
         return None
-    new = next((name for name in wanted if name in hall.others and name not in hall.hands), None)
-    if new is None:
+    new = max((n for n in hall.others if n in ranks and n not in hall.hands), key=ranks.get, default=None)
+    old = min((n for n in hall.hands if n in ranks), key=ranks.get, default=None)
+    if new is None or old is None or ranks[new] <= ranks[old]:
         return None
-    weaker = [place for name, place in hall.hands.items() if name not in wanted]
-    if all(name in hall.hands or name in hall.others for name in wanted):
-        weaker += hall.unknown
-    return (new, min(weaker)) if weaker else None
+    return new, hall.hands[old]
 
 
 def _drag(bot: Bot, pictures: dict[str, np.ndarray], name: str, start: Point, target: Point) -> bool:

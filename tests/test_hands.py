@@ -8,7 +8,6 @@ import pytest
 from test_heroes import Hall
 from test_team import put
 
-from afkbot.invest import Hero
 from afkbot.tasks import TASKS, hands, portraits
 
 HANDS_AT = [(136, 868), (340, 868), (540, 868), (740, 868), (944, 868)]
@@ -62,11 +61,14 @@ class World:
             self.others[i], self.hands[j] = self.hands[j], self.others[i]
 
 
+RANKS = {"Rowan": "Mythic", "Koko": "Epic", "Cecia": "Epic+", "Thoran": "Legendary", "Odie": "Epic",
+         "Valen": "Elite+", "Lenya": "Elite", "Fay": "Elite"}  # fmt: skip
+
+
 @pytest.fixture
-def world(game, tmp_path, monkeypatch):
-    entries = [(Hero(name), "A", "Common Tank") for name in GOOD]
-    monkeypatch.setattr(hands.formation, "own_heroes", lambda _bot, _mode: ("heute", entries))
-    monkeypatch.setattr(hands.teams, "choose", lambda _mode, found, _kinds: (found[:5], "Test"))
+def world(game, tmp_path):
+    heroes = [{"name": name, "aufstieg": rank, "ex": 0} for name, rank in RANKS.items()]
+    (tmp_path / "helden.json").write_text(json.dumps({"gescannt": 1.0, "helden": heroes}))
     return lambda mine, others: World(game, tmp_path, mine, others)
 
 
@@ -74,12 +76,12 @@ def bot_for(game, tmp_path, on=True):
     return game.bot(tmp_path, helden={"haupthelden_tauschen": on, "max_levelschritte": 50})
 
 
-def test_better_heroes_replace_weaker_ones(game, tmp_path, world):
+def test_higher_ascended_heroes_become_main_heroes(game, tmp_path, world):
     hall = world(["Rowan", "Valen", "Cecia", "Lenya", "Odie"], ["Fay", "Koko", "Thoran"])
     bot = bot_for(game, tmp_path)
     assert hands.swap(bot) == 2
     assert set(hall.hands) == set(GOOD)
-    assert bot.notes == ["Neuer Hauptheld: Koko", "Neuer Hauptheld: Thoran"]
+    assert bot.notes == ["Neuer Hauptheld: Thoran (Legendary)", "Neuer Hauptheld: Koko (Epic)"]
 
 
 def test_nothing_is_dragged_when_the_best_are_there_or_it_is_off(game, tmp_path, world):
@@ -109,15 +111,26 @@ def test_unknown_question_is_declined(game, tmp_path, world):
     assert "Rowan" in hall.others
 
 
-def test_unknown_hand_is_only_replaced_when_all_good_heroes_are_seen():
-    row = {name: (i, 868) for i, name in enumerate(GOOD[1:4])}
-    hall = hands.Hall(hands={**row, "Valen": (7, 868)}, others={"Rowan": (1, 1207)}, unknown=[(9, 868)])
-    assert hands.next_swap(hall, GOOD) == ("Rowan", (7, 868))
-    del hall.hands["Valen"]
-    hall.unknown = [(8, 868), (9, 868)]
-    assert hands.next_swap(hall, GOOD) is None  # Odie fehlt, er könnte einer der Unbekannten sein
-    hall.others["Odie"] = (2, 1207)
-    assert hands.next_swap(hall, GOOD) == ("Rowan", (8, 868))
+def test_only_a_higher_rank_counts():
+    place = {name: (i, 868) for i, name in enumerate(GOOD)}
+    ranks = dict.fromkeys([*GOOD, "Fay"], 3)
+    assert hands.next_swap(hands.Hall(place, {"Fay": (1, 1207)}), ranks) is None  # gleich weit
+    ranks["Fay"] = 4
+    ranks["Koko"] = 2
+    assert hands.next_swap(hands.Hall(place, {"Fay": (1, 1207)}), ranks) == ("Fay", place["Koko"])
+
+
+def test_heroes_with_unknown_rank_stay():
+    hall = hands.Hall({"Rowan": (0, 868)}, {"Fay": (1, 1207)}, [(i, 868) for i in range(1, 5)])
+    assert hands.next_swap(hall, {"Fay": 9}) is None
+    assert hands.next_swap(hall, {"Fay": 9, "Rowan": 1}) == ("Fay", (0, 868))
+
+
+def test_without_a_scan_nothing_is_dragged(game, tmp_path, world):
+    hall = world(["Valen", "Koko", "Cecia", "Thoran", "Odie"], ["Rowan"])
+    (tmp_path / "helden.json").unlink()
+    assert hands.swap(bot_for(game, tmp_path)) == 0
+    assert hall.drags == []
 
 
 # ---- Zusammenspiel mit dem Leveln ----

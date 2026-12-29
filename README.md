@@ -95,7 +95,7 @@ Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bil
 
 Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, lässt `leveln` in `eigene-config.toml` aus der Liste `aufgaben` weg.
 
-Reicht es nicht mehr für alle, levelt er einzeln weiter, den niedrigsten zuerst. Mit `haupthelden_tauschen = true` unter `[helden]` holt er vorher bessere Helden aus dem Guide unter die fünf Haupthelden. Dafür braucht er einen `helden_scan`.
+Reicht es nicht mehr für alle, levelt er einzeln weiter, den niedrigsten zuerst. Mit `haupthelden_tauschen = true` unter `[helden]` holt er vorher die am weitesten aufgestiegenen Helden unter die fünf Haupthelden. Dafür braucht er einen `helden_scan`.
 
 Nicht automatisch: exklusive Ausrüstung und Schmieden.
 

@@ -776,3 +776,17 @@ def test_red_markers_are_told_apart_from_other_red_things():
     cv2.ellipse(image, (600, 600), (23, 29), 0, 0, 360, (10, 10, 170), -1)
     cv2.ellipse(image, (600, 600), (13, 17), 0, 0, 360, (40, 150, 255), -1)
     assert story.quest_markers(Screen(image)) == [(600, 600)]
+
+
+def test_guide_cards_do_not_stop_the_story(game, tmp_path):
+    """Vor dem Kampf erklärte das Spiel "Explosive Barrel" auf fünf Karten (29.12.2026)."""
+    for page in range(1, 6):
+        lines = [("Tap the Explosive Barrel during", 528, 1201), (f"-{page}/5-", 540, 1496),
+                 ("Guide entry unlocked. Earned x30", 519, 1579)]  # fmt: skip
+        game.add(f"card{page}", lines, {(926, 1094): f"card{page + 1}"})
+    game.state = "card1"
+    player = story.Story(game.bot(tmp_path))
+    for _ in range(5):
+        assert player._talk(player.bot.look())
+    assert game.state == "overview"
+    assert (player.unknown, player.events) == (0, 0)

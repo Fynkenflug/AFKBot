@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 
 from .errors import BotError, NotAvailable, SetupError
-from .vision import BAR, FULL, HEIGHT, WIDTH, Line, Popup, Reader, Region, Screen, matches
+from .vision import BAR, FULL, HEIGHT, LOWER, WIDTH, Line, Popup, Reader, Region, Screen, matches
 
 log = logging.getLogger("afkbot")
 
@@ -301,6 +301,11 @@ class Bot:
 
     def _close(self, screen: Screen) -> bool:
         if self.turn_guide_card(screen):
+            return True
+        if screen.find("Find Your Place", contains=True) and (go := screen.find("Go", region=LOWER)):
+            # Werbung für Gilden. "Zurück" half am 29.12.2026 nicht. Einer Gilde tritt der Bot dahinter nicht bei.
+            self.save_debug("gilde_werbung", screen)
+            self.tap(go, wait=3)
             return True
         hit = (
             screen.find("Tap to close", contains=True)

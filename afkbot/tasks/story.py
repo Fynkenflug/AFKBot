@@ -104,6 +104,8 @@ class Story:
         if popup := screen.popup():
             self._answer(screen, popup)
             return True
+        if bot.turn_guide_card(screen):  # an "Explosive Barrel" (2/5) gab er am 29.12.2026 auf
+            return True
         if entry := _quest_entry(screen, self.quest):
             bot.tap(entry, wait=3)
             self._event(f"Quest bei der Figur gewählt: {entry.text}")
