@@ -6,14 +6,14 @@ from test_team import entry, face
 
 from afkbot.bot import PopupResult
 from afkbot.errors import BotError
-from afkbot.tasks import arena, lineup, portraits, story
+from afkbot.tasks import arena, lineup, places, portraits, story
 from afkbot.vision import Line, Screen
 
 ROLES = {"Valen": "Warrior", "Koko": "Support", "Fay": "Support", "Lenya": "Rogue", "Lucius": "Tank",
          "Cecia": "Marksman", "Solise": "Mage"}  # fmt: skip
 PLACE = dict(zip(ROLES, lineup.PORTRAITS, strict=False))
-FRONT = lineup.FRONT_PLACES[::-1]
-SLOTS = [*FRONT, (110, 805), *lineup.BACK_PLACES[::-1]]
+FRONT = [places.TIP, places.LEFT, places.OUTER_L]
+SLOTS = [*FRONT, *(p for p in places.FIELD if p not in FRONT)]
 ENEMY = ("Lvl. 46", 768, 396)
 
 
@@ -90,7 +90,7 @@ def test_free_place_gets_the_best_free_hero_and_shooters_stand_behind(game, fiel
     world = field(FOUR)
     bot = game.bot(tmp_path)
     assert lineup.fill(bot) == 5
-    assert world.standing.pop("Cecia")[1] > 750
+    assert world.standing.pop("Cecia") == places.BACK
     assert world.standing == FOUR  # die anderen stehen noch genau dort, auch nach einem Tausch
     assert bot.notes == ["Team aufgefüllt mit Cecia"]
 

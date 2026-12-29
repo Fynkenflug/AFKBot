@@ -1,7 +1,7 @@
 """Stellt in einer Aufstellung das beste Team auf (arrange) oder füllt nur freie Plätze (fill).
 
 Antippen setzt einen Helden sofort aufs Feld, aber immer nach vorn. Fernkämpfer und Unterstützer
-zieht der Bot danach nach hinten und prüft an der Level-Anzeige, ob es geklappt hat. Sonst nimmt er den Helden
+zieht der Bot danach auf ihren Platz (places.py) und prüft an der Level-Anzeige, ob es geklappt hat. Sonst nimmt er den Helden
 wieder herunter und versucht den nächsten. Das kostet nichts, und den Kampf startet er hier nie.
 """
 
@@ -23,7 +23,7 @@ from ..guide.modes import STAGES
 from ..guide.store import key, load_kinds
 from ..invest import TEAM_SIZE, Entry
 from ..vision import WIDTH, Screen
-from . import formation, portraits
+from . import formation, places, portraits
 
 log = logging.getLogger("afkbot")
 
@@ -33,17 +33,16 @@ FIRST_ROW, ROW_HEIGHT = 1290, 245
 PORTRAITS = [(x, y) for y in (FIRST_ROW, FIRST_ROW + ROW_HEIGHT) for x in COLUMNS]
 LIST_GAP = 200  # zwischen zwei Heldenbildern, dort wischt der Bot, ohne einen Helden zu ziehen
 MAX_PAGES = 12
+MAX_DRAGS = 5  # so viele Plätze probiert er je Held
 MAX_CHOICES = 4  # so viele Helden sucht er, wenn nur wenige kämpfen dürfen
-BACK_ROLES = ("Support", "Mage", "Marksman")
 BATTLE_AREA = (0.35, 0.9, 1.0, 0.96)
-# Plätze auf dem eigenen Feld, gleich in AFK Stage 22, 47 und 60 (Bilder vom 23. und 24.12.2026)
-FRONT_PLACES = [(195, 728), (335, 728), (485, 728)]
-BACK_PLACES = [(557, 966), (402, 966), (480, 885), (330, 885), (635, 885), (408, 805), (558, 805), (258, 805)]
 HEX_WIDTH = 150
 LEVEL_ABOVE = 185  # so weit steht das Level über der Mitte des Platzes
-# Schritte nach hinten, wenn das Feld einmal anders aussieht
-BACKWARDS = [(68, 240), (-75, 240), (0, 160), (150, 160), (-150, 160), (75, 80), (-75, 80)]
 Point = tuple[int, int]
+
+
+class Lost(BotError):
+    """Der Held steht nach dem Ziehen nicht da, wo er hinsoll."""
 
 
 class NotChanged(BotError):
@@ -287,9 +286,9 @@ def _arrange(
 ) -> frozenset[str]:
     """Tauscht falsche Helden gegen das beste Team für den Modus aus. Gibt zurück, wer steht.
 
-    Steht das richtige Team schon da, tippt der Bot nichts an. Sonst nimmt er alle herunter und stellt
-    neu auf: zuerst Fernkämpfer und Supports, die er nach hinten zieht, danach die Nahkämpfer vorn.
-    Ohne drag zieht er niemanden. Dann kommen die Nahkämpfer zuerst, weil das Spiel vorn anfängt.
+    Steht das richtige Team schon richtig da, tippt der Bot nichts an. Sonst nimmt er alle herunter und
+    stellt neu auf, jeden auf seinen Platz (places.py). Den Helden an der Spitze stellt er zuletzt auf,
+    denn dort landet jeder neue Held. Ohne drag zieht er niemanden. Dann kommen die Nahkämpfer zuerst.
     """
     pictures = portraits.load(bot.data_dir)
     if not pictures:
@@ -302,7 +301,9 @@ def _arrange(
     names = [entry[0].name for entry in goal]
     wanted = {key(name) for name in names}
     # Bei einer Fraktion mit weniger als fünf Helden in der Rangliste steht noch jemand anders dabei.
-    if set(before) == wanted or (faction and wanted <= set(before)):
+    targets = places.layout(goal)
+    same = set(before) == wanted and not (drag and _wrong_places(_formation(bot), wanted, targets))
+    if same or (faction and wanted <= set(before)):
         log.info("Das beste Team für %s steht schon.", mode)
         return frozenset(wanted)
     log.info("Stelle das Team für %s auf: %s", mode, ", ".join(names))
@@ -310,18 +311,37 @@ def _arrange(
     for name in before:
         _take_down(bot, heroes.show(name, seen[name]))
     taken: list[Point] = []
-    for entry in sorted(goal, key=lambda e: _belongs_back(e) != drag):
+    for entry in sorted(goal, key=lambda e: _turn(e, targets, drag)):
         name = key(entry[0].name)
-        if not _place(bot, entry, heroes.show(name, seen[name]), taken, drag):
+        if not _place(bot, entry, heroes.show(name, seen[name]), taken, targets[name] if drag else None):
             _restore(bot, heroes, before, seen)
             raise BotError(
                 f"{entry[0].name} ließ sich nicht richtig aufstellen, bitte das Team einmal selbst prüfen."
             )
     heroes.top()
+    accepted[frozenset(wanted)] = taken
     bot.save_debug("team_neu")
     bot.note(f"Team für {mode}: {', '.join(names)} (Kampfkraft {power} -> {_power(bot.look())})")
     bot.note(f"Quelle: {why}")
     return frozenset(wanted)
+
+
+# Wo ein Team zuletzt wirklich stand. Ist ein Platz gesperrt, stellt er es sonst jedes Mal neu auf.
+accepted: dict[frozenset[str], list[Point]] = {}
+
+
+def _wrong_places(screen: Screen, wanted: set[str], targets: dict[str, Point]) -> bool:
+    """Steht jemand auf einem Platz, den die Aufstellung nicht vorsieht? Wer dort steht, sieht er nicht."""
+    if given_heroes(screen):
+        return False
+    good = [*targets.values(), *accepted.get(frozenset(wanted), [])]
+    return any(places.near(h, places.FIELD) and not places.near(h, good) for h in hexes(screen))
+
+
+def _turn(entry: Entry, targets: dict[str, Point], drag: bool) -> tuple[bool, bool]:
+    """Reihenfolge beim Aufstellen."""
+    back = places.belongs_back(entry)
+    return (targets[key(entry[0].name)] == places.TIP, not back) if drag else (back, False)
 
 
 def _all_given(bot: Bot) -> bool:
@@ -393,10 +413,6 @@ def _power(screen: Screen) -> str:
     return lines[0].text if lines else "?"
 
 
-def _belongs_back(entry: Entry) -> bool:
-    return not entry[2] or entry[2].split()[-1] in BACK_ROLES
-
-
 def fill(bot: Bot) -> int:
     """Füllt freie Plätze mit den besten freien Helden. Gibt zurück, wie viele danach stehen."""
     screen = _formation(bot)
@@ -416,7 +432,8 @@ def fill(bot: Bot) -> int:
         hit = found.get(key(entry[0].name))
         if hit is None or is_placed(_formation(bot), (hit.x, hit.y)):
             continue
-        if _place(bot, entry, (hit.x, hit.y), []):
+        spot = places.BACK if places.belongs_back(entry) else places.TIP
+        if _place(bot, entry, (hit.x, hit.y), [], spot):
             added.append(entry[0].name)
         count = given + placed_heroes(_formation(bot))
     if added:
@@ -537,8 +554,10 @@ def _formation(bot: Bot) -> Screen:
     return screen
 
 
-def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point], drag: bool = True) -> bool:
+def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point], target: Point | None) -> bool:
     """Stellt einen Helden auf. Bei False steht er danach nicht auf dem Feld.
+
+    target: sein Platz auf dem Feld, None = er bleibt da, wo das Spiel ihn hinstellt.
 
     taken: Plätze der Helden, die der Bot schon aufgestellt hat. Der neue kommt dazu.
     """
@@ -553,16 +572,19 @@ def _place(bot: Bot, entry: Entry, place: Point, taken: list[Point], drag: bool 
         if is_placed(screen, place):
             _take_down(bot, place)
         return False
-    if not drag:
+    if target is None:
         return True
     start = _new_hex(bot, occupied)
-    goal = _to_the_back(bot, start, occupied, place) if _belongs_back(entry) else start
-    if goal:
-        taken.append(goal)
-    if goal or not _belongs_back(entry):
+    try:
+        if start is None:
+            raise Lost("auf dem Feld nicht zu finden")
+        taken.append(_drag(bot, entry, start, target, occupied, place))
         return True
-    bot.save_debug("nicht_hinten")
-    log.info("%s kam nicht nach hinten, nehme ihn wieder herunter.", name)
+    except Lost as error:
+        if not places.belongs_back(entry) and is_placed(_formation(bot), place):
+            return True  # vorn ist er überall richtig
+        bot.save_debug("nicht_hinten")
+        log.info("%s: %s, nehme ihn wieder herunter.", name, error)
     _take_down(bot, place)
     return False
 
@@ -592,44 +614,40 @@ def hexes(screen: Screen) -> list[Point]:
     return found
 
 
-def _near(point: Point, others: list[Point]) -> bool:
-    return any(np.hypot(point[0] - x, point[1] - y) < 45 for x, y in others)
-
-
 def _new_hex(bot: Bot, occupied: list[Point]) -> Point | None:
     """Der Platz, der gerade dazugekommen ist. Eine Anzeige kann kurz verdeckt sein."""
     for _ in range(4):
-        new = [place for place in hexes(_formation(bot)) if not _near(place, occupied)]
+        new = [place for place in hexes(_formation(bot)) if not places.near(place, occupied)]
         if len(new) == 1:
             return new[0]
         bot.sleep(0.7)
     return None
 
 
-def _back_places(start: Point) -> list[Point]:
-    """Mögliche Plätze hinter start, der hinterste zuerst."""
-    if _near(start, FRONT_PLACES):
-        return BACK_PLACES
-    return [(start[0] + dx, start[1] + dy) for dx, dy in BACKWARDS]
+def _drag(bot: Bot, entry: Entry, start: Point, target: Point, others: list[Point], card: Point) -> Point:
+    """Zieht einen Helden vom Platz start auf target. Gibt zurück, wo er dann steht.
 
-
-def _to_the_back(bot: Bot, start: Point | None, occupied: list[Point], place: Point) -> Point | None:
-    """Zieht einen Helden nach hinten. Gibt zurück, wo er dann steht."""
-    if start is None:
-        log.info("Der neue Held ist auf dem Feld nicht zu finden.")
-        return None
-    for goal in _back_places(start):
-        if _near(goal, occupied) or not (60 < goal[0] < 1020 and goal[1] < 1030):
+    Ist der Platz gesperrt, nimmt der Bot den nächsten passenden. Ein Nahkämpfer darf vorn bleiben.
+    """
+    if places.near(start, [target]):
+        return start
+    first = start
+    for goal in places.choices(entry, target, start)[:MAX_DRAGS]:
+        if places.near(goal, others) or not (60 < goal[0] < 1020 and 640 < goal[1] < 1030):
             continue
+        if places.near(goal, [start]):
+            return start
         bot.device.swipe(*start, *goal, 800)
         bot.sleep(1.5)
-        if not is_placed(_formation(bot), place):
-            return None  # beim Ziehen vom Feld gefallen
-        now = _new_hex(bot, occupied)
+        if not is_placed(_formation(bot), card):
+            raise Lost("beim Ziehen vom Feld gefallen")
+        now = _new_hex(bot, others)
         log.info("Gezogen: %s -> %s, steht jetzt bei %s", start, goal, now)
         if now is None:
-            return None
-        if now[1] > start[1] + 50:
+            raise Lost("nach dem Ziehen nicht zu finden")
+        if places.near(now, [goal]):
             return now
         start = now
-    return None
+    if places.belongs_back(entry) and places.depth(start) < places.depth(first) + 0.4:
+        raise Lost("kam nicht nach hinten")
+    return start

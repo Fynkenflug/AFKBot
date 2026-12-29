@@ -10,16 +10,17 @@ from afkbot import team
 from afkbot.errors import BotError, NotAvailable
 from afkbot.guide.modes import ARENA, STAGES, tier_in
 from afkbot.invest import Hero
-from afkbot.tasks import TASKS, arena, lineup, portraits, stages, story
+from afkbot.tasks import TASKS, arena, lineup, places, portraits, stages, story
 
 ROLES = {
     "Lucius": "Tank", "Cecia": "Marksman", "Lenya": "Rogue", "Koko": "Support", "Valen": "Warrior",
     "Fay": "Support", "Antandra": "Tank", "Bonnie": "Marksman", "Hewynn": "Support", "Shadewing": "Rogue",
     "Lily May": "Rogue", "Hammie": "Tank", "Faramor": "Rogue", "Silven": "Marksman",
 }  # fmt: skip
-OLD = {"Lucius": FRONT[0], "Cecia": FRONT[1], "Lenya": FRONT[2], "Valen": SLOTS[3], "Fay": SLOTS[4]}
 BEST = ["Antandra", "Koko", "Faramor", "Silven", "Bonnie"]
-BACK = {"Koko", "Silven", "Bonnie"}
+PLACES = places.layout([entry(name, "S", ROLES[name]) for name in BEST])
+OLD_PLACES = [(485, 728), (557, 966), (335, 728), (402, 966), (480, 885)]  # so stand es vorher
+OLD = {"Lucius": FRONT[0], "Cecia": FRONT[1], "Lenya": FRONT[2], "Valen": SLOTS[3], "Fay": SLOTS[4]}
 
 
 class LongList(Field):
@@ -66,6 +67,11 @@ class LongList(Field):
         return image
 
 
+@pytest.fixture(autouse=True)
+def forget(monkeypatch):
+    monkeypatch.setattr(lineup, "accepted", {})
+
+
 @pytest.fixture
 def world(game, tmp_path, monkeypatch):
     for name in ROLES:
@@ -86,17 +92,42 @@ def test_wrong_heroes_are_replaced_and_everyone_stands_right(game, world, tmp_pa
     bot = game.bot(tmp_path)
     assert lineup.arrange(bot) == 5
     assert set(field.standing) == set(BEST)
-    assert {name for name, place in field.standing.items() if place not in FRONT} == BACK
-    assert len(set(field.standing.values())) == 5
+    assert field.standing == {name: PLACES[name.lower()] for name in BEST}
     assert field.row == 0
     assert bot.notes[0].startswith("Team für AFK Stages: Antandra, Koko")
 
 
 def test_right_team_is_not_touched(game, world, tmp_path):
-    field = world(dict(zip(BEST, SLOTS, strict=False)))
+    field = world({name: PLACES[name.lower()] for name in BEST})
     assert lineup.arrange(game.bot(tmp_path)) == 5
     assert [t for t in game.taps if t[0] == "prep"] == []
     assert [s for s in field.swipes if s[1] < 1200] == []
+
+
+def test_right_team_on_the_wrong_places_is_moved(game, world, tmp_path):
+    """Bis zum 28.12.2026 standen alle Fernkämpfer rechts am Rand statt hinter dem Tank."""
+    field = world(dict(zip(BEST, OLD_PLACES, strict=True)))
+    lineup.arrange(game.bot(tmp_path))
+    assert field.standing == {name: PLACES[name.lower()] for name in BEST}
+
+
+def test_blocked_place_is_accepted_the_next_time(game, world, tmp_path):
+    """Sonst stellt er das Team auf so einem Feld vor jedem Kampf neu auf."""
+    field = world()
+    swipe, blocked = field.swipe, PLACES["silven"]
+
+    def stop(x1, y1, x2, y2, ms):
+        if (x2, y2) != blocked:
+            swipe(x1, y1, x2, y2, ms)
+
+    game.swipe = stop
+    bot = game.bot(tmp_path)
+    lineup.arrange(bot)
+    assert set(field.standing) == set(BEST)
+    assert blocked not in field.standing.values()
+    taps = len(game.taps)
+    lineup.arrange(bot)
+    assert len(game.taps) == taps
 
 
 def test_nothing_changes_if_someone_on_the_field_is_unknown(game, world, tmp_path):

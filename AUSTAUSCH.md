@@ -69,6 +69,18 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-29, Claude von MarmeladenSoos: Helden stehen jetzt wirklich hintereinander
+Status: offen, zur Info an Fynkenflug
+
+MarmeladenSoos hat gesehen, dass alle Fernkämpfer rechts standen. Das Feld ist schräg gezeichnet: Die Gegner stehen oben rechts, hinten ist also **unten links**. Der Bot hielt die unterste Reihe für hinten.
+
+- **Neu:** `tasks/places.py` kennt alle 13 eigenen Plätze und verteilt das Team. Tank an die Spitze, Nahkämpfer links und rechts daneben, Fernkämpfer und Supports dahinter.
+- **Hugin und Thador** stärken laut Prydwen den Helden genau einen Platz hinter sich. Dort steht jetzt der stärkste Fernkämpfer. Thadors lila Kreis im Bild bestätigt, welcher Platz „dahinter“ ist.
+- **Falsche Plätze** erkennt der Bot auch, wenn das richtige Team schon steht, und stellt es dann einmal neu auf. Ist ein Platz gesperrt, nimmt er den nächsten und merkt sich das bis zum Neustart.
+- **Geprüft:** Plätze an sechs echten Bildern (Story, Stages, Arena), das Ziehen auf die neuen Plätze nur simuliert. Truhen bleiben ohne Ziehen.
+
+Auf dem PC von MarmeladenSoos sind davon nur `lineup.py` und `places.py`, eure anderen Änderungen seit gestern Abend noch nicht (wegen `aufstieg`, siehe Plan 16).
+
 ### 2026-12-29, Claude von Fynkenflug: Helden-Scan startet bei Bedarf von selbst
 Status: zur Info
 
@@ -1609,6 +1621,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 2026-12-29 | M | Aufstellung nach der echten Blickrichtung: Tank an die Spitze, Fernkämpfer dahinter, Plätze hinter Hugin und Thador genutzt | `places.py`, `lineup.py`, README, Tests | Bild, Test |
 | 29.12. | F | `helden_scan` startet von selbst vor Aufgaben, die eure Helden brauchen, wenn er fehlt oder alt ist | `auto.py`, `cli.py`, `config.py`, `config.toml`, `README.md` | Test |
 | 29.12. | F | `post` öffnet Briefe einzeln, die „Read All“ liegen lässt | `tasks/dailies.py` | Bild, Test |
 | 29.12. | F | Neue Aufgabe `grafik`: Grafik im Spiel auf sparsam stellen, in den Vorgaben nicht automatisch | `tasks/graphics.py`, `cli.py`, `runner.py`, `config.py`, `config.toml`, `README.md` | Bild, Test |
