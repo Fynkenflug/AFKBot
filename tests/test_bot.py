@@ -425,14 +425,24 @@ def test_arena_defense_is_only_looked_at_once(game, tmp_path):
     game.screens["arena"]["actions"][(292, 1835)] = "defense"
     game.add(
         "defense",
-        [("Arena I", 550, 64), ("Save", 634, 1789)],
+        [
+            ("Arena I", 554, 65),
+            ("25,269", 928, 64),
+            ("Heroes", 436, 1086),
+            ("Maps", 694, 1090),
+            ("Save", 634, 1789),
+        ],
         {(634, 1789): lambda: pytest.fail("Geändert!")},
     )
     leave = game.back
     game.back = lambda: setattr(game, "state", "arena") if game.state == "defense" else leave()
+    (tmp_path / "arena.json").write_text('{"kampfkraft": 40000}', encoding="utf-8")
     run(game, tmp_path, "arena")
+    notes = "\n".join(game.bots[-1].notes)
+    assert "Karte Arena I, Kampfkraft 25269. Unser Team hat 40000" in notes
+    assert ("defense", 436, 1086) in game.taps
     run(game, tmp_path, "arena")
-    assert len(list((tmp_path / "debug").glob("*arena_verteidigung.png"))) == 1
+    assert len(list((tmp_path / "debug").glob("*arena_verteidigung_helden.png"))) == 1
     assert len([t for t in game.taps if t == ("arena", 292, 1835)]) == 1
 
 

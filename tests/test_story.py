@@ -714,6 +714,10 @@ def test_message_board_is_closed(game, tmp_path):
     assert game.backs == 1
 
 
+GRASS = cv2.GaussianBlur(np.random.default_rng(1).integers(0, 256, (5000, 5000), np.uint8), (0, 0), 6)
+GRASS = cv2.normalize(GRASS, None, 20, 230, cv2.NORM_MINMAX)
+
+
 class Clues:
     """Drei Hinweise liegen im Gebiet, "Track" bewegt die Figur nicht mehr. Ein Zaun steht im Weg."""
 
@@ -741,7 +745,9 @@ class Clues:
     def screenshot(self):
         image = self.plain()
         if self.game.state == "overview" and not self.game.popup:
-            image[300:1000, 200:900] = int(abs(self.here[0] * 3 + self.here[1] * 7)) % 120 + 30
+            x, y = (self.here + 2500).astype(int).clip(0, 3800)
+            image[260:1400, 150:930] = GRASS[y : y + 1140, x : x + 780, None]
+            image[340:560, 700:930] = 0  # die Quest darüber bleibt stehen
             for place in self.places:
                 x, y = (np.array(place) - self.here + story.PLAYER).astype(int)
                 y -= story.MARKER_ABOVE
@@ -754,11 +760,13 @@ class Clues:
 
     def swipe(self, x1, y1, x2, y2, ms):
         way = np.array([x2 - x1, y2 - y1]) / 130 * ms * 0.4
-        for _ in range(40):
-            goal = self.here + way / 40
-            if any(left < goal[0] < right and top < goal[1] < low for left, right, top, low in self.walls):
-                return
-            self.here = goal
+        for _ in range(400):
+            # An einer Wand rutscht die Figur langsam entlang, wie im Spiel.
+            for part in (way / 400, np.array([way[0] / 1000, 0]), np.array([0, way[1] / 1000])):
+                x, y = goal = self.here + part
+                if not any(left < x < right and top < y < low for left, right, top, low in self.walls):
+                    self.here = goal
+                    break
 
     def use(self):
         if self.near():
@@ -780,6 +788,8 @@ def test_red_markers_lead_to_the_clues(game, tmp_path):
         [(-60, 300, -140, -90)],  # links kürzer
         [(-300, 120, -140, -90), (70, 120, -140, 60)],  # eine Ecke, erst ein Stück zurück
         [(-320, 40, -140, -90), (-320, -270, -140, 80)],
+        [(-420, 700, -250, -90)],  # breite Wand wie am 30.12.2026, erst weit zur Seite kommt er vorbei
+        [(-700, 420, -250, -90)],
     ],
 )
 def test_walks_around_obstacles(game, tmp_path, walls):
@@ -796,6 +806,34 @@ def test_unreachable_marker_is_given_up(game, tmp_path):
     TASKS["story"][1](bot)
     assert len(world.places) == 1
     assert story.CALL_FOR_HELP in bot.notes[-1]
+
+
+def test_gives_up_on_markers_after_some_minutes(game, tmp_path, monkeypatch):
+    """Fynkenflug, 30.12.2026: Schafft er es längere Zeit nicht, soll er etwas anderes tun."""
+    monkeypatch.setattr(story, "MARKER_SECONDS", 30)
+    ring = [(-260, 260, -260, -240), (-260, 260, 240, 260), (-260, -240, -260, 260), (240, 260, -260, 260)]
+    Clues(game, [(-135, -500)], ring)
+    bot = game.bot(tmp_path, story={"max_minuten": 20})
+    TASKS["story"][1](bot)
+    assert "Ich komme nicht zu den roten Rauten" in bot.notes[-1] and story.CALL_FOR_HELP in bot.notes[-1]
+    assert game.now < 120
+
+
+@pytest.mark.parametrize("way", [(0, -89), (20, 0), (200, 0), (150, 200), (-300, 0)])
+def test_measures_how_far_he_walked(game, way):
+    world = Clues(game, [(0, -9000)])
+    game.state = "overview"
+    before = Screen(game.screenshot())
+    world.here = np.array(way, float)
+    assert story.walked(before, Screen(game.screenshot()), way) == pytest.approx(way, abs=6)
+
+
+def test_too_far_to_measure(game):
+    world = Clues(game, [(0, -9000)])
+    game.state = "overview"
+    before = Screen(game.screenshot())
+    world.here = np.array([500.0, 0])
+    assert story.walked(before, Screen(game.screenshot()), (1, 0)) is None
 
 
 def test_red_markers_are_told_apart_from_other_red_things():

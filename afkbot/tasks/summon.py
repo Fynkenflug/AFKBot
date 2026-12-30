@@ -6,8 +6,8 @@ Ist etwas davon nicht sicher zu erkennen, beschwört er nicht. Jede Rückfrage l
 Alle Positionen stammen aus dem echten Spiel vom 23.12.2026.
 
 Mit bis_wunschliste = true beschwört er, solange an "Wish List" oben rechts ein Schloss hängt, auch wenn der
-Probelauf an ist. Das Schloss verschwindet nach 30 Beschwörungen (Hinweis im Spiel, 30.12.2026). Dann hört er
-auf und hebt die restlichen Einladungen auf, bis die Wunschliste eingestellt ist (Plan 25).
+Probelauf an ist. Das Schloss verschwindet nach 30 Beschwörungen (Hinweis im Spiel, 30.12.2026). Danach gilt
+wieder probelauf: An hebt er die restlichen Einladungen auf, bis die Wunschliste eingestellt ist (Plan 25).
 """
 
 from __future__ import annotations
@@ -67,7 +67,9 @@ def run(bot: Bot) -> None:
         return
     _open_tavern(bot)
     try:
-        if config["bis_wunschliste"]:
+        if config["bis_wunschliste"] and (
+            config["probelauf"] or wish_list_locked(_check(bot, wanted=False)[0])
+        ):
             _until_wish_list(bot, done, left)
         elif config["probelauf"]:
             screen, stock = _check(bot)
@@ -104,8 +106,8 @@ def _until_wish_list(bot: Bot, done: int, left: int) -> None:
             raise NotAvailable("Keine Einladungen vorhanden")
         _summon(bot, done, left, tens=True, go_on=wish_list_locked)
         screen, stock = _check(bot, wanted=False)
-        if wish_list_locked(screen):
-            return
+        if wish_list_locked(screen) or not bot.config["beschwoeren"]["probelauf"]:
+            return  # noch nicht offen, oder er beschwört beim nächsten Mal ganz normal weiter
     if not screen.find("Wish List", region=WISH_LIST):
         bot.save_debug("beschwoeren", screen)
         raise BotError("'Wish List' ist nicht zu lesen, beschwöre nichts. Bild siehe Ordner debug.")

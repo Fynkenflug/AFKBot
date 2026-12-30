@@ -95,7 +95,9 @@ def run(game, tmp_path, **config):
 def test_only_a_dry_run_by_default(tavern, tmp_path):
     assert DEFAULTS["beschwoeren"]["probelauf"] is True
     assert "beschwoeren" not in DEFAULTS["ablauf"]["aufgaben"]
-    assert run(tavern, tmp_path, probelauf=True) == ["Probelauf: 14 Einladungen, würde 1 Mal beschwören"]
+    assert run(tavern, tmp_path, probelauf=True, bis_wunschliste=False) == [
+        "Probelauf: 14 Einladungen, würde 1 Mal beschwören"
+    ]
     assert tavern.summoned == []
     assert not (tmp_path / summon.COUNT_FILE).exists()
 
@@ -172,7 +174,9 @@ def test_only_tens(tavern, tmp_path, stock, limit, expected):
 @pytest.mark.parametrize(("stock", "text"), [(14, "würde 10 Mal"), (9, "spare weiter")])
 def test_dry_run_with_only_tens(tavern, tmp_path, stock, text):
     tavern.stock = stock
-    assert text in run(tavern, tmp_path, probelauf=True, pro_tag=10, nur_zehner=True)[0]
+    assert (
+        text in run(tavern, tmp_path, probelauf=True, bis_wunschliste=False, pro_tag=10, nur_zehner=True)[0]
+    )
     assert tavern.summoned == []
 
 
@@ -190,7 +194,7 @@ def test_no_daily_limit_by_default(tavern, tmp_path, stock, tens, expected, rest
 
 
 def test_dry_run_without_limit(tavern, tmp_path):
-    assert "würde 14 Mal" in run(tavern, tmp_path, probelauf=True, pro_tag=0)[0]
+    assert "würde 14 Mal" in run(tavern, tmp_path, probelauf=True, bis_wunschliste=False, pro_tag=0)[0]
     assert tavern.summoned == []
 
 
@@ -246,3 +250,14 @@ def test_nothing_without_a_readable_wish_list(tavern, tmp_path):
     with pytest.raises(BotError, match="Wish List"):
         run(tavern, tmp_path, **UNTIL)
     assert tavern.summoned == []
+
+
+def test_open_wish_list_changes_nothing_without_dry_run(tavern, tmp_path):
+    """MarmeladenSoos hat die Liste offen und beschwört wirklich. Die neue Vorgabe darf ihn nicht bremsen."""
+    tavern.stock = 14
+    run(tavern, tmp_path, probelauf=False, bis_wunschliste=True, pro_tag=0)
+    assert tavern.stock == 0
+
+
+def test_summoning_until_the_wish_list_is_the_default(tavern, tmp_path):
+    assert tavern.bot(tmp_path).config["beschwoeren"]["bis_wunschliste"] is True

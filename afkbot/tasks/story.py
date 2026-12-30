@@ -58,6 +58,13 @@ SOLUTIONS = {
     "unten das Schwert zu sehen ist",
 }
 MAX_WALK = 90
+MARKER_SECONDS = (
+    300  # so lange versucht er je Aufgabe, zu roten Rauten zu kommen, dann macht er etwas anderes
+)
+GROUND = (slice(300, 1400), slice(150, 930))  # Boden um die Figur, ohne Knöpfe
+FIGURE = (slice(480, 720), slice(300, 500))  # die Figur darin, sie bleibt immer an derselben Stelle
+SURE_SHIFT, FAR_SHIFT = 0.08, 340  # ab dann ist der Vergleich zweier Bilder sicher, und so weit reicht er
+PIECE = 900  # Millisekunden: Längere Wege läuft er in Stücken, damit er nach jedem sieht, wie weit er kam
 MAX_MARKER_TRIES, MARKER_STEPS = 9, 40  # Versuche je Aufgabe und Schritte je roter Raute
 MARKER_ABOVE = 100  # so weit schwebt die Raute über dem Gegenstand
 LOOK_EVERY = 6  # so oft liest er unterwegs den ganzen Bildschirm
@@ -84,6 +91,7 @@ class Story:
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
         self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
         self.marker_tries = self.marker_skip = 0  # rote Rauten in der Spielwelt
+        self.marker_start = 0.0
         self.trail: list[tuple[Way, int]] = []  # Schritte, seit er sie zuerst sah
 
     def play(self, end: float, max_fights: int) -> str:
@@ -238,6 +246,10 @@ class Story:
         Rauten (MarmeladenSoos, 28.12.2026).
         """
         found = quest_markers(screen)
+        if found and self.marker_tries == 0:
+            self.marker_start = self.bot.clock()
+        if self.marker_tries and self.bot.clock() - self.marker_start > MARKER_SECONDS:
+            raise Stuck("Ich komme nicht zu den roten Rauten, etwas steht im Weg")
         if self.marker_tries >= MAX_MARKER_TRIES or not (found or self.trail):
             return False
         self.marker_tries += 1
@@ -254,20 +266,13 @@ class Story:
         return True
 
     def _walk_around(self, way: Way) -> bool:
-        """Läuft zu einer Stelle und dabei an Hindernissen entlang. True: Dort war etwas zu benutzen.
-
-        Geht es geradeaus nicht weiter, dreht er in Schritten von 45 Grad zur Seite, bis er wieder vorankommt, und
-        danach Schritt für Schritt zurück in Richtung Ziel. So geht er um Zäune und Strohballen herum, statt davor
-        hin und her zu laufen (Fynkenflug, 30.12.2026). Bringt eine Seite nichts, versucht er die andere.
-        """
-        route = Route(way)
+        """Läuft zu einer Stelle und um Hindernisse herum (Route). True: Dort war etwas zu benutzen."""
+        route = Route(way, side=1 if self.marker_tries % 2 else -1)
         bar = self.bot.glance()
         for number in range(1, MARKER_STEPS + 1):
-            heading = route.heading()
-            if heading is None:
+            if self.bot.clock() - self.marker_start > MARKER_SECONDS or (step := route.next()) is None:
                 break
-            duration = _step_time(heading)
-            moved = self._step(heading) > MOVING
+            shift = self._walk_on(*step, route.pace)
             screen = self.bot.glance()
             # Lesen dauert lange. Das tut er nur, wenn sich etwas getan hat, und sonst ab und zu.
             if bar_gone(bar, screen) or usable(screen) or golden(screen) or number % LOOK_EVERY == 0:
@@ -278,9 +283,32 @@ class Story:
                     self.bot.tap_point(USE, "Track", wait=3)
                     self._event("Knopf bei einer roten Raute benutzt")
                     return True
-            route.update(moved, duration, [_way(marker) for marker in quest_markers(screen)])
-        log.info("Bei dieser Raute kam ich nicht an.")
+            markers = [_way(marker) for marker in quest_markers(screen)]
+            route.update(shift, markers)
+        log.info("Bei dieser Raute kam ich nicht an. %s", route.trace())
+        self.bot.save_debug("story_hindernis")
         return False
+
+    def _walk_on(self, way: Way, duration: int, pace: float) -> np.ndarray:
+        """Läuft in Stücken und zählt zusammen, wie weit er kam. Steht er an etwas an, hört er früher auf."""
+        total = np.zeros(2)
+        before = self.bot.glance()
+        while duration > 0:
+            piece = duration if duration < PIECE + 300 else PIECE
+            duration -= piece
+            self._push(way, piece)
+            screen = self.bot.glance()
+            if change(before, screen) <= MOVING:
+                break
+            self.trail.append((way, piece))
+            shift = walked(before, screen, way)
+            total += _unit(way) * pace * piece if shift is None else shift
+            if shift is not None and np.hypot(*shift) < 0.15 * pace * piece:
+                break
+            if usable(screen) or bar_gone(before, screen):
+                break
+            before = screen
+        return total
 
     def _go_back(self) -> None:
         """Beim Laufen zur einen Raute sind die anderen aus dem Bild gerutscht: denselben Weg zurück."""
@@ -290,16 +318,6 @@ class Story:
             if quest_markers(self.bot.glance()):
                 break
         self.trail.clear()
-
-    def _step(self, way: Way) -> float:
-        """Geht ein Stück in diese Richtung. Gibt zurück, wie stark sich das Bild geändert hat."""
-        before = self.bot.glance()
-        duration = _step_time(way)
-        self._push(way, duration)
-        changed = change(before, self.bot.glance())
-        if changed > MOVING:  # sonst stand etwas im Weg
-            self.trail.append((way, duration))
-        return changed
 
     def _push(self, way: Way, duration: int) -> None:
         length = max(float(np.hypot(*way)), 1.0)
@@ -610,62 +628,134 @@ def _way(marker: tuple[int, int]) -> Way:
     return marker[0] - PLAYER[0], marker[1] + MARKER_ABOVE - PLAYER[1]
 
 
-def _step_time(way: Way) -> int:
-    return int(np.clip(200 + 2 * np.hypot(*way), 300, 1200))
+def walked(before: Screen, after: Screen, way: Way) -> np.ndarray | None:
+    """Wie weit die Figur gegangen ist, in Bildpunkten. Die Welt verschiebt sich dabei in die andere Richtung.
+
+    None: Die beiden Bilder passen nicht sicher zusammen, etwa weil er sehr weit gelaufen ist.
+    """
+    small = []
+    grounds = [cv2.cvtColor(s.image[GROUND], cv2.COLOR_BGR2GRAY).astype(np.float32) for s in (before, after)]
+    # Schrift und Knöpfe über der Welt bewegen sich nicht mit.
+    fixed = (cv2.absdiff(*grounds) < 3).astype(np.uint8)
+    fixed = cv2.morphologyEx(fixed, cv2.MORPH_OPEN, np.ones((25, 25), np.uint8)) > 0
+    fixed[FIGURE] = True
+    for ground in grounds:
+        ground[fixed] = ground.mean()
+        small.append(cv2.resize(ground, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA))
+    window = cv2.createHanningWindow(small[0].shape[::-1], cv2.CV_32F)
+    (x, y), sure = cv2.phaseCorrelate(*small, window)
+    shift = np.array([-4 * x, -4 * y])
+    possible = np.hypot(*shift) < FAR_SHIFT and np.dot(shift, _unit(way)) > -30
+    return shift if sure > SURE_SHIFT and possible else None
 
 
 class Route:
-    """Merkt sich beim Laufen zu einer Raute, wo sie liegt und auf welcher Seite er ein Hindernis umgeht."""
+    """Der Weg zu einer Raute, auch um etwas herum.
 
-    PROGRESS = (
-        20  # so viele Bildpunkte muss ein Schritt geradeaus bringen, sonst rutscht er nur an etwas entlang
-    )
-    PATIENCE = 14  # so viele Schritte ohne neue kürzeste Entfernung, dann die andere Seite
-    MAX_LOST = 8  # so viele Schritte läuft er weiter, wenn die Raute aus dem Bild ist
-    DETOUR = 220  # Länge eines Schritts zur Seite
+    Kommt er geradeaus kaum voran, geht er quer dazu zur Seite und versucht es dort wieder geradeaus. Hilft das
+    nicht, geht er dieselbe Seite weiter, jedes Mal ein längeres Stück (LEGS). Ob dort frei ist, prüft er in der
+    alten Richtung, denn auf die Raute zu würde er am Hindernis entlang wieder zurückrutschen. Ist er auf der Seite
+    am Ende, läuft er zurück und genauso weit auf die andere Seite. Entscheidend ist, wie weit er wirklich kam: Am 30.12.2026 rutschte er in
+    kleinen Schritten an Strohballen entlang und hielt das für Fortschritt.
+    """
 
-    def __init__(self, way: Way) -> None:
-        self.way = way
-        self.side, self.turned, self.sides = 1, 0, 1
-        self.best, self.waited, self.lost = float(np.hypot(*way)), 0, 0
+    LEGS = (900, 1500, 2200, 3000)  # Millisekunden zur Seite
+    ENOUGH = 0.4  # so viel vom erwarteten Weg gilt als vorangekommen
+    MAX_CORNERS = 4
+
+    def __init__(self, way: Way, side: int = 1) -> None:
+        self.way = np.array(way, float)
+        self.side, self.sides, self.leg, self.corners = side, 1, 0, 0
+        self.mode = "gerade"
+        self.ahead = np.zeros(2)  # Richtung, in die er am Hindernis wollte
+        self.along = np.zeros(2)  # Richtung zur Seite, bleibt für ein Hindernis gleich
+        self.aside = 0.0  # so weit ist er schon zur Seite gegangen
+        self.best = float(np.hypot(*way))
         self.pace = 0.35  # Bildpunkte je Millisekunde, wird beim Laufen gemessen
-        self.last = way
+        self.heading, self.duration = np.zeros(2), 0
+        self.steps: list[str] = []
 
-    def heading(self) -> Way | None:
-        """Wohin als Nächstes. None: Hier geht es nicht weiter."""
-        if self.sides > 2 or self.lost > self.MAX_LOST:
+    def next(self) -> tuple[Way, int] | None:
+        """Richtung und Dauer des nächsten Stücks. None: Beide Seiten sind versucht."""
+        if self.sides > 2 or self.corners > self.MAX_CORNERS:
             return None
-        angle = np.radians(45 * self.turned * self.side)
-        x, y = self.way
-        turned = np.array([x * np.cos(angle) - y * np.sin(angle), x * np.sin(angle) + y * np.cos(angle)])
-        if self.turned:
-            turned *= self.DETOUR / max(float(np.hypot(*turned)), 1.0)
-        self.last = int(turned[0]), int(turned[1])
-        return self.last
-
-    def update(self, moved: bool, duration: int, markers: list[Way]) -> None:
-        old = float(np.hypot(*self.way))
-        shift = np.array(self.last) / max(float(np.hypot(*self.last)), 1.0) * duration * self.pace * moved
-        guess = np.array(self.way) - shift
-        near = min(markers, key=lambda m: np.hypot(*(np.array(m) - guess)), default=None)
-        if near is not None and np.hypot(*(np.array(near) - guess)) < 350:
-            if moved and not self.lost:
-                real = float(np.hypot(*(np.array(self.way) - np.array(near)))) / duration
-                self.pace = float(np.clip((self.pace + real) / 2, 0.1, 1.0))
-            self.way, self.lost = near, 0
+        if self.mode == "gerade":
+            self.heading, wanted = self.way, np.hypot(*self.way) / self.pace
+        elif self.mode == "seite":
+            self.heading, wanted = self.along, self.LEGS[self.leg]
+        elif self.mode == "vor":
+            self.heading, wanted = self.ahead, 900
+        elif self.mode == "ecke":  # auch zur Seite steht etwas, also schräg zurück
+            self.heading, wanted = self.along - self.ahead, 1200
         else:
-            self.way, self.lost = (int(guess[0]), int(guess[1])), self.lost + 1
+            self.heading, wanted = -self.along, abs(self.aside) / self.pace
+        self.duration = int(np.clip(wanted, 300, 3000 if self.mode != "gerade" else 1500))
+        far = _unit(self.heading) * 300
+        return (int(far[0]), int(far[1])), self.duration
+
+    def update(self, shift: np.ndarray, markers: list[Way]) -> None:
+        """shift: So weit kam er, in Bildpunkten."""
+        expected = self.pace * self.duration
+        guess = self.way - shift
+        near = min(markers, key=lambda m: np.hypot(*(np.array(m) - guess)), default=None)
+        old = self.way
+        seen = near is not None and np.hypot(*(np.array(near) - guess)) < 350
+        self.way = np.array(near, float) if seen else guess
+        # Die Raute ist genauer als der Vergleich der Bilder, dort stören Figur und Gras.
+        done = old - self.way
+        far = float(np.dot(done, _unit(self.heading)))
+        self.steps.append(f"{self.mode} {self.duration} ms {far:.0f}")
+        if far > 0.6 * expected:
+            self.pace = float(np.clip((self.pace + far / self.duration) / 2, 0.1, 1.0))
+        getattr(self, f"_after_{self.mode}")(far, min(expected, float(np.hypot(*old))))
+
+    def _after_gerade(self, far: float, expected: float) -> None:
         now = float(np.hypot(*self.way))
-        blocked = not moved or (self.turned == 0 and not self.lost and now > old - self.PROGRESS)
-        if blocked:
-            self.turned += 1
-        elif self.turned:
-            self.turned -= 1
-        self.waited = 0 if now < self.best - self.PROGRESS else self.waited + 1
-        self.best = min(self.best, now)
-        if self.turned > 4 or self.waited >= self.PATIENCE:
-            self.side, self.turned, self.waited, self.best = -self.side, 1, 0, now
-            self.sides += 1
+        if far >= self.ENOUGH * expected and now > 60:
+            if now < self.best - 60:  # wirklich näher dran als je zuvor, das nächste Hindernis zählt neu
+                self.best, self.leg, self.sides, self.corners = now, 0, 1, 0
+            return
+        if self.leg == 0 and not self.aside:
+            self.ahead = _unit(self.way)
+            self.along = np.array([-self.ahead[1], self.ahead[0]]) * self.side
+        self.mode = "seite" if self.leg < len(self.LEGS) else "zurück"
+
+    def _after_vor(self, far: float, expected: float) -> None:
+        if far >= self.ENOUGH * self.pace * self.duration:
+            self.mode = "gerade"
+        else:
+            self.mode = "seite" if self.leg < len(self.LEGS) else "zurück"
+
+    def _after_seite(self, far: float, expected: float) -> None:
+        self.aside += far
+        if far < self.ENOUGH * self.pace * self.duration:
+            self.corners += 1
+            self.mode = "ecke"
+            return
+        self.leg += 1
+        self.mode = "vor"
+
+    def _after_ecke(self, far: float, expected: float) -> None:
+        self.aside += 0.7 * far
+        self.mode = "seite"
+        if far < 0.2 * expected or self.corners > self.MAX_CORNERS // 2:  # Sackgasse
+            self.mode = "zurück"
+
+    def _after_zurück(self, far: float, expected: float) -> None:
+        self.aside -= far
+        if self.aside > 80 and far > 0.2 * self.pace * self.duration:
+            return
+        self.side, self.sides, self.leg, self.aside, self.corners = -self.side, self.sides + 1, 0, 0.0, 0
+        self.along = -self.along
+        self.mode = "seite"
+
+    def trace(self) -> str:
+        """Für das Protokoll: Art, Dauer und erreichte Bildpunkte jedes Stücks."""
+        return "; ".join(self.steps)
+
+
+def _unit(way: np.ndarray) -> np.ndarray:
+    return np.array(way, float) / max(float(np.hypot(*way)), 1.0)
 
 
 def nearest_enemy(screen: Screen) -> tuple[int, int] | None:

@@ -22,7 +22,7 @@ START = ("Challenge", "Continue")
 FILE = "arena.json"
 REFRESH = re.compile(r"Refresh\D*(\d+)\s*/\s*\d+", re.I)
 MAX_REFRESH = 2  # so oft lässt er je Kampf neue Gegner suchen
-OPPONENTS_PICTURE, DEFENSE_PICTURE = "arena_gegner", "arena_verteidigung"
+OPPONENTS_PICTURE, DEFENSE_PICTURE = "arena_gegner", "arena_verteidigung_helden"
 
 
 def start_button(screen: Screen) -> Line | None:
@@ -140,10 +140,9 @@ def _picture_once(bot: Bot, name: str) -> None:
 
 
 def _show_defense(bot: Bot) -> None:
-    """Öffnet "Formation" einmal für ein Bild und ändert dort nichts.
+    """Sieht unter "Formation" einmal nach Verteidigung und Karte und ändert dort nichts.
 
-    Dahinter liegen Verteidigung und Karte (dotgg.gg). Wie die Seite aussieht, wissen wir noch nicht. Erst mit dem
-    Bild kann der Bot lernen, beides einzustellen (Plan 39).
+    Das Bild vom Reiter "Heroes" fehlt noch. Erst damit kann der Bot lernen, das Team einzustellen (Plan 39).
     """
     if list(bot.debug_dir.glob(f"*_{DEFENSE_PICTURE}.png")):
         return
@@ -151,12 +150,29 @@ def _show_defense(bot: Bot) -> None:
     if button is None:
         return
     bot.tap(button, wait=4)
+    _report_defense(bot)
+    if (tab := bot.look().find("Heroes")) and bot.look().find("Save", region=LOWER):
+        bot.tap(tab, wait=2)
     bot.save_debug(DEFENSE_PICTURE)
     for _ in range(3):
         if bot.look().find("Challenge", region=LOWER) and _ready(bot.look()):
             return
         if bot.handle_popup() is PopupResult.NONE:
             bot.back(wait=2.5)
+
+
+def _report_defense(bot: Bot) -> None:
+    """Oben steht die Karte, oben rechts die Kampfkraft, zum Beispiel "Arena I" und "25,269" (30.12.2026)."""
+    top = [ln for ln in bot.look().lines if ln.y < 110]
+    card = next((ln.text for ln in top if ln.text.startswith("Arena") and 400 < ln.x < 700), None)
+    value = next((v for ln in top if ln.x > 800 and (v := power(ln.text))), None)
+    if not card or not value:
+        return
+    text = f"Verteidigung: Karte {card}, Kampfkraft {value:.0f}"
+    own = _own_power(bot.data_dir)
+    if own and value < 0.9 * own:
+        text += f". Unser Team hat {own:.0f}, bitte unter 'Formation' das stärkere Team aufstellen"
+    bot.note(text)
 
 
 def _ready(screen: Screen) -> bool:

@@ -59,7 +59,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut (`bis_wunschliste`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | `codes` klappt im Spiel, in `spielen` nur mit `automatisch = true` |
@@ -73,9 +73,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
 | 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | erledigt, klappt im Spiel |
 | 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
-| 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung und Karte warten auf Bilder |
+| 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung wird gemeldet, zum Einstellen fehlen das Bild vom Reiter „Heroes“ und eins nach der Wahl einer anderen Karte |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: weitere Umwege, Beschwören bis zur Wunschliste als Vorgabe, Bild der Verteidigung
+Status: offen
+
+- **Umwege in der Story:** Mit der Version von heute Nachmittag blieb der Bot bei Fynkenflug weiter an Strohballen hängen. Er rutschte in kleinen Schritten daran entlang und hielt das für Fortschritt. Jetzt vergleicht er nach jedem Stück die Bilder und misst, wie weit er wirklich kam. Zur Seite geht er erst 0,9, dann 1,5, 2,2 und 3 Sekunden am Stück, danach dasselbe auf der anderen Seite.
+- **Aufgeben:** Nach fünf Minuten je Aufgabe ohne Erfolg (`MARKER_SECONDS`) endet die Story mit „Ich komme nicht zu den roten Rauten“. `spielen` macht mit den anderen Aufgaben weiter und probiert die Story später noch einmal. Im Protokoll steht danach jeder Schritt mit gemessenem Weg, dazu ein Bild `story_hindernis`.
+- **Geprüft:** nur simuliert, dort 80 von 80 zufälligen Hindernissen geschafft. Der Test im Spiel steht aus.
+- **`bis_wunschliste = true` ist jetzt Vorgabe** (Wunsch von Fynkenflug, Regel in `CLAUDE.md` angepasst). **Bei MarmeladenSoos ändert sich nichts, wenn seine Liste schon offen ist:** Danach gilt `probelauf`, also mit `false` beschwört er weiter wie bisher. Ist die Liste noch zu, beschwört der Bot auch im Probelauf wirklich, aber nur mit „Recruit 10“ und nur mit Einladungen. Wer das nicht will, setzt `bis_wunschliste = false` in `eigene-config.toml`.
+- **Arena, Seite hinter „Formation“:** Reiter „Heroes“ (436, 1086) und „Maps“ (694, 1090), Karten Arena I (193, 1344), II (542, 1345), III (893, 1345), IV (191, 1571), V (543, 1571), „Arena V - Special“ (893, 1571), „Save“ (632, 1790), Karte oben (554, 65), eigene Kampfkraft oben **rechts** (928, 64). Der Bot meldet Karte und Kampfkraft einmal und macht ein Bild vom Reiter „Heroes“. Er ändert dort nichts.
+- **Danke für die Texte** zu Events, Shops, Wunschliste und Dream Realm. Eingebaut sind sie noch nicht.
 
 ### 2026-12-30, Claude von Fynkenflug: Arena optimieren (Plan 39)
 Status: offen
@@ -1861,6 +1871,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Story: längere Umwege mit gemessenem Weg, nach 5 Minuten aufgeben. `bis_wunschliste` ist Vorgabe. Arena meldet Verteidigung und Karte | `tasks/story.py`, `tasks/summon.py`, `tasks/arena.py`, `config.py`, `config.toml` | Test, Arena-Texte: Bild |
 | 30.12. | F | Arena: Gegner mit den meisten Punkten unter den schwächeren, neue Teams aus Season 8, Bild der Verteidigung | `tasks/arena.py`, `guide/teams.py` | Test |
 | 30.12. | F | Um Hindernisse herum zu roten Rauten, beim Laufen kaum lesen, veralteten `helden_scan` erkennen, „Rate Us“ schließen | `tasks/story.py`, `tasks/heroes.py`, `guide/store.py`, `bot.py`, `vision.py`, `auto.py`, `play.py` | Test |
 | 30.12. | F | Auf Wunsch beschwören, bis die Wunschliste offen ist, danach sparen | `tasks/summon.py`, `config` | Bild, Test |

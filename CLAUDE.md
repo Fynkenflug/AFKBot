@@ -31,7 +31,7 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 - Knöpfe möglichst über ihren Text finden. Feste Punkte nur mit `bot.tap_point(punkt, "erwarteter Text")`.
 - Der Ausgabenschutz bleibt. Neue Popups nur in `HARMLESS` aufnehmen, wenn ihr Text aus dem echten Spiel stammt und sie nichts kosten.
 - Der Bot gibt keine Diamanten und kein echtes Geld aus. Er kauft nichts, bis die Shops (Aufgabe 20 in `AUSTAUSCH.md`) mit den Bedingungen dort gebaut sind.
-- Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben aus, mit Probelauf. Ein Tageslimit ist freiwillig (`pro_tag`, 0 = keins).
+- Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben nur, bis die Wunschliste offen ist (`bis_wunschliste`, von Fynkenflug am 30.12.2026 gewünscht), danach mit Probelauf. Ein Tageslimit ist freiwillig (`pro_tag`, 0 = keins).
 - Aufstiege macht der Bot selbst (`aufstieg`, von Fynkenflug am 28.12.2026 freigegeben), aber nur nach dem Guide, nur bei Helden auf S oder A, nur mit Kopien und nur, wenn im Fenster alles passt (`objections` in `tasks/ascend.py`). Diese Prüfungen bleiben. `aufstieg_vorschau` bestätigt nie etwas. Exklusive Ausrüstung bleibt Handarbeit.
 - Zu jeder Änderung am Verhalten gehört ein Test. Texte, Kommentare und Commits sind auf Deutsch.
 - `requirements.txt` ist erzeugt. Geändert wird `requirements.in`.
