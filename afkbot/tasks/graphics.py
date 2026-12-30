@@ -1,7 +1,8 @@
 """Stellt die Grafik im Spiel einmal auf sparsam (Plan 29, Wunsch von Fynkenflug).
 
 Alle Texte und Plätze stammen aus dem echten Spiel (Bilder vom 29.12.2026). "Quality" stellt Auflösung,
-Kantenglättung, Umgebung und Effekte mit um. Der grüne Knopf "Reset" und die Kontoseite bleiben unberührt.
+Kantenglättung, Umgebung und Effekte mit um. Im Reiter "Battle" schaltet er dazu die Animation der Ultimates aus.
+Der grüne Knopf "Reset" und die Kontoseite bleiben unberührt.
 """
 
 from __future__ import annotations
@@ -10,6 +11,8 @@ import json
 import logging
 import re
 from pathlib import Path
+
+import cv2
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError, DeviceError
@@ -31,7 +34,10 @@ def run(bot: Bot) -> None:
     _open(bot)
     changed = [f"{name}: {value}" for name, value in WANTED if _set(bot, name, value)]
     bot.save_debug("grafik")
-    _remember(bot.data_dir, {"fertig": True})
+    _remember(bot.data_dir, _state(bot.data_dir) | {"fertig": True})
+    if _no_animations(bot):
+        changed.append("Ultimate-Animation: aus")
+    _remember(bot.data_dir, {"fertig": True, "kampf": True})
     bot.note(f"Grafik umgestellt, {', '.join(changed)}" if changed else "Die Grafik steht schon auf sparsam")
     bot.goto_overview()
 
@@ -39,15 +45,21 @@ def run(bot: Bot) -> None:
 def once(bot: Bot) -> None:
     """Am Anfang eines Laufs, bis es einmal geklappt hat. Ein Fehler hier hält den Lauf nicht auf."""
     state = _state(bot.data_dir)
-    if not bot.config["grafik"]["automatisch"] or state.get("fertig"):
+    if not bot.config["grafik"]["automatisch"] or state.get("kampf"):
         return
     tries = state.get("versuche", 0)
     if tries >= MAX_TRIES or not bot.look().is_overview():
         return
     log.info("Stelle einmal die Grafik im Spiel auf sparsam.")
-    _remember(bot.data_dir, {"versuche": tries + 1})
+    _remember(bot.data_dir, {**state, "versuche": tries + 1})
     try:
-        run(bot)
+        if state.get("fertig"):  # vor dem 30.12.2026 umgestellt, was der Mensch seitdem geändert hat, bleibt
+            open_settings(bot, "Battle")
+            _no_animations(bot)
+            _remember(bot.data_dir, {"fertig": True, "kampf": True})
+            bot.goto_overview()
+        else:
+            run(bot)
     except DeviceError:
         raise
     except BotError as error:
@@ -80,6 +92,38 @@ def open_settings(bot: Bot, name: str) -> None:
             return
         bot.sleep(1)
     raise BotError(f"Der Reiter '{name}' fehlt in den Einstellungen")
+
+
+def _never(screen: Screen) -> Line | None:
+    """Der Wert "Never" in der Reihe unter "Play Ultimate Animation"."""
+    row = screen.find("Play Ultimate Animation")
+    return row and next((ln for ln in screen.find_all("Never") if 60 < ln.y - row.y < 140), None)
+
+
+def _chosen(screen: Screen, option: Line) -> bool:
+    """Der gewählte Wert steht auf grünem Grund. Gemessen über der Schrift."""
+    hue, saturation, _ = cv2.cvtColor(screen.image[option.y - 26 : option.y - 25, option.x : option.x + 1],
+                                      cv2.COLOR_BGR2HSV)[0, 0]  # fmt: skip
+    return 45 <= hue <= 75 and saturation > 70
+
+
+def _no_animations(bot: Bot) -> bool:
+    """Schaltet im Reiter "Battle" die Animation der Ultimates aus, das spart Zeit im Kampf (Fynkenflug, 30.12.2026).
+
+    False: Sie war schon aus.
+    """
+    if not bot.look().find("Play Ultimate Animation"):
+        bot.tap_text("Battle", region=TABS, timeout=5, wait=2)
+    option = bot.wait_until(_never, timeout=6)
+    if option is None:
+        raise BotError("'Play Ultimate Animation' ist in den Einstellungen nicht zu finden")
+    if _chosen(bot.look(), option):
+        return False
+    bot.tap(option, wait=2)
+    bot.save_debug("grafik_kampf")
+    if not _chosen(bot.look(), option):
+        raise BotError("Die Animation der Ultimates ließ sich nicht ausschalten")
+    return True
 
 
 def _value(screen: Screen, name: str) -> Line | None:

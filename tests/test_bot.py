@@ -885,6 +885,41 @@ def test_quest_points_are_read_after_claiming(game, tmp_path):
     assert ("quests", 222, 180) in game.taps
 
 
+def flips(game, keys, step=30):
+    """Lucky Flip wie auf dem Bild vom 30.12.2026. Jeder Tipp verbraucht step Schlüssel."""
+    left = [keys]
+    game.add("quests", [("Daily Quests", 218, 67), ("Lucky Flip", 514, 1891)], {(514, 1891): "flip"})
+    game.add("flip", [], {(539, 1595): lambda: left.__setitem__(0, max(left[0] - step, 0))})
+    game.screens["flip"]["texts"] = lambda: [
+        ("LuckyFlip", 193, 74), ("Progress: 0/100", 555, 1439), ("Tap to Use Keys", 539, 1595),
+        (f"Remaining:{left[0]}", 533, 1651), ("Lucky Flip", 514, 1891),
+    ]  # fmt: skip
+    return left
+
+
+def test_uses_all_lucky_keys(game, tmp_path):
+    left = flips(game, 80)
+    run(game, tmp_path, "quests")
+    assert left == [0]
+    assert "80 Schlüssel bei Lucky Flip benutzt" in game.bots[-1].notes
+
+
+@pytest.mark.parametrize(("keys", "step", "taps"), [(0, 30, 0), (80, 0, 1)])
+def test_lucky_flip_stops(game, tmp_path, keys, step, taps):
+    flips(game, keys, step)
+    run(game, tmp_path, "quests")
+    assert len([t for t in game.taps if t[0] == "flip"]) == taps
+
+
+def test_lucky_flip_leaves_choices_to_the_human(game, tmp_path):
+    flips(game, 80)
+    game.add("choice", [("Faction Wish", 540, 600)], {(540, 600): lambda: pytest.fail("Ausgewählt!")})
+    game.screens["flip"]["actions"][(539, 1595)] = "choice"
+    run(game, tmp_path, "quests")
+    assert "möchte eine Auswahl" in game.bots[-1].notes[-1]
+    assert list((tmp_path / "debug").glob("*_lucky_flip.png"))
+
+
 # ---- Zweite Prüfung ----
 
 

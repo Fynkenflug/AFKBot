@@ -33,7 +33,8 @@ Abbrechen geht jederzeit mit Strg+C.
 | `freunde` | Freundschaftspunkte senden und empfangen |
 | `freunde_vorschau` | zählen, wie viele Freunde lange nicht im Spiel waren. Gelöscht wird dabei niemand (nicht im Standardlauf). Mit `loeschen = true` unter `[freunde]` löscht `freunde` sie, höchstens drei am Tag |
 | `post` | Post einsammeln |
-| `quests` | Belohnungen der Tagesquests und fertige Growth Trials |
+| `quests` | Belohnungen der Tagesquests und fertige Growth Trials, dazu alle Schlüssel bei Lucky Flip benutzen |
+| `inventar` | überzählige Ausrüstung einschmelzen („Quick Recycle“, nur grüne und blaue Teile) und ab 60 Seelensteinen einen zufälligen Helden holen (nicht im Standardlauf, in `spielen` einmal am Tag nach dem Ausrüsten). Einschmelzen aus: `einschmelzen = false` unter `[inventar]` |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
 | `dream_realm` | kostenlose Dream-Realm-Versuche. Euer Platz steht danach im Bericht, auch der Rang der Arena, jeweils mit dem Wert vom Spieltag davor (`plaetze.json`) |
 | `arena` | kostenlose Arena-Kämpfe. Er greift unter den schwächeren Gegnern den mit den meisten Punkten an. Sind alle stärker, lässt er höchstens zweimal neue suchen |
@@ -56,7 +57,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht (nur einzeln, nicht in `spielen.bat`) |
 | `saison_stages` | Saison-Stages |
-| `grafik` | Grafik im Spiel auf sparsam stellen: 30 Bilder je Sekunde, „Balanced“ und „Energy Saver“ (nicht im Standardlauf). Mit `automatisch = true` unter `[grafik]` macht der Bot das am Anfang einmal von selbst |
+| `grafik` | Grafik im Spiel auf sparsam stellen: 30 Bilder je Sekunde, „Balanced“ und „Energy Saver“, dazu die Animation der Ultimates aus (nicht im Standardlauf). Mit `automatisch = true` unter `[grafik]` macht der Bot das am Anfang einmal von selbst |
 | `codes` | veröffentlichte Promo-Codes auf drei festen Webseiten suchen und im Spiel einlösen, höchstens fünf am Tag und jeden nur einmal (`codes.json`). Eigene Codes stehen unter `[codes]` in `eigene-config.toml`. Mit `automatisch = true` auch in `spielen.bat` (nicht im Standardlauf) |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.

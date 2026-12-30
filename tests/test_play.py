@@ -13,8 +13,8 @@ from afkbot.tasks.story import CALL_FOR_HELP
 
 TODAY = date(2026, 12, 26)
 STRONGER = ["leveln", "ausruestung"]
-START = [*play.FIRST, "aufstieg", *STRONGER]
-SCANNED = [*play.FIRST, "helden_scan", "aufstieg", *STRONGER]
+START = [*play.FIRST, "aufstieg", *STRONGER, "inventar"]
+SCANNED = [*play.FIRST, "helden_scan", "aufstieg", *STRONGER, "inventar"]
 
 
 TEXTS = {
@@ -111,7 +111,15 @@ def test_order_is_the_one_marmeladensoos_wants(script):
 
 
 def test_nothing_with_costs_is_part_of_it():
-    names = {*play.FIRST, *play.AGAIN, *play.FREE, *(n for n, _, _ in play.FIGHTS), "leveln", "ausruestung"}
+    names = {
+        *play.FIRST,
+        *play.AGAIN,
+        *play.FREE,
+        *(n for n, _, _ in play.FIGHTS),
+        "leveln",
+        "ausruestung",
+        "inventar",
+    }
     assert not names & {"shop_vorschau", "aufstieg_vorschau"}
 
 
@@ -280,7 +288,7 @@ def test_errors_do_not_stop_the_test(script):
 def test_stops_when_time_is_up(script):
     prepare, run, done = script
     prepare(story=[9] * 9, minutes=10)
-    text = run(minutes=95)
+    text = run(minutes=105)
     assert done == [*START, "story"]
     assert "Zeit ist um" in text
 
@@ -363,7 +371,7 @@ def test_floors_of_all_towers_are_added_up(script, monkeypatch):
         bot.note("Tower of Eternity: 14 Stockwerke geschafft, Start bei Stockwerk 1")
 
     monkeypatch.setitem(TASKS, "tuerme", ("tuerme", towers))
-    text = run(minutes=12)
+    text = run(minutes=13)
     assert "Türme: 26 Stockwerke" in text
 
 
@@ -444,3 +452,24 @@ def test_codes_run_once_a_day_when_wanted(script, monkeypatch):
     monkeypatch.setitem(TASKS, "codes", ("codes", lambda _bot: done.append("codes")))
     run(extra=("codes",))
     assert done[0] == "codes" and done.count("codes") == 1
+
+
+def test_nothing_is_recycled_after_equipping_failed(script):
+    """Sonst schmilzt er vielleicht etwas ein, das noch jemand tragen sollte."""
+    prepare, run, done = script
+    prepare(ausruestung=[BotError("Knopf fehlt")] * 9)
+    run()
+    assert "inventar" not in done
+
+
+def test_heroes_from_soulstones_are_scanned(script, monkeypatch):
+    prepare, run, done = script
+    prepare()
+
+    def inventory(bot):
+        done.append("inventar")
+        bot.note("1 Mal Seelensteine eingelöst")
+
+    monkeypatch.setitem(TASKS, "inventar", ("inventar", inventory))
+    run()
+    assert done[done.index("inventar") + 1] == "helden_scan"

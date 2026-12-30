@@ -20,7 +20,7 @@ ruecksicht = true
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, nebenquests, sanduhr, grafik, codes
+#          beschwoeren, story, nebenquests, sanduhr, grafik, codes, inventar
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -62,8 +62,13 @@ behalten = []
 
 [grafik]
 # true: Der Bot stellt die Grafik im Spiel am Anfang einmal auf sparsam (30 Bilder je Sekunde, "Balanced",
-# "Energy Saver"). Danach lässt er sie in Ruhe. Sofort geht es mit "starten.bat grafik".
+# "Energy Saver") und schaltet die Animation der Ultimates aus. Danach lässt er sie in Ruhe. Sofort geht es mit "starten.bat grafik".
 automatisch = false
+
+[inventar]
+# true: überzählige Ausrüstung mit "Quick Recycle" zu Schmiedematerial machen, nur grüne und blaue Teile.
+# Das lässt sich nicht rückgängig machen.
+einschmelzen = true
 
 [codes]
 # true: spielen.bat sucht einmal am Tag nach neuen Promo-Codes und löst sie im Spiel ein.

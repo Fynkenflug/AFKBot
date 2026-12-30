@@ -18,6 +18,7 @@ log = logging.getLogger("afkbot")
 CHEST = (520, 1420)
 TITLE = (0.0, 0.0, 1.0, 0.1)
 MAX_LETTERS = 10
+MAX_FLIPS = 30
 LETTER_BELOW = 60  # so weit unter dem Ausrufezeichen steht der Titel des Briefs
 
 # Nur genau diese Beschriftungen gelten als kostenlos.
@@ -187,6 +188,7 @@ def quests(bot: Bot) -> None:
             break
         bot.close_reward(timeout=2)
     growth_trials(bot)
+    lucky_flip(bot)
 
 
 def growth_trials(bot: Bot) -> None:
@@ -208,6 +210,61 @@ def growth_trials(bot: Bot) -> None:
         bot.note(f"{claimed} Knöpfe bei Growth Trials angetippt")
     else:
         bot.note("Bei Growth Trials war nichts fertig")
+
+
+def lucky_flip(bot: Bot) -> None:
+    """Benutzt alle Schlüssel. Was am Montag übrig ist, verfällt (Wiki zu Lucky Flip, Stand 11/2026)."""
+    entry = bot.look().find("Lucky Flip", region=BAR)
+    if entry is None:
+        return
+    bot.tap(entry, wait=2.5)
+    if not bot.wait_for("Lucky Flip", region=TITLE, timeout=6):
+        log.info("'Lucky Flip' ging nicht auf.")
+        return
+    start = keys = lucky_keys(bot.look())
+    if start is None:
+        bot.save_debug("lucky_flip")
+        bot.note("Bei Lucky Flip sind keine Schlüssel zu lesen, vielleicht wartet dort eine Belohnung")
+        return
+    for _ in range(MAX_FLIPS):
+        if not keys:
+            break
+        left = _flip(bot)
+        if left is None or left >= keys:
+            break
+        keys = left
+    if start > keys:
+        bot.note(f"{start - keys} Schlüssel bei Lucky Flip benutzt")
+
+
+def _flip(bot: Bot) -> int | None:
+    """Einmal "Tap to Use Keys". Gibt zurück, wie viele Schlüssel übrig sind. None: Es geht nicht weiter."""
+    screen = bot.look()
+    button = screen.find("Tap to Use Keys", region=LOWER)
+    if button is None or bot.price_near(screen, (button.x, button.y)):
+        return None
+    bot.tap(button, wait=4)
+    if bot.handle_popup() in (PopupResult.DECLINED, PopupResult.COSTS):
+        return None
+    for _ in range(5):
+        if not bot.close_reward(timeout=2):
+            break
+    if not bot.wait_until(lambda s: lucky_keys(s) is not None, timeout=4):
+        # Zufallsereignis mit Auswahl: Wie das aussieht, haben wir noch nicht gesehen.
+        bot.save_debug("lucky_flip")
+        bot.note("Lucky Flip möchte eine Auswahl, bitte selbst ansehen. Bild siehe Ordner debug")
+        return None
+    return lucky_keys(bot.look())
+
+
+def lucky_keys(screen: Screen) -> int | None:
+    """Unter dem Knopf steht "Remaining: 80"."""
+    if screen.find("Lucky Flip", region=TITLE) is None:
+        return None
+    for line in screen.lines:
+        if line.y > 1600 and (found := re.match(r"Remaining\D*(\d+)", line.text)):
+            return int(found[1])
+    return None
 
 
 def events(bot: Bot) -> None:

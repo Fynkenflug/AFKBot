@@ -45,6 +45,7 @@ UNLOCKED = r"(\d+) neue Helden (?:freigeschaltet|entdeckt)"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
 CHESTS = r"(\d+) Truhen geöffnet"
+SOULSTONES = r"(\d+) Mal Seelensteine eingelöst"
 NEEDS_STAGE = re.compile(r"fehlt AFK Stage (\d+), geschafft ist (\d+)")
 FIRST = ("belohnungen", "geschenke", "post", "freunde", "quests", "beschwoeren")
 AGAIN = ("belohnungen", "geschenke", "beschwoeren")  # sammelt sich auch im Lauf des Tages an
@@ -221,6 +222,16 @@ class Game:
         self.lost_with.clear()
         self.stage_missing = 0  # einmal am Tag nachsehen, falls er sich verzählt hat
         self._collect((*self.extra, *FIRST), why)
+        self._tidy()
+
+    def _tidy(self) -> None:
+        """Erst nach dem Ausrüsten, sonst schmilzt er vielleicht etwas ein, das noch jemand tragen sollte."""
+        if self.fails["ausruestung"] or not self._may("inventar"):
+            return
+        step = self.do("inventar", "alte Ausrüstung und Seelensteine sich ansammeln")
+        if step and step.count(SOULSTONES):
+            self.strength += 1
+            self.do("helden_scan", "aus Seelensteinen neue Helden da sein können")
 
     def _collect(self, names: tuple[str, ...], why: str) -> None:
         """Holt ab, was bereitliegt, beschwört und macht die Helden damit stärker."""

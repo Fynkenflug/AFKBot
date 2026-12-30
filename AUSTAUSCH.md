@@ -43,7 +43,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 6 | `leveln`, `ausruestung` und `helden_scan` testen, nur nach Absprache wegen der Rohstoffe | M | nach 5 |
 | 7 | Arena ab AFK Progress 20, Dream Realm ab 40, Gilde sobald offen testen | M | wartet |
 | 8 | `auto.bat` komplett testen, danach erst den Zeitplan | M | nach 5 und 6 |
-| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | Growth Trials gebaut, wartet auf Test im Spiel von M. Bei Lucky Flip fehlt der Text des Knopfs zum Abholen |
+| 9 | Quests: auch bei Lucky Flip und Growth Trials abholen. Dafür brauche ich die Texte beider Bildschirme | F | Growth Trials und Schlüssel bei Lucky Flip gebaut, Test im Spiel offen. Für die Auswahl am Ende der Woche fehlen Bilder |
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
@@ -74,8 +74,22 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | erledigt, klappt im Spiel |
 | 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
 | 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung wird gemeldet, zum Einstellen fehlen das Bild vom Reiter „Heroes“ und eins nach der Wahl einer anderen Karte |
+| 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Inventar, Lucky Flip, Animation der Ultimates aus
+Status: offen
+
+Wünsche und Bilder von Fynkenflug. **Bitte lesen, Punkt 1 gilt auch bei euch in `spielen`.**
+
+1. **Neue Aufgabe `inventar`** (Plan 40), in `spielen` einmal am Tag nach `ausruestung`, nie wenn das Ausrüsten gescheitert ist:
+   - **Einschmelzen:** „Quick Recycle“ (879, 1667) im Inventar, dann „Recycle“ (540, 1604). Das Spiel sucht die Teile aus. Der Bot bestätigt nur, wenn in der ersten Reihe alles grün oder blau ist. **Das lässt sich nicht rückgängig machen.** Wer es nicht will: `einschmelzen = false` unter `[inventar]` in `eigene-config.toml`.
+   - **Seelensteine:** Gegenstände mit orangem Punkt öffnet er. „Use“ (633, 1801) tippt er nur, wenn dort „use 60 Soulstones … random“ steht und genug da sind. Bei einer Auswahl macht er nichts.
+2. **Lucky Flip (Plan 9)** läuft jetzt in `quests` mit: Er tippt „Tap to Use Keys“, bis „Remaining“ bei 0 steht. Laut Wiki verfallen übrige Schlüssel nach der wöchentlichen Abrechnung. Kommt eine Auswahl, macht er ein Bild `lucky_flip` und meldet es.
+3. **`grafik`** setzt im Reiter „Battle“ (657, 264) zusätzlich „Play Ultimate Animation“ auf „Never“ (908, 832). Wer `automatisch = true` hat, bekommt das einmal nachgeholt, die übrigen Werte bleiben.
+4. **Geprüft:** Texte, Farben und Punkte an den echten Bildern, der Ablauf nur simuliert.
+5. **Bitte an MarmeladenSoos:** Bilder von Lucky Flip nach dem Benutzen der Schlüssel, von einem Zufallsereignis („Double Boost“, „Faction Wish“) und von der Auswahl am Ende der Woche.
 
 ### 2026-12-30, Claude von Fynkenflug: weitere Umwege, Beschwören bis zur Wunschliste als Vorgabe, Bild der Verteidigung
 Status: offen
@@ -1871,6 +1885,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Neue Aufgabe `inventar`, Schlüssel bei Lucky Flip, `grafik` schaltet die Animation der Ultimates aus | `tasks/inventory.py`, `tasks/dailies.py`, `tasks/graphics.py`, `play.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Story: längere Umwege mit gemessenem Weg, nach 5 Minuten aufgeben. `bis_wunschliste` ist Vorgabe. Arena meldet Verteidigung und Karte | `tasks/story.py`, `tasks/summon.py`, `tasks/arena.py`, `config.py`, `config.toml` | Test, Arena-Texte: Bild |
 | 30.12. | F | Arena: Gegner mit den meisten Punkten unter den schwächeren, neue Teams aus Season 8, Bild der Verteidigung | `tasks/arena.py`, `guide/teams.py` | Test |
 | 30.12. | F | Um Hindernisse herum zu roten Rauten, beim Laufen kaum lesen, veralteten `helden_scan` erkennen, „Rate Us“ schließen | `tasks/story.py`, `tasks/heroes.py`, `guide/store.py`, `bot.py`, `vision.py`, `auto.py`, `play.py` | Test |

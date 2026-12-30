@@ -36,8 +36,21 @@ class Settings:
                  {(300, 600): self.never, (300, 800): self.never, (420, 266): "graphics"})  # fmt: skip
         game.add("graphics", [])
         game.screens["graphics"]["texts"] = self.texts
+        self.animation = "Random (Optimal)"
+        game.screens["account"]["actions"][(658, 265)] = "battle"
+        game.add("battle", [*TABS, ("Play Ultimate Animation", 338, 737), *((t, x, 833) for t, x in ANIMATION)],
+                 {(908, 832): lambda: setattr(self, "animation", "Never")})  # fmt: skip
+        picture = game.screenshot
+        game.screenshot = lambda: self.paint(picture())
         plain, game.tap = game.tap, lambda x, y: self.tap(x, y) if game.state == "graphics" else plain(x, y)
         game.swipe = lambda *_a: setattr(self, "low", True)
+
+    def paint(self, image):
+        if self.game.state == "battle":
+            image[799:868] = (248, 252, 253)
+            x = dict(ANIMATION)[self.animation]
+            image[799:868, x - 90 : x + 90] = (90, 160, 100)
+        return image
 
     def never(self):
         pytest.fail("Auf der Kontoseite getippt!")
@@ -65,9 +78,13 @@ class Settings:
                     self.values[self.open] = text
                 self.open = None
                 return
+        if (x, y) == (658, 265):
+            self.game.state = "battle"
+            return
         self.open = next((name for name, top in self.rows().items() if abs(top - y) < 40 and x > 600), None)
 
 
+ANIMATION = [("Every Login", 178), ("Random (Optimal)", 423), ("Always", 665), ("Never", 908)]
 GOAL = {"Frame Rate Cap": "30 (Optimal)", "Power Mode": "Balanced (Optimal)", "Quality": "Energy Saver"}
 
 
@@ -75,15 +92,18 @@ def test_sets_everything_to_low(game, tmp_path):
     page = Settings(game)
     bot = game.bot(tmp_path)
     graphics.run(bot)
-    assert page.values == GOAL
-    assert bot.notes == ["Grafik umgestellt, Frame Rate Cap: 30, Power Mode: Balanced, Quality: Energy Saver"]
+    assert (page.values, page.animation) == (GOAL, "Never")
+    assert bot.notes == [
+        "Grafik umgestellt, Frame Rate Cap: 30, Power Mode: Balanced, Quality: Energy Saver, Ultimate-Animation: aus"
+    ]
     assert game.state == "overview"
 
 
 def test_touches_nothing_when_already_low(game, tmp_path):
     page = Settings(game, **GOAL)
+    page.animation = "Never"
     graphics.run(game.bot(tmp_path))
-    assert page.tapped == []
+    assert page.tapped == [(658, 265)]  # nur der Reiter "Battle"
 
 
 def test_change_that_does_not_stick_is_an_error(game, tmp_path):
@@ -123,3 +143,19 @@ def test_waits_for_the_overview(game, tmp_path):
     game.state = "fight"
     graphics.once(game.bot(tmp_path, grafik={"automatisch": True}))
     assert (game.state, page.tapped) == ("fight", [])
+
+
+def test_only_the_animation_is_added_after_an_older_run(game, tmp_path):
+    """Wer die Grafik schon umgestellt hat, bekommt nur die Animation dazu, die übrigen Werte bleiben."""
+    page = Settings(game, Quality="HD")
+    (tmp_path / graphics.FILE).write_text('{"fertig": true}', encoding="utf-8")
+    graphics.once(game.bot(tmp_path, grafik={"automatisch": True}))
+    assert (page.values["Quality"], page.animation) == ("HD", "Never")
+
+
+def test_animation_that_does_not_change_is_an_error(game, tmp_path):
+    page = Settings(game, **GOAL)
+    page.animation = "Always"
+    game.screens["battle"]["actions"].clear()
+    with pytest.raises(BotError, match="Animation"):
+        graphics.run(game.bot(tmp_path))
