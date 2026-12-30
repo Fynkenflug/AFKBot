@@ -2,8 +2,9 @@
 
 import cv2
 import numpy as np
+from rapidocr.ch_ppocr_rec.typings import TextRecInput, TextRecOutput
 
-from afkbot.vision import Screen, _calm_engine, make_ocr_reader, threads_for
+from afkbot.vision import Screen, _calm_engine, _KnownTexts, make_ocr_reader, threads_for
 
 
 def test_reads_buttons_at_the_right_place():
@@ -34,13 +35,30 @@ def test_threads():
 
 
 def test_known_lines_are_not_read_again():
+    """Zeilen zählen nur als bekannt, wenn jeder Punkt gleich ist."""
+    seen = []
+
+    def recognizer(args):
+        seen.append([int(image[0, 0, 0]) for image in args.img])
+        return TextRecOutput(
+            txts=tuple(f"Text {n}" for n in seen[-1]), scores=tuple(n / 10 for n in seen[-1])
+        )
+
+    known = _KnownTexts(recognizer)
+    one, two, three = (np.full((48, 200, 3), n, np.uint8) for n in (1, 2, 3))
+    assert known(TextRecInput(img=[one, two])).txts == ("Text 1", "Text 2")
+    again = known(TextRecInput(img=[two, three, one.copy(), two]))
+    assert again.txts == ("Text 2", "Text 3", "Text 1", "Text 2")
+    assert again.scores == (0.2, 0.3, 0.1, 0.2)
+    assert known(TextRecInput(img=one)).txts == ("Text 1",)
+    assert seen == [[1, 2], [3]]
+
+
+def test_reading_with_memory_gives_the_same_texts():
     image = np.full((1920, 1080, 3), 235, np.uint8)
     for text, y in (("Resonating Hall", 300), ("Level Up", 900), ("Equipment", 1500)):
         cv2.putText(image, text, (300, y), cv2.FONT_HERSHEY_DUPLEX, 1.5, (40, 40, 40), 2, cv2.LINE_AA)
     engine = _calm_engine(1)
-    sizes = []
-    plain = engine.text_rec.recognizer
-    engine.text_rec.recognizer = lambda args: sizes.append(len(args.img)) or plain(args)
     first = engine(image, use_cls=False)
     second = engine(image, use_cls=False)
     assert first.txts == second.txts == ("Resonating Hall", "Level Up", "Equipment")
@@ -48,4 +66,3 @@ def test_known_lines_are_not_read_again():
     image[840:930] = 235
     cv2.putText(image, "Level Down", (300, 900), cv2.FONT_HERSHEY_DUPLEX, 1.5, (40, 40, 40), 2, cv2.LINE_AA)
     assert engine(image, use_cls=False).txts[1] == "Level Down"
-    assert sizes[0] == 3 and sum(sizes[1:]) < 3  # beim zweiten Blick gar nichts, danach nur, was sich änderte
