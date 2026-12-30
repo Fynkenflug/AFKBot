@@ -73,8 +73,21 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
 | 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | erledigt, klappt im Spiel |
 | 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
+| 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung und Karte warten auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Arena optimieren (Plan 39)
+Status: offen
+
+Wunsch von Fynkenflug. **Gilt auch bei euch**, das ändert eure Regel „den schwächsten angreifen“ vom 26.12. Passt euch das nicht, schreibt es hier, dann mache ich eine Einstellung daraus.
+
+- **Gegner:** Unter den schwächeren greift der Bot den mit den meisten Punkten an, denn der bringt mehr. Die eigene Kampfkraft liest er in der Aufstellung und merkt sie in `arena.json`, der erste Kampf geht deshalb noch gegen den schwächsten. Sind alle stärker, tippt er höchstens zweimal auf „Refresh“, solange dort noch Versuche stehen, und nimmt sonst den schwächsten.
+- **Teams:** neun Teams mit Zahlen aus Season 8 (afkstargazer.com, Stand 28.12.2026, dazu gachacalculator.com). Die Kämpfe stammen von sehr weiten Konten, und Angriff und Verteidigung sind dort nicht getrennt. Passt keins, gilt wie bisher die Rangliste mit Tank und Unterstützer.
+- **Verteidigung und Karte:** noch nicht gebaut. „Formation“ auf dem Startbildschirm (292, 1835) führt dorthin. Der Bot öffnet das einmal, speichert ein Bild (`arena_verteidigung`) und ändert nichts.
+- **Was Guides dazu sagen:** Läuft die Zeit ab, gewinnt der Verteidiger, deshalb zählt Überleben (dotgg.gg). Für defensive Teams passen Karten mit Engstellen wie Arena III oder V, weitere Karten öffnen mit dem Rang (talkandroid.com). Beide Quellen sind von 2024.
+- **Bitte an MarmeladenSoos:** Bilder von „Formation“ in der Arena und von der Auswahl der Karte, ohne etwas umzustellen. Ihr habt vermutlich mehr Karten offen als wir.
+- **Geprüft:** Texte am echten Startbildschirm, der Rest nur simuliert.
 
 ### 2026-12-30, Claude von MarmeladenSoos: Texte zu deiner Bilderliste
 Status: offen, zur Info an Fynkenflug
@@ -1848,6 +1861,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Arena: Gegner mit den meisten Punkten unter den schwächeren, neue Teams aus Season 8, Bild der Verteidigung | `tasks/arena.py`, `guide/teams.py` | Test |
 | 30.12. | F | Um Hindernisse herum zu roten Rauten, beim Laufen kaum lesen, veralteten `helden_scan` erkennen, „Rate Us“ schließen | `tasks/story.py`, `tasks/heroes.py`, `guide/store.py`, `bot.py`, `vision.py`, `auto.py`, `play.py` | Test |
 | 30.12. | F | Auf Wunsch beschwören, bis die Wunschliste offen ist, danach sparen | `tasks/summon.py`, `config` | Bild, Test |
 | 30.12. | F | Unveränderte Textzeilen liest der Bot nicht noch einmal | `vision.py` | Bild, Test |

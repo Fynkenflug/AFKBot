@@ -62,17 +62,49 @@ TEAMS = {
         # "Shemira Wilders", das Team für Konten vor der Season
         *_teams("prydwen.gg und lootbar.com", date(2026, 12, 28), "Thador, Eironn, Ulmus, Rowan, Shemira"),
     ],
-    # Aufgezeichnete Kämpfe aus der Supreme League, nach Anteil der Siege sortiert
+    # Aufgezeichnete Kämpfe aus der Supreme League (Season 8, Stand 28.12.2026), nach Anteil der Siege sortiert.
+    # Angriff und Verteidigung trennt die Quelle nicht. Wer nur als Ergänzung genannt ist, steht hinten.
     ARENA: [
         *_teams(
-            "afkstargazer.com, 53 von 66 gewonnen",
-            date(2026, 11, 16),
-            "Rolan, Elijah & Lailah, Lily May, Mehira, Sylphira",
+            "afkstargazer.com und gachacalculator.com, 83 von 107 gewonnen",
+            date(2026, 12, 28),
+            "Marene, Rolan, Dunlingr, Aliceth, Elijah & Lailah",
         ),
         *_teams(
-            "afkstargazer.com, 32 von 41 gewonnen",
-            date(2026, 12, 21),
-            "Frieren, Contess, Himmel, Saida, Gunnar",
+            "afkstargazer.com, 115 von 159 gewonnen",
+            date(2026, 12, 28),
+            "Contess, Gunnar, Aneva, Callan, Tephesia",
+        ),
+        *_teams(
+            "afkstargazer.com, 273 von 397 gewonnen",
+            date(2026, 12, 28),
+            "Rolan, Elijah & Lailah, Sylphira, Mehira, Lily May",
+        ),
+        *_teams(
+            "afkstargazer.com, 925 von 1396 gewonnen",
+            date(2026, 12, 28),
+            "Contess, Gunnar, Frieren, Himmel, Saida",
+        ),
+        *_teams(
+            "afkstargazer.com, 835 von 1284 gewonnen",
+            date(2026, 12, 28),
+            "Orion, Rolan, Perseus, Evie, Zandrok",
+        ),
+        # Das günstigste Team, fast nur Helden der Stufe A
+        *_teams(
+            "afkstargazer.com und gachacalculator.com, 468 von 767 gewonnen",
+            date(2026, 12, 28),
+            "Marene, Kazim, Dunlingr, Satrana, Hepler",
+        ),
+        *_teams(
+            "afkstargazer.com, 550 von 934 gewonnen",
+            date(2026, 12, 28),
+            "Gwyneth, Gunnar, Dunlingr, Kulu, Contess",
+        ),
+        *_teams(
+            "afkstargazer.com, 493 von 872 gewonnen",
+            date(2026, 12, 28),
+            "Senea, Alna, Zorya, Evie, Daimon",
         ),
         *_teams(
             "afkstargazer.com, 106 von 137 gewonnen",

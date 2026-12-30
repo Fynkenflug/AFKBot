@@ -220,7 +220,8 @@ def test_bot_does_not_tap_on_the_opponents_and_arena_takes_the_left_one(game, tm
     bot = game.bot(tmp_path)
     assert bot.handle_popup() is PopupResult.NONE
     assert game.taps == []
-    assert arena.weakest_opponent(bot.look())[0] == pytest.approx(177, abs=5)
+    chosen = arena.weakest(arena.opponents(bot.look()))
+    assert chosen.button[0] == pytest.approx(177, abs=5)
 
 
 def test_places_from_the_real_level_signs():

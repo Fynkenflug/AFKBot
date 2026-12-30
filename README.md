@@ -36,7 +36,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
 | `dream_realm` | kostenlose Dream-Realm-Versuche. Euer Platz steht danach im Bericht, auch der Rang der Arena, jeweils mit dem Wert vom Spieltag davor (`plaetze.json`) |
-| `arena` | kostenlose Arena-Kämpfe gegen den linken Gegner |
+| `arena` | kostenlose Arena-Kämpfe. Er greift unter den schwächeren Gegnern den mit den meisten Punkten an. Sind alle stärker, lässt er höchstens zweimal neue suchen |
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
 | `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |

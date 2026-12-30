@@ -369,6 +369,73 @@ def test_arena_takes_the_opponent_with_the_lowest_power(game, tmp_path):
     assert {(x, y) for s, x, y in game.taps if s == "choose"} == {spots[2]}
 
 
+def with_opponents(game, tmp_path, own, *people, refresh="Refresh: 6/6"):
+    """people: (Punkte, Kampfkraft) von links nach rechts, Plätze vom 26.12.2026."""
+    spots = ((186, 1444), (549, 1384), (903, 1325))
+    texts = [("Select Opponent", 535, 156), (refresh, 966, 1833)]
+    for (x, y), (points, strength) in zip(spots, people, strict=True):
+        texts += [(points, x + 26, y - 270), ("Merlin", x, y - 208), (strength, x + 6, y - 162)]
+    game.add("choose", texts, {spot: "prep" for spot in spots}, spots)
+    game.screens["prep"]["texts"] += [("25,269", 153, 64), ("7360", 928, 63)]
+    if own:
+        (tmp_path / "arena.json").write_text(f'{{"kampfkraft": {own}}}')
+    return spots
+
+
+def attacked(game):
+    return [(x, y) for s, x, y in game.taps if s == "choose"]
+
+
+def test_arena_takes_the_most_points_among_weaker_opponents(game, tmp_path):
+    arena(game, 1)
+    spots = with_opponents(game, tmp_path, 25000, ("1300", "26K"), ("1207", "24K"), ("1150", "7391"))
+    run(game, tmp_path, "arena")
+    assert attacked(game) == [spots[1]]
+
+
+def test_arena_learns_its_own_power_in_the_first_fight(game, tmp_path):
+    arena(game, 2)
+    spots = with_opponents(game, tmp_path, None, ("1300", "26K"), ("1207", "24K"), ("1150", "7391"))
+    run(game, tmp_path, "arena")
+    assert attacked(game) == [spots[2], spots[1]]
+
+
+@pytest.mark.parametrize(("left", "refreshes"), [("6/6", 2), ("0/6", 0)])
+def test_arena_looks_for_others_when_all_are_stronger(game, tmp_path, left, refreshes):
+    arena(game, 1)
+    people = ("1300", "52K"), ("1207", "31K"), ("1150", "40K")
+    spots = with_opponents(game, tmp_path, 25000, *people, refresh=f"Refresh: {left}")
+    run(game, tmp_path, "arena")
+    assert attacked(game) == [(966, 1833)] * refreshes + [spots[1]]
+
+
+def test_arena_never_pays_for_other_opponents(game, tmp_path):
+    arena(game, 1)
+    spots = with_opponents(game, tmp_path, 100, ("1300", "52K"), ("1207", "31K"), ("1150", "40K"))
+    game.screens["choose"]["actions"][(966, 1833)] = lambda: game.ask("Spend 20 Diamonds?", icon=True)
+    run(game, tmp_path, "arena")
+    assert game.confirmed == []
+    assert attacked(game) == [(966, 1833), spots[1]]
+
+
+def test_arena_defense_is_only_looked_at_once(game, tmp_path):
+    arena(game, 1)
+    plain = game.screens["arena"]["texts"]
+    game.screens["arena"]["texts"] = lambda: [*plain(), ("Formation", 292, 1835)]
+    game.screens["arena"]["actions"][(292, 1835)] = "defense"
+    game.add(
+        "defense",
+        [("Arena I", 550, 64), ("Save", 634, 1789)],
+        {(634, 1789): lambda: pytest.fail("Geändert!")},
+    )
+    leave = game.back
+    game.back = lambda: setattr(game, "state", "arena") if game.state == "defense" else leave()
+    run(game, tmp_path, "arena")
+    run(game, tmp_path, "arena")
+    assert len(list((tmp_path / "debug").glob("*arena_verteidigung.png"))) == 1
+    assert len([t for t in game.taps if t == ("arena", 292, 1835)]) == 1
+
+
 def test_power_is_read():
     assert [arena_task.power(t) for t in ("7391", "7,391", "26K", "1.2M", "Sarah", "6/6")] == [
         7391, 7391, 26000, 1.2e6, None, None,

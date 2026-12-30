@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+from dataclasses import dataclass
+from pathlib import Path
 
 from .. import ranks
 from ..bot import Bot, PopupResult
@@ -16,6 +19,10 @@ from .dream_realm import no_attempts_left
 log = logging.getLogger("afkbot")
 
 START = ("Challenge", "Continue")
+FILE = "arena.json"
+REFRESH = re.compile(r"Refresh\D*(\d+)\s*/\s*\d+", re.I)
+MAX_REFRESH = 2  # so oft lässt er je Kampf neue Gegner suchen
+OPPONENTS_PICTURE, DEFENSE_PICTURE = "arena_gegner", "arena_verteidigung"
 
 
 def start_button(screen: Screen) -> Line | None:
@@ -36,25 +43,120 @@ def power(text: str) -> float | None:
     return float(number) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[unit]
 
 
-def weakest_opponent(screen: Screen) -> tuple[int, int] | None:
-    """Grüner Knopf des Gegners mit der kleinsten Kampfkraft, der grauen Zahl über dem Knopf.
+@dataclass(frozen=True)
+class Opponent:
+    button: tuple[int, int]
+    power: float | None = None  # graue Zahl über dem Knopf
+    points: int | None = None  # Zahl über dem Namen
 
-    Ist keine Zahl lesbar, nimmt er den linken, dort steht meist der schwächste.
-    """
+
+def opponents(screen: Screen) -> list[Opponent]:
+    """Die Gegner zur Auswahl, von links nach rechts. Plätze gemessen am 26.12.2026."""
     if start_button(screen):
-        return None  # noch auf dem Arena-Startbildschirm
-    buttons = [(x, y) for x, y, _, _ in green_blobs(screen.image) if y > 0.3 * HEIGHT]
-    known = []
-    for x, y in buttons:
-        above = [ln for ln in screen.lines if abs(ln.x - x) < 130 and 120 < y - ln.y < 200]
-        values = [value for ln in above if (value := power(ln.text)) is not None]
-        if values:
-            known.append((values[0], (x, y)))
+        return []  # noch auf dem Arena-Startbildschirm
+    found = []
+    for x, y in sorted((x, y) for x, y, _, _ in green_blobs(screen.image) if y > 0.3 * HEIGHT):
+        above = [ln for ln in screen.lines if abs(ln.x - x) < 130]
+        powers = [v for ln in above if 120 < y - ln.y < 200 and (v := power(ln.text)) is not None]
+        points = [
+            int(digits)
+            for ln in above
+            if 235 < y - ln.y < 310 and re.fullmatch(r"\d{3,5}", digits := re.sub(r"[.,\s]", "", ln.text))
+        ]
+        found.append(Opponent((x, y), powers[0] if powers else None, points[0] if points else None))
+    return found
+
+
+def best_opponent(found: list[Opponent], own: float | None) -> Opponent | None:
+    """Der Gegner mit den meisten Punkten unter denen, die schwächer sind (Wunsch von Fynkenflug, 30.12.2026).
+
+    Ein Sieg gegen jemanden mit mehr Punkten bringt selbst mehr Punkte. Ist die eigene Kampfkraft noch nicht
+    bekannt oder ist niemand schwächer, kommt None zurück.
+    """
+    weaker = [o for o in found if own and o.power is not None and o.power < own]
+    return max(weaker, key=lambda o: (o.points or 0, -o.power), default=None)
+
+
+def weakest(found: list[Opponent]) -> Opponent | None:
+    """Ist keine Zahl lesbar, nimmt er den linken, dort steht meist der schwächste."""
+    known = [o for o in found if o.power is not None]
     if known:
-        value, button = min(known)
-        log.info("Greife den schwächsten von %d Gegnern an, Kampfkraft %.0f.", len(buttons), value)
-        return button
-    return min((b for b in buttons if b[0] < 0.4 * WIDTH), default=None)
+        return min(known, key=lambda o: o.power)
+    return next((o for o in found if o.button[0] < 0.4 * WIDTH), None)
+
+
+def _choose(bot: Bot) -> Opponent:
+    own = _own_power(bot.data_dir)
+    for attempt in range(MAX_REFRESH + 1):
+        found = bot.wait_until(opponents, timeout=10)
+        if not found:
+            raise BotError("Kein Arena-Gegner erkannt.")
+        _picture_once(bot, OPPONENTS_PICTURE)
+        if best := best_opponent(found, own):
+            log.info(
+                "Greife an: %s Punkte, Kampfkraft %.0f gegen unsere %.0f.",
+                best.points or "?",
+                best.power,
+                own,
+            )
+            return best
+        if own is None or attempt == MAX_REFRESH or not _refresh(bot):
+            break
+    if chosen := weakest(found):
+        log.info("Greife den schwächsten von %d Gegnern an, Kampfkraft %.0f.", len(found), chosen.power or 0)
+        return chosen
+    raise BotError("Kein Arena-Gegner erkannt.")
+
+
+def _refresh(bot: Bot) -> bool:
+    """Holt drei neue Gegner, solange "Refresh: 6/6" noch Versuche zeigt. Kostet es etwas, lehnt er ab."""
+    screen = bot.look()
+    hit = next((ln for ln in screen.lines if REFRESH.search(ln.text)), None)
+    if hit is None or int(REFRESH.search(hit.text)[1]) == 0 or bot.price_near(screen, (hit.x, hit.y)):
+        return False
+    log.info("Alle Gegner sind stärker, lasse neue suchen.")
+    bot.tap(hit, wait=2.5)
+    return bot.handle_popup() is PopupResult.NONE
+
+
+def _own_power(folder: Path) -> float | None:
+    """Kampfkraft unseres Teams beim letzten Arena-Kampf. In der Auswahl der Gegner steht sie nicht."""
+    try:
+        return float(json.loads((folder / FILE).read_text(encoding="utf-8"))["kampfkraft"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _remember_power(bot: Bot) -> None:
+    """In der Aufstellung steht oben links die eigene Kampfkraft, zum Beispiel "25,269"."""
+    lines = [ln for ln in bot.look().lines if ln.y < 110 and ln.x < 330]
+    if value := next((v for ln in lines if (v := power(ln.text))), None):
+        (bot.data_dir / FILE).write_text(json.dumps({"kampfkraft": value}), encoding="utf-8")
+
+
+def _picture_once(bot: Bot, name: str) -> None:
+    if not list(bot.debug_dir.glob(f"*_{name}.png")):
+        bot.save_debug(name)
+
+
+def _show_defense(bot: Bot) -> None:
+    """Öffnet "Formation" einmal für ein Bild und ändert dort nichts.
+
+    Dahinter liegen Verteidigung und Karte (dotgg.gg). Wie die Seite aussieht, wissen wir noch nicht. Erst mit dem
+    Bild kann der Bot lernen, beides einzustellen (Plan 39).
+    """
+    if list(bot.debug_dir.glob(f"*_{DEFENSE_PICTURE}.png")):
+        return
+    button = bot.look().find("Formation", region=LOWER)
+    if button is None:
+        return
+    bot.tap(button, wait=4)
+    bot.save_debug(DEFENSE_PICTURE)
+    for _ in range(3):
+        if bot.look().find("Challenge", region=LOWER) and _ready(bot.look()):
+            return
+        if bot.handle_popup() is PopupResult.NONE:
+            bot.back(wait=2.5)
 
 
 def _ready(screen: Screen) -> bool:
@@ -74,6 +176,7 @@ def _open(bot: Bot) -> None:
 
 def run(bot: Bot) -> None:
     _open(bot)
+    _show_defense(bot)
     fights, rank = 0, None
     while fights < bot.config["arena"]["max_kaempfe"]:
         if not bot.wait_until(_ready):
@@ -88,10 +191,7 @@ def run(bot: Bot) -> None:
                 break
             if answer is PopupResult.DECLINED:
                 raise BotError("In der Arena kam ein unbekanntes Popup, Bild siehe Ordner debug.")
-        opponent = bot.wait_until(weakest_opponent, timeout=10)
-        if opponent is None:
-            raise BotError("Kein Arena-Gegner erkannt.")
-        bot.tap(opponent, wait=2.5)
+        bot.tap(_choose(bot).button, wait=2.5)
         rank = _fight(bot) or rank
         fights += 1
         log.info("Arena: Kampf %d beendet.", fights)
@@ -105,6 +205,7 @@ def _fight(bot: Bot) -> str | None:
     bot.need("Battle", region=LOWER)
     bot.save_debug("arena_kampf")
     lineup.prepare(bot, ARENA)
+    _remember_power(bot)
     bot.tap(bot.need("Battle", region=LOWER), wait=3)
     end, rank = bot.clock() + 240, None
     while bot.clock() < end:
