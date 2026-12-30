@@ -11,7 +11,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BAR, LOWER, Screen
-from . import hourglass
+from . import friend_requests, hourglass
 
 log = logging.getLogger("afkbot")
 
@@ -100,6 +100,8 @@ def friends(bot: Bot) -> None:
         bot.note("Noch keine Freunde im Spiel, deshalb gibt es keine Freundschaftspunkte")
     else:
         log.info("Freundschaftspunkte waren schon abgeholt.")
+    if bot.config["freunde"]["anfragen"]:
+        friend_requests.send(bot)
 
 
 def mail(bot: Bot) -> None:

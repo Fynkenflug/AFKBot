@@ -39,6 +39,13 @@ max_siege = 100
 # und tauscht falsche Helden aus. Dafür braucht er einen helden_scan. false: Euer Team bleibt.
 automatisch = true
 
+[freunde]
+# true: Der Bot schickt nach den Freundschaftspunkten Freundesanfragen an vorgeschlagene Spieler, die eine höhere
+# Kampfkraft haben als ihr. Er schreibt niemandem und löscht niemanden.
+anfragen = false
+# Höchstens so viele Anfragen pro Tag
+anfragen_pro_tag = 3
+
 [grafik]
 # true: Der Bot stellt die Grafik im Spiel am Anfang einmal auf sparsam (30 Bilder je Sekunde, "Balanced",
 # "Energy Saver"). Danach lässt er sie in Ruhe. Sofort geht es mit "starten.bat grafik".

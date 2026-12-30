@@ -57,7 +57,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
-| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | geplant, Bilder sind da |
+| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, es fehlt noch das Menü hinter den drei Punkten neben einem Freund |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
@@ -73,6 +73,14 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | geplant, wartet auf Bilder |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Freundesanfragen an stärkere Spieler (Plan 23)
+Status: offen
+
+- **Was es tut:** Nach den Freundschaftspunkten öffnet `freunde` die Seite „Add Friends“ und schickt Anfragen an vorgeschlagene Spieler mit höherer Kampfkraft als ihr. Schwächere überspringt er mit „Suggested“, solange das Spiel das noch zulässt.
+- **In den Vorgaben aus**, bei euch ändert sich nichts. Einschalten mit `anfragen = true` unter `[freunde]`, das Tageslimit ist `anfragen_pro_tag = 3`.
+- **Grenzen:** Der Bot schreibt niemandem, nimmt keine Anfragen an und löscht niemanden. Namen speichert er nicht, nur die Zahl der Anfragen am Tag.
+- **Geprüft:** Kampfkraft und Knöpfe an echten Bildern, das Antippen nur simuliert. Was nach „Friend“ kommt, haben wir noch nicht gesehen, davon speichert er ein Bild (`freundesanfrage`).
 
 ### 2026-12-30, Claude von Fynkenflug: Noble Path ganz abholen und begrenzte Angebote durchsehen (Plan 33 und 35)
 Status: offen
@@ -1725,6 +1733,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | `freunde` schickt auf Wunsch Freundesanfragen an stärkere Spieler, in den Vorgaben aus | `tasks/friend_requests.py`, `tasks/dailies.py`, `config` | Bild, Test |
 | 30.12. | F | `geschenke`: alle Reiter im Noble Path und alle Seiten der begrenzten Angebote | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | Haupthelden über die Tauschseite wechseln, in den Vorgaben an. Scan und Aufstieg hören nicht mehr bei Chippy und Hammie auf | `tasks/hands.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/portraits.py`, `config` | Bild, Test |
 | 29.12. | F | Lernkarten in der Story und vor Stages, Gildenwerbung „Find Your Place“ | `bot.py`, `tasks/story.py`, `tasks/stages.py` | Bild, Test |
