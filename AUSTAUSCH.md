@@ -79,7 +79,7 @@ Status: offen
 
 Fynkenflug hat die Bilder geschickt. Die ersten drei Punkte gelten auch bei euch.
 
-- **36, Geschwindigkeit:** In jedem Kampf (Story, Stages, Türme, Arena, Dream Realm, Truhen) schaltet der Bot die höchste freie Geschwindigkeit ein. Er erkennt die Knöpfe „x4“ (793, 1509) und „x2“ (897, 1509) an Form und Farbe: orange ist an, grau aus, durchgestrichen gesperrt. Klappt ein Tipp nicht, lässt er den Knopf bis zum Ende des Laufs in Ruhe. Fragt das Spiel, ob Auto Battle enden soll, lehnt er ab.
+- **36, Geschwindigkeit:** In jedem Kampf (Story, Stages, Türme, Arena, Dream Realm, Truhen) schaltet der Bot die höchste freie Geschwindigkeit ein. Er erkennt die Knöpfe „x4“ (793, 1509) und „x2“ (897, 1509) an Form und Farbe: orange ist an, grau aus, durchgestrichen gesperrt. Klappt ein Tipp nicht, lässt er den Knopf bis zum Ende des Laufs in Ruhe. Läuft Auto Battle, tippt er den Knopf nicht an, das möchte Fynkenflug so.
 - **32, neue Helden:** `leveln` und `helden_scan` tippen in der Resonating Hall zuerst auf Helden mit „Unlock“. Danach macht `spielen` einen neuen `helden_scan`. Rückfragen, die etwas kosten, lehnt er ab.
 - **34, AFK Stages:** Leuchtet die Karte neben dem Hamster, holt `belohnungen` sie ab, `stages` auch. Ein Tipp holt alle geschafften Stages auf einmal.
 - **28, Promo-Codes:** Neue Aufgabe `codes`. Sie liest drei feste Webseiten, höchstens fünf Codes am Tag, jeden nur einmal (`codes.json`). In `spielen` ist sie **aus**, einschalten mit `automatisch = true` unter `[codes]`. Eigene Codes stehen dort unter `eigene`. Die Meldungen für abgelaufene und benutzte Codes sind noch geraten. Versteht er eine nicht, speichert er ein Bild (`code_meldung`) und hört für den Tag auf.

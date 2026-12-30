@@ -69,17 +69,19 @@ def test_button_without_effect_is_tried_only_once(game, tmp_path):
     assert list((tmp_path / "debug").glob("*geschwindigkeit.png"))
 
 
-def test_question_during_auto_battle_is_declined(game, tmp_path):
+def test_auto_battle_is_left_alone(game, tmp_path):
     fight = Fight(game, speed.OFF)
-    game.screens["fight"]["actions"][speed.X2] = lambda: game.ask("Turn off Auto Battle mode?")
+    game.screens["fight"]["texts"] += [
+        ("Auto", 952, 1140),
+        ("Progress", 950, 1187),
+        ("Auto Battling.", 486, 1776),
+    ]
     bot = game.bot(tmp_path)
-    speed.speed_up(bot, bot.look(), auto=True)
-    assert game.confirmed == [] and game.popup is None
-    game.screens["fight"]["actions"][speed.X2] = fight.tap_x2
-    speed.speed_up(bot, bot.look(), auto=True)
-    assert len(game.taps) == 1  # im Auto Battle kein zweiter Versuch
     speed.speed_up(bot, bot.look())
-    assert fight.x2 == speed.ON  # im eigenen Kampf schon
+    assert game.taps == []
+    del game.screens["fight"]["texts"][2:]
+    speed.speed_up(bot, bot.look())
+    assert fight.x2 == speed.ON  # im eigenen Kampf danach schon
 
 
 def test_nothing_is_tapped_without_the_buttons(game, tmp_path):

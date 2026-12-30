@@ -24,7 +24,6 @@ NEXT_FORMATION = (989, 1030)
 BATTLE = (850, 1780)
 MAX_CARDS = 12  # Seiten von Lernkarten vor einem Kampf
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
-RIGHT = (0.75, 0.0, 1.0, 0.9)
 
 
 # Leuchtende Karte neben dem Hamster: Belohnungen für geschaffte Stages. Ein Tipp holt alle auf einmal ab
@@ -217,11 +216,6 @@ def _auto_button(screen: Screen) -> Line | None:
     return hit if patch.size and np.median(patch.min(axis=2)) > 215 else None
 
 
-def _auto_running(screen: Screen) -> bool:
-    label = screen.find("Auto Battling", contains=True)
-    return bool(label or (screen.find("Auto", region=RIGHT) and screen.find("Progress", region=RIGHT)))
-
-
 def _battle_timer(screen: Screen) -> bool:
     """Während eines Kampfes läuft oben rechts die Zeit, zum Beispiel "67s"."""
     return any(ln.x > 900 and ln.y < 150 and re.fullmatch(r"\d{1,2}\s*s", ln.text) for ln in screen.lines)
@@ -274,7 +268,6 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
                 return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
-            speed.speed_up(bot, screen, auto=_auto_running(screen))
             bot.sleep(5)
             continue
         if (cleared := _auto_end(bot, screen)) is not None:
@@ -293,7 +286,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
 
 
 def in_battle(screen: Screen) -> bool:
-    return _auto_running(screen) or _battle_timer(screen)
+    return speed.auto_running(screen) or _battle_timer(screen)
 
 
 def end_battle(bot: Bot) -> None:
@@ -306,7 +299,7 @@ def _stop_auto(bot: Bot) -> None:
     """Schaltet Auto Battle ab. Ein Tipp öffnet die Rückfrage dazu."""
     log.info("Schalte Auto Battle ab.")
     for _ in range(3):
-        if not _auto_running(bot.look()):
+        if not speed.auto_running(bot.look()):
             return
         bot.tap(CENTER)
         popup = bot.look().popup()

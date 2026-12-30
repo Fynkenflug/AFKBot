@@ -85,7 +85,7 @@ Die Sanduhr neben der Truhe lohnt sich am meisten kurz vor dem Tageswechsel, wei
 
 So hilft sich der Bot selbst:
 
-- Im Kampf schaltet er die höchste freigeschaltete Geschwindigkeit ein (x2 oder x4).
+- Im Kampf schaltet er die höchste freigeschaltete Geschwindigkeit ein (x2 oder x4), aber nie während Auto Battle.
 - Fehlgeschlagene Aufgaben versucht er am Ende noch einmal.
 - Bricht die Verbindung zu BlueStacks ab, verbindet er sich bis zu zweimal neu und macht bei der offenen Aufgabe weiter.
 - Nach vier Fehlern hintereinander oder nach `max_stunden` hört er auf und berichtet das.

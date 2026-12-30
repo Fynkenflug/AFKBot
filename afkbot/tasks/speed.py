@@ -24,6 +24,7 @@ log = logging.getLogger("afkbot")
 X4 = (793, 1509)
 X2 = (897, 1509)
 RADIUS = 41
+RIGHT = (0.75, 0.0, 1.0, 0.9)
 ON, OFF, LOCKED = "an", "aus", "gesperrt"
 # Weiße Schrift "x2", je Zeile 51 Punkte, oben links bei SHAPE_AT
 X2_SHAPE = """
@@ -73,16 +74,21 @@ def wanted(screen: Screen, skip: Container[tuple[int, int]] = ()) -> tuple[int, 
     return None
 
 
-def speed_up(bot: Bot, screen: Screen, auto: bool = False) -> None:
+def auto_running(screen: Screen) -> bool:
+    label = screen.find("Auto Battling", contains=True)
+    return bool(label or (screen.find("Auto", region=RIGHT) and screen.find("Progress", region=RIGHT)))
+
+
+def speed_up(bot: Bot, screen: Screen) -> None:
     """Während eines Kampfes aufrufen. Klappt ein Knopf nicht, lässt der Bot ihn bis zum Ende des Laufs in Ruhe.
 
-    auto: Es läuft Auto Battle. Dort kann der Tipp stattdessen fragen, ob es enden soll. Das lehnt
-    handle_popup ab, und in eigenen Kämpfen versucht er den Knopf trotzdem.
+    Läuft Auto Battle, tippt er nichts an (Fynkenflug, 30.12.2026).
     """
-    failed = [button for button, during_auto in bot.speed_failed if during_auto == auto]
-    button = wanted(screen, failed)
+    if auto_running(screen):
+        return
+    button = wanted(screen, bot.speed_failed)
     # Das Lesen dauert auf langsamen PCs Sekunden, der Kampf kann schon vorbei sein. Deshalb noch ein Blick.
-    if button is None or wanted(bot.glance(), failed) != button:
+    if button is None or wanted(bot.glance(), bot.speed_failed) != button:
         return
     name = "x4" if button == X4 else "x2"
     bot.tap(button, wait=1)
@@ -94,5 +100,5 @@ def speed_up(bot: Bot, screen: Screen, auto: bool = False) -> None:
     if answer is PopupResult.NONE and state(after, button) == ON:
         return
     log.info("Kampfgeschwindigkeit %s lässt sich gerade nicht einschalten.", name)
-    bot.speed_failed.add((button, auto))
+    bot.speed_failed.add(button)
     bot.save_debug("geschwindigkeit", after)
