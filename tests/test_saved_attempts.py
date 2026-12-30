@@ -66,3 +66,18 @@ def test_without_saved_attempts(page, tmp_path):
     page.screens["progress"]["texts"].pop(1)
     assert not hourglass.claim_saved(page.bot(tmp_path))
     assert page.taps == []
+
+
+def test_without_a_reward_window_the_button_tells(page, tmp_path):
+    """Am 30.12.2026 kam kein Fenster, auf dem Knopf stand danach "All Claimed"."""
+
+    def claim():
+        page.color = (90, 90, 90)
+        page.screens["saved"]["texts"] = [*SAVED[:5], ("All Claimed", 845, 1789)]
+
+    page.screens["saved"]["actions"][(846, 1788)] = claim
+    bot = page.bot(tmp_path)
+    assert hourglass.claim_saved(bot)
+    assert bot.notes == ["Aufgehobene Sanduhren kostenlos abgeholt"]
+    page.state = "progress"
+    assert not hourglass.claim_saved(bot)

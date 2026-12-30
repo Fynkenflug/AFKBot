@@ -108,8 +108,12 @@ def claim_saved(bot: Bot) -> bool:
     free = free_claim(bot.look())
     if free:
         bot.tap(free, wait=2.5)
-        answer = bot.handle_popup()
-        if answer is PopupResult.NONE and bot.close_reward(timeout=8):
+        # Am 30.12.2026 kam kein Belohnungsfenster, auf dem Knopf stand danach nur noch "All Claimed".
+        done = bot.handle_popup() is PopupResult.NONE and bot.wait_for(
+            "All Claimed", "Tap to close", contains=True, timeout=8
+        )
+        if done:
+            bot.close_reward(timeout=0)
             bot.note("Aufgehobene Sanduhren kostenlos abgeholt")
         else:
             bot.save_debug("sanduhr_gespeichert")

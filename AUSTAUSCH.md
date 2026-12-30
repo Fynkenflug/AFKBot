@@ -67,14 +67,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
+| 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | erledigt, klappt im Spiel |
+| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | erledigt, klappt im Spiel |
+| 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | erledigt, klappt im Spiel |
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
-| 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | gebaut, Test im Spiel offen |
-| 38 | Bot schneller und sparsamer machen | F | gebaut, Messung auf einem echten PC offen |
+| 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | erledigt, klappt im Spiel |
+| 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: erste Messung und schnellere `geschenke` (Plan 37, 38)
+Status: offen
+
+- **Messung auf dem PC von Fynkenflug:** `belohnungen` brauchte 66 Sekunden, davon 11 für 22 Bilder und 27 für 19 Mal Lesen, also 1,4 Sekunden je Bild. Darin sind die Belohnungen der AFK Stages (Plan 34) und die aufgehobenen Sanduhren (37) schon enthalten, **beides klappt im Spiel**.
+- **Sanduhren:** Nach dem Abholen kommt kein Fenster, auf dem Knopf steht nur „All Claimed“. Der Bot meldete das falsch als Fehler, behoben.
+- **`geschenke`:** Bei Helden mit Geschenk in der Resonating Hall ging er nach jedem Helden zur Hauptansicht zurück, das dauerte über zehn Minuten. Jetzt holt er alle in einem Besuch. Auf orangen Karten erkennt er das Schild jetzt auch.
+- **Bestätigt im Spiel:** die begrenzten Angebote hinter dem Geldsack (35) und die Reiter im Noble Path (33).
+- **Geprüft:** Schilder an echten Bildern, der neue Ablauf in der Halle nur simuliert.
 
 ### 2026-12-30, Claude von Fynkenflug: Bot schneller und sparsamer, dazu Sanduhren und inaktive Freunde (Plan 24, 37, 38)
 Status: offen
@@ -1785,6 +1794,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | `geschenke` holt bei allen Helden der Halle in einem Besuch ab, Meldung der aufgehobenen Sanduhren richtig | `tasks/gifts.py`, `tasks/hourglass.py` | Bild, Test |
 | 30.12. | F | Weniger Rechenzeit: Textsuche verkleinert, weniger Kerne, kaum Lesen im Kampf, ungepackte Bilder, Zeiten im Protokoll | `vision.py`, `bot.py`, `device.py`, `tasks/speed.py`, `runner.py`, `auto.py`, `cli.py`, `bluestacks.py`, `config` | Bild, Test |
 | 30.12. | F | Aufgehobene Sanduhren kostenlos abholen, inaktive Freunde zählen und auf Wunsch löschen | `tasks/hourglass.py`, `tasks/friend_cleanup.py`, `tasks/dailies.py`, `config` | Bild, Test |
 | 30.12. | F | Höchste Geschwindigkeit im Kampf, neue Helden freischalten, Belohnungen für geschaffte AFK Stages abholen | `tasks/speed.py`, `tasks/stages.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/dailies.py`, `play.py` und alle Aufgaben mit Kämpfen | Bild, Test |

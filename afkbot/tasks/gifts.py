@@ -25,6 +25,7 @@ import numpy as np
 from ..bot import WIDTH, Bot, PopupResult
 from ..vision import Line, Screen
 from .dailies import claim_visible, reached_rewards
+from .portraits import HALL_LABELS
 
 log = logging.getLogger("afkbot")
 
@@ -46,6 +47,13 @@ GIFT_SHAPE = """
 GIFT_WIDTH = 42
 GIFT_MATCH = 0.64
 FREE_SIDEWAYS = 300
+# Helles Paket auf den Schildern der unteren Heldenreihe, je Zeile 36 Punkte. Auf orangen Karten verschmilzt dort
+# das ganze Schild mit dem Bild. Gemessen am 30.12.2026: Paket ab 0,90, alles andere in der Halle bis 0,52.
+HERO_GIFT = """
+fffffffff fffffffff fffffffff fffffffff ffff9ffff ff800000f fe0000007 fc0000007 f80302007 f80787807 f00f8f807 f00fff807 f007ff007 e001fc007 e07e03f07 c0ffcff87 00ffdff87 00ffdff87 007fcff07 000000007 003fcfe07 001fdfe07 001fcfc07 001fcfc07 001fcfc07 001fcfc07 001fcfc0f 000fcfc0f 000fcfc1f 000fcff9f 00078ff3f 00000fe3f 00003fc7f 0001fe0ff 0000003ff 0000004ff 0000030ff
+"""
+HERO_GIFT_WIDTH = 36
+HERO_GIFT_MATCH = 0.75
 
 # Reiterleiste ganz unten, etwa "Noble Path", "Winter Journal". Gemessen am 29.12.2026: Namen auf Höhe 1846 bis
 # 1853, das Schild sitzt 90 bis 109 rechts von der Mitte des Namens.
@@ -56,6 +64,8 @@ MAX_STRIP = 15
 # Begrenzte Angebote: Pfeile links und rechts zum Blättern
 ARROWS = {"links": (52, 960), "rechts": (1028, 960)}
 MAX_PAGES = 8
+HERO_ROWS = (680, 1450)  # Heldenbilder in der Resonating Hall
+MAX_HERO_GIFTS = 12
 OFFER_ICON_ABOVE = 55  # so weit über dem Countdown sitzt der Geldsack in der Hauptansicht
 
 
@@ -77,8 +87,12 @@ def gift_badges(screen: Screen) -> list[Point]:
     return sorted(found, key=lambda p: (p[1], p[0]))
 
 
+def _bits(rows: str, width: int) -> np.ndarray:
+    return np.array([[int(b) for b in f"{int(r, 16):0{width}b}"] for r in rows.split()], np.uint8)
+
+
 def _gifts_by_shape(hue: np.ndarray, saturation: np.ndarray, value: np.ndarray) -> list[Point]:
-    shape = np.array([[int(b) for b in f"{int(r, 16):0{GIFT_WIDTH}b}"] for r in GIFT_SHAPE.split()], np.uint8)
+    shape = _bits(GIFT_SHAPE, GIFT_WIDTH)
     orange = ((hue >= 4) & (hue <= 20) & (saturation > 170) & (value > 200)).astype(np.uint8)
     result = cv2.matchTemplate(orange * 255, shape * 255, cv2.TM_CCOEFF_NORMED)
     height, width = shape.shape
@@ -316,8 +330,71 @@ def _claim_inside(bot: Bot) -> int:
     """Holt auf dem geöffneten Bildschirm alles ab, was es dort gibt."""
     if is_offer(bot.look()):
         return _claim_offers(bot)
+    if _in_hall(bot.look()):
+        return _claim_heroes(bot)
     claimed = _claim_page(bot)
     return claimed + _claim_strip(bot) if strip_tabs(bot.look()) else claimed
+
+
+def _in_hall(screen: Screen) -> bool:
+    return all(screen.find(label) for label in HALL_LABELS)
+
+
+def hero_gifts(screen: Screen) -> list[Point]:
+    """Schilder mit Paket an den Heldenbildern der Halle."""
+    found = [b for b in gift_badges(screen) if HERO_ROWS[0] < b[1] < HERO_ROWS[1]]
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image, cv2.COLOR_BGR2HSV))
+    pale = ((saturation < 165) & (value > 225) & (hue < 40)).astype(np.uint8)
+    shape = _bits(HERO_GIFT, HERO_GIFT_WIDTH)
+    height, width = shape.shape
+    area = pale[slice(*HERO_ROWS)]
+    result = cv2.matchTemplate(area * 255, shape * 255, cv2.TM_CCOEFF_NORMED)
+    for _ in range(MAX_HERO_GIFTS):
+        _, best, _, (x, y) = cv2.minMaxLoc(result)
+        if not HERO_GIFT_MATCH <= best <= 1.01:
+            break
+        point = (x + width // 2, y + height // 2 + HERO_ROWS[0])
+        if not _near(point, found):
+            found.append(point)
+        result[max(0, y - 20) : y + 20, max(0, x - 20) : x + 20] = 0
+    return sorted(found, key=lambda p: (p[1], p[0]))
+
+
+def _claim_heroes(bot: Bot) -> int:
+    """Holt in der Resonating Hall bei allen Helden mit Geschenk ab, ohne dazwischen hinauszugehen.
+
+    Vorher ging er nach jedem Helden zur Hauptansicht zurück. Vier Helden dauerten so über zehn Minuten
+    (30.12.2026).
+    """
+    claimed, tried = 0, []
+    for _ in range(MAX_HERO_GIFTS):
+        badge = next((b for b in hero_gifts(bot.look()) if not _near(b, tried)), None)
+        if badge is None:
+            break
+        tried.append(badge)
+        if not bot.tap_point(_icon(badge), *HALL_LABELS, wait=3):
+            break
+        if len(tried) == 1:
+            bot.save_debug("geschenk_held")  # von dieser Seite gibt es noch kein Bild
+        if not _in_hall(bot.look()):
+            claimed += _claim_page(bot)
+        if not _back_to_hall(bot):
+            break
+    return claimed
+
+
+def _back_to_hall(bot: Bot) -> bool:
+    for _ in range(4):
+        screen = bot.look()
+        if _in_hall(screen):
+            return True
+        if screen.is_overview():
+            return False
+        if close := screen.find("Tap to close", contains=True):
+            bot.tap(close, wait=2)
+        elif bot.handle_popup(screen) is PopupResult.NONE:
+            bot.back(wait=2)
+    return _in_hall(bot.look())
 
 
 def _claim_page(bot: Bot) -> int:

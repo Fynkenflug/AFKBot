@@ -345,3 +345,44 @@ def test_offers_without_anything_free_are_only_looked_at(world, tmp_path):
     assert run(world, tmp_path) == ["Keine Geschenke in der Hauptansicht"]
     assert offers.taken == []
     assert {t[1:] for t in world.taps if t[0] == "offers"} <= {(52, 960), (1028, 960), (539, 1814)}
+
+
+def test_all_heroes_with_gifts_in_one_visit(world, tmp_path):
+    """Am 30.12.2026 ging der Bot nach jedem Helden zur Hauptansicht zurück."""
+    world.marks = {
+        "overview": [(666, 1792, True)],
+        "hall": [(215, 754, True), (416, 754, True), (1048, 754, False)],
+    }
+    world.screens["overview"]["actions"][(629, 1822)] = "hall"
+    world.add("hall", [("Artifacts", 353, 1669), ("Equipment", 717, 1675)])
+    opened = []
+
+    def hero(x):
+        def open_():
+            opened.append(x)
+            world.state = f"hero{x}"
+
+        return open_
+
+    for x in (178, 379):
+
+        def claim(x=x):
+            world.marks["hall"].remove((x + 37, 754, True))
+            world.add(f"hero{x}", [("Done", 540, 1700)])
+            if len(world.marks["hall"]) == 1:
+                world.marks["overview"] = []
+
+        world.screens["hall"]["actions"][(x, 784)] = hero(x)
+        world.add(f"hero{x}", [("Claim", 540, 1700)], {(540, 1700): claim})
+    plain_back = world.back
+    world.back = lambda: setattr(world, "state", "hall") if world.state.startswith("hero") else plain_back()
+    assert run(world, tmp_path) == ["1 Geschenke gefunden, 2 Mal abgeholt"]
+    assert opened == [178, 379]
+    assert len([t for t in world.taps if t[0] == "overview"]) == 1
+
+
+def test_gift_on_an_orange_hero_card():
+    image = np.full((1920, 1080, 3), (50, 130, 220), np.uint8)
+    shape = gifts._bits(gifts.HERO_GIFT, gifts.HERO_GIFT_WIDTH) > 0
+    image[1095 : 1095 + shape.shape[0], 184 : 184 + shape.shape[1]][shape] = (170, 240, 255)
+    assert gifts.hero_gifts(Screen(image)) == [(202, 1113)]
