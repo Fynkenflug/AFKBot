@@ -77,7 +77,20 @@ def unlock_heroes(bot: Bot) -> int:
     if done:
         store.forget_scan(bot.data_dir)  # der alte helden_scan kennt sie nicht
         bot.note(f"{done} neue Helden freigeschaltet")
+    else:
+        _look_for_unknown(bot)
     return done
+
+
+def _look_for_unknown(bot: Bot) -> None:
+    """Zeigt die Halle mehr Helden als der letzte Scan kennt, ist er veraltet. Am 30.12.2026 stand nur Valen darin."""
+    screen = bot.look()
+    title = screen.find("Hands of Resonance", contains=True)
+    if title is None:
+        return
+    levels = [ln for ln in screen.lines if title.y + 100 < ln.y < 1560 and HERO_LEVEL.search(ln.text)]
+    if new := store.unknown_heroes(bot.data_dir, len(levels) - 2):  # ohne Chippy und Hammie
+        bot.note(f"{new} neue Helden entdeckt, der helden_scan ist veraltet")
 
 
 def _close_new_hero(bot: Bot) -> bool:
@@ -324,11 +337,17 @@ def _level_hero(bot: Bot, wanted: int) -> int:
             bot.tap(close)
             screen = bot.look()
         if {line.key for line in screen.lines} == before:
-            break  # nichts passiert, die Rohstoffe reichen nicht
+            return done or _halted(bot, screen)  # nichts passiert, die Rohstoffe reichen nicht
         if not upgrade_page and _is_upgrade_page(screen):
             continue  # erst die Seite geöffnet, dort muss der Bot noch bestätigen
         done += 1
     return done
+
+
+def _halted(bot: Bot, screen: Screen) -> int:
+    """Der Knopf war grün, trotzdem ging gar nichts, wie am 30.12.2026 auf Level 60. Das Bild soll zeigen, warum."""
+    bot.save_debug("leveln_halt", screen)
+    return 0
 
 
 def new_item_marks(

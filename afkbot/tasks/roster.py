@@ -195,6 +195,7 @@ def scan(bot: Bot) -> None:
         "gescannt": time.time(),
         "stand": f"{datetime.now():%d.%m.%Y %H:%M}",
         "vollstaendig": complete,
+        "gesehen": previous.get("gesehen", 0),
         "helden": count_readings(list(heroes.values()), previous.get("helden", [])),
     }
     store.write_json(bot.data_dir / store.ROSTER_FILE, data)

@@ -14,7 +14,7 @@ import re
 import cv2
 import numpy as np
 
-from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult
+from ..bot import NETWORK_POPUPS, PRICE, Bot, PopupResult, bar_gone
 from ..errors import BotError, NotAvailable
 from ..guide.modes import STAGES
 from ..invest import TEAM_SIZE
@@ -24,6 +24,7 @@ from .journal import TELEPORT_QUESTION
 
 log = logging.getLogger("afkbot")
 
+Way = tuple[int, int]  # Richtung und Entfernung, gesehen von der Figur
 CALL_FOR_HELP = "Bitte hier selbst weiterspielen"
 TRACK = (778, 1400)
 TRACK_AREA = (0.6, 0.7, 0.85, 0.82)
@@ -57,8 +58,9 @@ SOLUTIONS = {
     "unten das Schwert zu sehen ist",
 }
 MAX_WALK = 90
-MAX_MARKER_TRIES, MARKER_STEPS = 9, 14  # Versuche je Aufgabe und Schritte je roter Raute
+MAX_MARKER_TRIES, MARKER_STEPS = 9, 40  # Versuche je Aufgabe und Schritte je roter Raute
 MARKER_ABOVE = 100  # so weit schwebt die Raute über dem Gegenstand
+LOOK_EVERY = 6  # so oft liest er unterwegs den ganzen Bildschirm
 MAX_FIGHT = 150
 MAX_IDLE = 3  # so oft hintereinander "Track" ohne jede Wirkung
 MAX_EVENTS = 8  # so viele Ereignisse, ohne dass sich der Text der Quest ändert
@@ -82,7 +84,7 @@ class Story:
         self.stages_for = 0  # für diese AFK Stage hat der Bot schon gekämpft
         self.fights = self.skips = self.steps = self.chests = self.chests_here = 0
         self.marker_tries = self.marker_skip = 0  # rote Rauten in der Spielwelt
-        self.trail: list[tuple[tuple[int, int], int]] = []  # Schritte, seit er sie zuerst sah
+        self.trail: list[tuple[Way, int]] = []  # Schritte, seit er sie zuerst sah
 
     def play(self, end: float, max_fights: int) -> str:
         self.end = end
@@ -245,25 +247,40 @@ class Story:
         log.info("%d rote Rauten zu sehen, laufe zu einer davon.", len(found))
         # Kam er bei der nächsten nicht an, ist die danach dran.
         way = sorted(map(_way, found), key=lambda w: np.hypot(*w))[self.marker_skip % len(found)]
-        side = 1
-        for _ in range(MARKER_STEPS):
-            if self._step(way) <= MOVING:
-                self._step((-way[1] * side, way[0] * side))  # hier steht etwas im Weg
-                side = -side
-            screen = self.bot.look()
-            if not screen.is_overview() or self._hold(screen):
-                return True
-            if usable(screen):
-                self.bot.tap_point(USE, "Track", wait=3)
-                self._event("Knopf bei einer roten Raute benutzt")
-                self.idle = self.marker_skip = 0
-                return True
-            ways = [_way(marker) for marker in quest_markers(screen)]
-            if not ways:
-                break
-            way = min(ways, key=lambda w: _turn(way, w))
-        self.marker_skip += 1
+        if self._walk_around(way):
+            self.idle = self.marker_skip = 0
+        elif self.bot.look().is_overview():
+            self.marker_skip += 1
         return True
+
+    def _walk_around(self, way: Way) -> bool:
+        """Läuft zu einer Stelle und dabei an Hindernissen entlang. True: Dort war etwas zu benutzen.
+
+        Geht es geradeaus nicht weiter, dreht er in Schritten von 45 Grad zur Seite, bis er wieder vorankommt, und
+        danach Schritt für Schritt zurück in Richtung Ziel. So geht er um Zäune und Strohballen herum, statt davor
+        hin und her zu laufen (Fynkenflug, 30.12.2026). Bringt eine Seite nichts, versucht er die andere.
+        """
+        route = Route(way)
+        bar = self.bot.glance()
+        for number in range(1, MARKER_STEPS + 1):
+            heading = route.heading()
+            if heading is None:
+                break
+            duration = _step_time(heading)
+            moved = self._step(heading) > MOVING
+            screen = self.bot.glance()
+            # Lesen dauert lange. Das tut er nur, wenn sich etwas getan hat, und sonst ab und zu.
+            if bar_gone(bar, screen) or usable(screen) or golden(screen) or number % LOOK_EVERY == 0:
+                screen = self.bot.look()
+                if not screen.is_overview() or self._hold(screen):
+                    return False
+                if usable(screen):
+                    self.bot.tap_point(USE, "Track", wait=3)
+                    self._event("Knopf bei einer roten Raute benutzt")
+                    return True
+            route.update(moved, duration, [_way(marker) for marker in quest_markers(screen)])
+        log.info("Bei dieser Raute kam ich nicht an.")
+        return False
 
     def _go_back(self) -> None:
         """Beim Laufen zur einen Raute sind die anderen aus dem Bild gerutscht: denselben Weg zurück."""
@@ -274,17 +291,17 @@ class Story:
                 break
         self.trail.clear()
 
-    def _step(self, way: tuple[int, int]) -> float:
+    def _step(self, way: Way) -> float:
         """Geht ein Stück in diese Richtung. Gibt zurück, wie stark sich das Bild geändert hat."""
         before = self.bot.glance()
-        duration = int(np.clip(200 + 2 * np.hypot(*way), 300, 1200))
+        duration = _step_time(way)
         self._push(way, duration)
         changed = change(before, self.bot.glance())
         if changed > MOVING:  # sonst stand etwas im Weg
             self.trail.append((way, duration))
         return changed
 
-    def _push(self, way: tuple[int, int], duration: int) -> None:
+    def _push(self, way: Way, duration: int) -> None:
         length = max(float(np.hypot(*way)), 1.0)
         x, y = JOYSTICK
         goal = int(x + 130 * way[0] / length), int(y + 130 * way[1] / length)
@@ -403,10 +420,14 @@ class Story:
         """Wartet, bis die Figur steht. Sagt, ob sie überhaupt gelaufen ist."""
         end = self.bot.clock() + MAX_WALK
         walked, still = False, 0
-        last = self.bot.look()
-        while self.bot.clock() < end and last.is_overview():
+        if not self.bot.look().is_overview():
+            return False
+        first = last = self.bot.glance()
+        while self.bot.clock() < end:
             self.bot.sleep(1)
-            now = self.bot.look()
+            now = self.bot.glance()  # ohne Lesen, das ist unterwegs nicht nötig
+            if bar_gone(first, now):
+                break  # ein Gespräch oder Kampf ist aufgegangen
             if change(last, now) > MOVING:
                 walked, still = True, 0
             else:
@@ -540,12 +561,16 @@ def must_hold(screen: Screen) -> bool:
     """Ein goldener Knopf mit Hand, darüber im Bogen "TAP & HOLD"."""
     if any(re.search(r"hold", ln.text, re.I) for ln in screen.find_all("", region=HOLD_LABEL, contains=True)):
         return True
+    return golden(screen) and screen.is_overview()
+
+
+def golden(screen: Screen) -> bool:
     x, y = USE
     patch = cv2.cvtColor(screen.image[y - 80 : y + 81, x - 80 : x + 81], cv2.COLOR_BGR2HSV)
     rows, columns = np.mgrid[-80:81, -80:81]
     radius = np.hypot(rows, columns)
     gold = (patch[:, :, 0] > 15) & (patch[:, :, 0] < 30) & (patch[:, :, 1] > 130) & (patch[:, :, 2] > 190)
-    return bool(gold[(radius > 50) & (radius < 78)].mean() > 0.7 and screen.is_overview())
+    return bool(gold[(radius > 50) & (radius < 78)].mean() > 0.7)
 
 
 def quest_items(screen: Screen) -> list[tuple[int, int]]:
@@ -581,16 +606,66 @@ def quest_markers(screen: Screen) -> list[tuple[int, int]]:
     return found
 
 
-def _way(marker: tuple[int, int]) -> tuple[int, int]:
+def _way(marker: tuple[int, int]) -> Way:
     return marker[0] - PLAYER[0], marker[1] + MARKER_ABOVE - PLAYER[1]
 
 
-def _turn(old: tuple[int, int], new: tuple[int, int]) -> float:
-    """Welche Raute die von eben ist. Nah an der Figur zählt der Abstand, sonst die Richtung."""
-    distance = float(np.hypot(*new))
-    if distance < 200:
-        return -2 + distance / 1000
-    return -float(np.dot(old, new)) / max(float(np.hypot(*old)) * distance, 1.0)
+def _step_time(way: Way) -> int:
+    return int(np.clip(200 + 2 * np.hypot(*way), 300, 1200))
+
+
+class Route:
+    """Merkt sich beim Laufen zu einer Raute, wo sie liegt und auf welcher Seite er ein Hindernis umgeht."""
+
+    PROGRESS = (
+        20  # so viele Bildpunkte muss ein Schritt geradeaus bringen, sonst rutscht er nur an etwas entlang
+    )
+    PATIENCE = 14  # so viele Schritte ohne neue kürzeste Entfernung, dann die andere Seite
+    MAX_LOST = 8  # so viele Schritte läuft er weiter, wenn die Raute aus dem Bild ist
+    DETOUR = 220  # Länge eines Schritts zur Seite
+
+    def __init__(self, way: Way) -> None:
+        self.way = way
+        self.side, self.turned, self.sides = 1, 0, 1
+        self.best, self.waited, self.lost = float(np.hypot(*way)), 0, 0
+        self.pace = 0.35  # Bildpunkte je Millisekunde, wird beim Laufen gemessen
+        self.last = way
+
+    def heading(self) -> Way | None:
+        """Wohin als Nächstes. None: Hier geht es nicht weiter."""
+        if self.sides > 2 or self.lost > self.MAX_LOST:
+            return None
+        angle = np.radians(45 * self.turned * self.side)
+        x, y = self.way
+        turned = np.array([x * np.cos(angle) - y * np.sin(angle), x * np.sin(angle) + y * np.cos(angle)])
+        if self.turned:
+            turned *= self.DETOUR / max(float(np.hypot(*turned)), 1.0)
+        self.last = int(turned[0]), int(turned[1])
+        return self.last
+
+    def update(self, moved: bool, duration: int, markers: list[Way]) -> None:
+        old = float(np.hypot(*self.way))
+        shift = np.array(self.last) / max(float(np.hypot(*self.last)), 1.0) * duration * self.pace * moved
+        guess = np.array(self.way) - shift
+        near = min(markers, key=lambda m: np.hypot(*(np.array(m) - guess)), default=None)
+        if near is not None and np.hypot(*(np.array(near) - guess)) < 350:
+            if moved and not self.lost:
+                real = float(np.hypot(*(np.array(self.way) - np.array(near)))) / duration
+                self.pace = float(np.clip((self.pace + real) / 2, 0.1, 1.0))
+            self.way, self.lost = near, 0
+        else:
+            self.way, self.lost = (int(guess[0]), int(guess[1])), self.lost + 1
+        now = float(np.hypot(*self.way))
+        blocked = not moved or (self.turned == 0 and not self.lost and now > old - self.PROGRESS)
+        if blocked:
+            self.turned += 1
+        elif self.turned:
+            self.turned -= 1
+        self.waited = 0 if now < self.best - self.PROGRESS else self.waited + 1
+        self.best = min(self.best, now)
+        if self.turned > 4 or self.waited >= self.PATIENCE:
+            self.side, self.turned, self.waited, self.best = -self.side, 1, 0, now
+            self.sides += 1
 
 
 def nearest_enemy(screen: Screen) -> tuple[int, int] | None:

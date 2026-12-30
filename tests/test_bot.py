@@ -1279,3 +1279,13 @@ def test_two_looks_in_a_row_read_once(game, tmp_path):
         change()
         bot.look()
         assert len(reads) == before + 1
+
+
+def test_request_for_a_rating_is_closed(game, tmp_path):
+    game.add("rate", [("Rate Us", 536, 767), ("Enjoying our game? Rate us!", 500, 933), ("Next Time", 351, 1243),
+                      ("Confirm", 725, 1243)], {(351, 1243): "overview", (725, 1243): lambda: pytest.fail("!")})  # fmt: skip
+    game.state = "rate"
+    bot = game.bot(tmp_path)
+    assert bot.handle_popup() is PopupResult.DECLINED
+    assert game.state == "overview"
+    assert not (tmp_path / "debug").exists()

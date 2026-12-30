@@ -69,7 +69,11 @@ def be_considerate(active: bool) -> None:
 
         kernel = ctypes.windll.kernel32
         kernel.GetCurrentProcess.restype = ctypes.c_void_p
-        kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), 0x4000)  # niedriger als normal
+        me = ctypes.c_void_p(kernel.GetCurrentProcess())
+        kernel.SetPriorityClass(me, 0x4000)  # niedriger als normal
+        # Windows 11 drosselt Programme, deren Fenster man nicht sieht. Das Lesen dauerte so vielleicht dreimal so
+        # lange (30.12.2026). Version 1, Tempo selbst bestimmen, nicht drosseln.
+        kernel.SetProcessInformation(me, 4, ctypes.byref((ctypes.c_uint32 * 3)(1, 1, 0)), 12)
 
 
 def auto(config: dict, root: Path, names: list[str] | None = None) -> int:

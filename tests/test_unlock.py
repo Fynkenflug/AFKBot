@@ -73,3 +73,19 @@ def test_levelling_asks_for_a_new_scan(game, tmp_path):
     heroes.level_up(game.bot(tmp_path))
     assert not roster.is_fresh(tmp_path, 7)
     assert roster.load(tmp_path)["helden"] == [hero]
+
+
+def test_old_scan_is_noticed(game, tmp_path):
+    """Im Scan stand nur Valen, in der Halle waren schon sieben Helden (30.12.2026)."""
+    NewHeroes(game, 0)
+    plain = game.screens["hall"]["texts"]
+    game.screens["hall"]["texts"] = lambda: plain() + [("Lvl.60", 136 + 164 * i, 958) for i in range(5)]
+    file = tmp_path / "helden.json"
+    hero = {"name": "Valen", "aufstieg": "Elite", "ex": 0}
+    file.write_text(json.dumps({"gescannt": time.time(), "helden": [hero]}))
+    bot = game.bot(tmp_path)
+    heroes._look_for_unknown(bot)
+    assert bot.notes == ["3 neue Helden entdeckt, der helden_scan ist veraltet"]
+    assert not roster.is_fresh(tmp_path, 7)
+    heroes._look_for_unknown(bot)  # findet der Scan sie nicht, fragt er nicht jedes Mal wieder
+    assert len(bot.notes) == 1

@@ -60,6 +60,16 @@ def forget_scan(root: Path) -> None:
         write_json(root / ROSTER_FILE, data | {"gescannt": 0})
 
 
+def unknown_heroes(root: Path, shown: int) -> int:
+    """So viele Helden zeigt die Halle mehr, als der letzte Scan kennt. Dieselbe Zahl meldet er nur einmal."""
+    data = load_roster(root)
+    known = max(len(data["helden"]), data.get("gesehen", 0)) if data else shown
+    if shown <= known:
+        return 0
+    write_json(root / ROSTER_FILE, data | {"gescannt": 0, "gesehen": shown})
+    return shown - len(data["helden"])
+
+
 def load_roster(root: Path) -> dict:
     """Ergebnis des letzten Scans oder ein leeres dict."""
     data = _read_json(root / ROSTER_FILE)

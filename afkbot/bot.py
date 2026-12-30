@@ -65,6 +65,7 @@ UNWANTED = (
     "Heading to Homestead",
     "Heading to World",
     "Turn off Auto Battle mode",
+    "Enjoying our game",  # Bitte um eine Bewertung, "Next Time" schließt sie
 )
 
 
@@ -98,7 +99,7 @@ class PopupResult(Enum):
 GUIDE_NEXT = (926, 1094)  # Pfeil rechts neben den Karten mit neuen Spielregeln
 
 
-def _bar_gone(before: Screen, after: Screen) -> bool:
+def bar_gone(before: Screen, after: Screen) -> bool:
     """Ist am unteren Rand ein ganz anderes Bild als vorher in der Hauptansicht?"""
     strip = slice(1780, 1910)
     return (
@@ -426,7 +427,7 @@ class Bot:
                 raise NotAvailable(f"'{name}' ist noch nicht freigeschaltet")
             if not screen.is_overview() or self.wait_until(lambda s: not s.is_overview(), timeout=8):
                 self.sleep(1)
-                if _bar_gone(bar, self.glance()):
+                if bar_gone(bar, self.glance()):
                     return  # das sieht er auch ohne noch einmal zu lesen
                 self.sleep(1)
                 # Einmal kann nur die Leiste kurz unlesbar gewesen sein.

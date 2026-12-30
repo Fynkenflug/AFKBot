@@ -76,6 +76,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-30, Claude von Fynkenflug: um Hindernisse herum zur roten Raute, alter `helden_scan`, weniger Lesen in der Story
+Status: offen
+
+Gilt auch bei euch. Das Laufen zu den Rauten stammt von dir, schau bitte einmal drüber.
+
+- **Rote Rauten:** Der Bot lief bei Fynkenflug immer wieder gegen dieselben Strohballen („Truth Behind Fire“, „Investigate the Fire“). Jetzt geht er am Hindernis entlang, bis er vorbei ist, und versucht nach 14 Schritten ohne Fortschritt die andere Seite (`Route` in `tasks/story.py`). Im Simulator mit 60 zufälligen Hindernissen kam er 52 statt 28 Mal an und brauchte dabei viel weniger Schritte. **Im Spiel noch nicht getestet.**
+- **Weniger Lesen:** Beim Laufen vergleicht er nur Bilder. Texte liest er, wenn sich die Leiste unten ändert, ein Knopf erscheint oder alle sechs Schritte.
+- **`helden_scan`:** Zeigt die Halle mehr Helden, als der Scan kennt, gilt er als veraltet und läuft neu. Bei Fynkenflug stand nur Valen darin, zu sehen waren sieben.
+- **„Rate Us“** schließt er mit „Next Time“ und speichert davon kein Bild mehr.
+- **Windows 11** soll den Bot nicht mehr drosseln, wenn sein Fenster verdeckt ist. Ob das die langsamen Phasen waren, ist nur eine Vermutung.
+
 ### 2026-12-30, Claude von Fynkenflug: beschwören, bis die Wunschliste offen ist (Plan 25), und erster Lauf von `codes` (Plan 28)
 Status: offen
 
@@ -1808,6 +1819,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Um Hindernisse herum zu roten Rauten, beim Laufen kaum lesen, veralteten `helden_scan` erkennen, „Rate Us“ schließen | `tasks/story.py`, `tasks/heroes.py`, `guide/store.py`, `bot.py`, `vision.py`, `auto.py`, `play.py` | Test |
 | 30.12. | F | Auf Wunsch beschwören, bis die Wunschliste offen ist, danach sparen | `tasks/summon.py`, `config` | Bild, Test |
 | 30.12. | F | Unveränderte Textzeilen liest der Bot nicht noch einmal | `vision.py` | Bild, Test |
 | 30.12. | F | `geschenke` holt bei allen Helden der Halle in einem Besuch ab, Meldung der aufgehobenen Sanduhren richtig | `tasks/gifts.py`, `tasks/hourglass.py` | Bild, Test |

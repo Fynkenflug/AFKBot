@@ -41,7 +41,7 @@ SUMMONS = r"(\d+) Mal mit Einladungen beschworen"
 LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 ASCENDED = r"(\d+) Aufstiege geschafft"
-UNLOCKED = r"(\d+) neue Helden freigeschaltet"
+UNLOCKED = r"(\d+) neue Helden (?:freigeschaltet|entdeckt)"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
 CHESTS = r"(\d+) Truhen geöffnet"
@@ -253,7 +253,7 @@ class Game:
                 gained += step.count(pattern)
                 unlocked += step.count(UNLOCKED)
         if unlocked:
-            self.do("helden_scan", "neue Helden freigeschaltet sind")
+            self.do("helden_scan", "es neue Helden gibt")
             gained += unlocked
         self.strength += gained
         return gained

@@ -317,7 +317,7 @@ class Screen:
         confirm = self.find("Confirm", region=LOWER)
         if confirm is None:
             return None
-        cancel = self.find("Cancel", region=LOWER)
+        cancel = self.find("Cancel", "Next Time", region=LOWER)
         return Popup(
             text=self._message(confirm.y - 40),
             confirm=(confirm.x, confirm.y),
