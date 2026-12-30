@@ -123,6 +123,12 @@ class Device:
     def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int) -> None:
         self._adb("shell", "input", "swipe", *map(str, (x1, y1, x2, y2, ms)))
 
+    def type_text(self, text: str) -> None:
+        """Schreibt in das offene Eingabefeld. Nur Buchstaben und Ziffern, denn adb reicht den Text an eine Shell."""
+        if not re.fullmatch(r"[A-Za-z0-9]+", text):
+            raise ValueError(f"Nur Buchstaben und Ziffern sind erlaubt: {text!r}")
+        self._adb("shell", "input", "text", text)
+
     def back(self) -> None:
         self._adb("shell", "input", "keyevent", "4")
 

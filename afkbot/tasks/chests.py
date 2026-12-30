@@ -22,7 +22,7 @@ import numpy as np
 from ..bot import PRICE, Bot, PopupResult
 from ..errors import BotError
 from ..vision import Line, Popup, Screen, matches, normalize
-from . import lineup, stages
+from . import lineup, speed, stages
 from .story import (
     BATTLE_AREA,
     JOYSTICK,
@@ -1101,6 +1101,7 @@ class Hunt:
         elif close := screen.find("Tap to", contains=True):
             bot.tap(close, wait=2)
         elif stages.in_battle(screen):
+            speed.speed_up(bot, screen)
             bot.sleep(3)
         elif not self._start_battle(screen):
             self.waiting += 1

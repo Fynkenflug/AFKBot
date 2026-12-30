@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum, auto
 
+import cv2
 import numpy as np
 
 from ..bot import CENTER, COPY_POPUPS, NETWORK_POPUPS, Bot, PopupResult
@@ -15,7 +16,7 @@ from ..errors import BotError
 from ..guide import teams
 from ..guide.modes import STAGES
 from ..vision import LOWER, Line, Screen
-from . import lineup
+from . import lineup, speed
 
 log = logging.getLogger("afkbot")
 
@@ -25,6 +26,11 @@ MAX_CARDS = 12  # Seiten von Lernkarten vor einem Kampf
 BOTTOM_BAR = (0.0, 0.75, 1.0, 1.0)
 RIGHT = (0.75, 0.0, 1.0, 0.9)
 
+
+# Leuchtende Karte neben dem Hamster: Belohnungen für geschaffte Stages. Ein Tipp holt alle auf einmal ab
+# (Bilder vom 29. und 30.12.2026). Danach steht dort eine weiße Sprechblase wie "Reach 40 to Unlock".
+REWARD_CARD = (780, 510)
+CARD_AREA = (slice(465, 555), slice(690, 885))
 
 MAX_TEAMS = 2  # MarmeladenSoos: je Stage nur das Hauptteam und ein zweites
 TEAMS_LOST = "Hier geht es erst mit stärkeren Helden weiter"
@@ -169,6 +175,31 @@ def _open_afk_screen(bot: Bot) -> None:
     bot.open_battle_mode("AFK Stages", "AFK Stage")
     bot.need("Resonating Hall", region=(0.2, 0.88, 0.8, 1))
     bot.tap_point((550, 1080), "Resonating Hall", wait=2)  # evtl. Belohnungsfenster schließen
+    claim_card(bot)
+
+
+def card_glows(screen: Screen) -> bool:
+    """Die Karte ist kräftig gelb und orange, die Sprechblase weiß, sonst ist es dort dunkel."""
+    hue, saturation, value = cv2.split(cv2.cvtColor(screen.image[CARD_AREA], cv2.COLOR_BGR2HSV))
+    return bool(((hue < 32) & (saturation > 150) & (value > 200)).mean() > 0.4)
+
+
+def claim_card(bot: Bot) -> bool:
+    """Holt die Belohnungen für geschaffte AFK Stages ab. Die Seite der AFK Stages muss offen sein."""
+    if not card_glows(bot.glance()):
+        return False
+    if not bot.tap_point(REWARD_CARD, "Resonating Hall", wait=2):
+        return False
+    window = bot.wait_until(lambda s: s.find("claimed rewards from", "Rewards Obtained", contains=True), 6)
+    if window is None:
+        bot.save_debug("stage_belohnung")
+        bot.handle_popup()
+        return False
+    # "Tap to close" erscheint erst nach einem Moment.
+    if not bot.close_reward(timeout=8):
+        bot.back()
+    bot.note("Belohnungen für geschaffte AFK Stages abgeholt")
+    return True
 
 
 def _enter(bot: Bot, button: tuple[int, int]) -> None:
@@ -243,6 +274,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
                 return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
+            speed.speed_up(bot, screen, auto=_auto_running(screen))
             bot.sleep(5)
             continue
         if (cleared := _auto_end(bot, screen)) is not None:
@@ -475,5 +507,6 @@ def _fight(bot: Bot) -> Outcome:
             bot.save_debug("kampfende", screen)
             _leave_defeat(bot)
             return Outcome.LOST
+        speed.speed_up(bot, screen)
         bot.sleep(2)
     raise BotError("Der Kampf war nach 5 Minuten nicht vorbei.")

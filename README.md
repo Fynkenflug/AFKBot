@@ -27,7 +27,7 @@ Abbrechen geht jederzeit mit Strg+C.
 
 | Aufgabe | Was sie macht |
 |---|---|
-| `belohnungen` | AFK-Belohnungen und kostenlose Instant-AFK |
+| `belohnungen` | AFK-Belohnungen, Belohnungen für geschaffte AFK Stages und kostenlose Instant-AFK |
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `geschenke` | alle Symbole der Hauptansicht mit einem Geschenk öffnen und abholen, was kostenlos ist (nicht im Standardlauf) |
 | `freunde` | Freundschaftspunkte senden und empfangen |
@@ -39,7 +39,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |
 | `events` | sichtbare „Claim“-Knöpfe auf der Event-Startseite |
-| `leveln` | die fünf Haupthelden gemeinsam leveln („Level Up All“), danach einzeln |
+| `leveln` | neue Helden freischalten („Unlock“), die fünf Haupthelden gemeinsam leveln („Level Up All“), danach einzeln |
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen und ihre Bilder für die Aufstellung merken, nur auf eurem PC (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
@@ -56,6 +56,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht (nur einzeln, nicht in `spielen.bat`) |
 | `saison_stages` | Saison-Stages |
 | `grafik` | Grafik im Spiel auf sparsam stellen: 30 Bilder je Sekunde, „Balanced“ und „Energy Saver“ (nicht im Standardlauf). Mit `automatisch = true` unter `[grafik]` macht der Bot das am Anfang einmal von selbst |
+| `codes` | veröffentlichte Promo-Codes auf drei festen Webseiten suchen und im Spiel einlösen, höchstens fünf am Tag und jeden nur einmal (`codes.json`). Eigene Codes stehen unter `[codes]` in `eigene-config.toml`. Mit `automatisch = true` auch in `spielen.bat` (nicht im Standardlauf) |
 
 Was im Spiel noch nicht freigeschaltet ist, überspringt der Bot. Im Bericht steht dann ⏭️.
 
@@ -84,6 +85,7 @@ Die Sanduhr neben der Truhe lohnt sich am meisten kurz vor dem Tageswechsel, wei
 
 So hilft sich der Bot selbst:
 
+- Im Kampf schaltet er die höchste freigeschaltete Geschwindigkeit ein (x2 oder x4).
 - Fehlgeschlagene Aufgaben versucht er am Ende noch einmal.
 - Bricht die Verbindung zu BlueStacks ab, verbindet er sich bis zu zweimal neu und macht bei der offenen Aufgabe weiter.
 - Nach vier Fehlern hintereinander oder nach `max_stunden` hört er auf und berichtet das.

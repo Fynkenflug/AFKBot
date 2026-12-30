@@ -41,6 +41,7 @@ SUMMONS = r"(\d+) Mal mit Einladungen beschworen"
 LEVELS = r"(\d+) Levelschritte"
 STAGES = r"(\d+) Stages geschafft"
 ASCENDED = r"(\d+) Aufstiege geschafft"
+UNLOCKED = r"(\d+) neue Helden freigeschaltet"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
 CHESTS = r"(\d+) Truhen geöffnet"
@@ -138,6 +139,7 @@ class Game:
     offline: int = 0
     stage_missing: int = 0  # so viele AFK Stages braucht die Story noch
     loot: bool = True  # seit dem letzten Leveln kam neues Material dazu
+    extra: tuple[str, ...] = ()  # weitere Aufgaben für jeden Tag, zum Beispiel "codes"
     chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
     chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
@@ -218,7 +220,7 @@ class Game:
         self.free_done.clear()
         self.lost_with.clear()
         self.stage_missing = 0  # einmal am Tag nachsehen, falls er sich verzählt hat
-        self._collect(FIRST, why)
+        self._collect((*self.extra, *FIRST), why)
 
     def _collect(self, names: tuple[str, ...], why: str) -> None:
         """Holt ab, was bereitliegt, beschwört und macht die Helden damit stärker."""
@@ -245,10 +247,14 @@ class Game:
         if not self.loot:
             return 0
         self.loot = False
-        gained = 0
+        gained = unlocked = 0
         for name, pattern in (("leveln", LEVELS), ("ausruestung", EQUIPPED)):
             if self._may(name) and (step := self.do(name, why)):
                 gained += step.count(pattern)
+                unlocked += step.count(UNLOCKED)
+        if unlocked:
+            self.do("helden_scan", "neue Helden freigeschaltet sind")
+            gained += unlocked
         self.strength += gained
         return gained
 
@@ -503,6 +509,7 @@ def run(
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.time,
     chest_limit: float = 0,
+    extra: tuple[str, ...] = (),
 ) -> Path:
     """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt. chest_limit: Minuten für Truhen, 0 = egal."""
     path, state = root / FILE, root / STATE
@@ -512,6 +519,7 @@ def run(
         clock,
         ranks=lambda: ranks.lines(root),
         chest_limit=chest_limit or float("inf"),
+        extra=extra,
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,
         today=today,

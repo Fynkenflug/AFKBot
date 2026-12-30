@@ -64,6 +64,7 @@ def play_alone(config: dict) -> None:
             config["spielen"]["max_minuten"],
             scan_days=config["guide"]["scan_tage"],
             chest_limit=limit,
+            extra=("codes",) if config["codes"]["automatisch"] else (),
             notify=lambda text, files: discord.notify(ROOT, text, files if with_pictures else []),
         )
     finally:

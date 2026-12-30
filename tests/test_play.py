@@ -422,3 +422,25 @@ def test_report_shows_the_ranks():
     text = play.report(game)
     assert "Platz Arena: Adept I (Stand 28.12.)" in text
     assert "Platz Arena" in play.summary(text)
+
+
+def test_new_heroes_are_scanned_at_once(script, monkeypatch):
+    prepare, run, done = script
+    prepare(story=[1, 0])
+
+    def level(bot):
+        if "leveln" not in done:
+            bot.note("2 neue Helden freigeschaltet")
+        done.append("leveln")
+
+    monkeypatch.setitem(TASKS, "leveln", ("leveln", level))
+    run()
+    assert done[done.index("ausruestung") + 1] == "helden_scan"
+
+
+def test_codes_run_once_a_day_when_wanted(script, monkeypatch):
+    prepare, run, done = script
+    prepare()
+    monkeypatch.setitem(TASKS, "codes", ("codes", lambda _bot: done.append("codes")))
+    run(extra=("codes",))
+    assert done[0] == "codes" and done.count("codes") == 1

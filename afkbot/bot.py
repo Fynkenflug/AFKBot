@@ -97,6 +97,7 @@ class Bot:
         self.picture: Path | None = None  # Bild zu einer Bitte um Hilfe
         self.stay = False  # am Ende des Laufs nicht zur Hauptansicht, hier spielt ein Mensch weiter
         self.done: set[str] = set()  # Aufgaben, die in diesem Lauf schon geklappt haben
+        self.speed_failed: set[tuple[tuple[int, int], bool]] = set()  # siehe tasks/speed.py
         self.sleep = sleep
         self.clock = clock
 

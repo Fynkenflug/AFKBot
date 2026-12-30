@@ -54,6 +54,12 @@ def hero_names(root: Path, fetch=None, now=time.time) -> list[str]:
     return names
 
 
+def forget_scan(root: Path) -> None:
+    """Die Helden bleiben bekannt, aber der Scan gilt als veraltet und läuft beim nächsten Mal neu."""
+    if data := load_roster(root):
+        write_json(root / ROSTER_FILE, data | {"gescannt": 0})
+
+
 def load_roster(root: Path) -> dict:
     """Ergebnis des letzten Scans oder ein leeres dict."""
     data = _read_json(root / ROSTER_FILE)

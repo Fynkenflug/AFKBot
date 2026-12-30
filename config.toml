@@ -13,7 +13,7 @@ paket = "com.farlightgames.igame.gp"
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, nebenquests, sanduhr, grafik
+#          beschwoeren, story, nebenquests, sanduhr, grafik, codes
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -50,6 +50,15 @@ anfragen_pro_tag = 3
 # true: Der Bot stellt die Grafik im Spiel am Anfang einmal auf sparsam (30 Bilder je Sekunde, "Balanced",
 # "Energy Saver"). Danach lässt er sie in Ruhe. Sofort geht es mit "starten.bat grafik".
 automatisch = false
+
+[codes]
+# true: spielen.bat sucht einmal am Tag nach neuen Promo-Codes und löst sie im Spiel ein.
+# Sofort geht es mit "starten.bat codes".
+automatisch = false
+# true: auf drei fest eingetragenen Webseiten suchen. false: nur die eigenen Codes unten.
+suchen = true
+# Eigene Codes, zum Beispiel ["CHRISTMAS2026"]. Jeder wird nur einmal versucht.
+eigene = []
 
 [dream_realm]
 max_kaempfe = 7

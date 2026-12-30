@@ -27,6 +27,7 @@ DEFAULTS: dict[str, dict] = {
     "team": {"automatisch": True},
     "grafik": {"automatisch": False},
     "freunde": {"anfragen": False, "anfragen_pro_tag": 3},
+    "codes": {"automatisch": False, "suchen": True, "eigene": []},
     "dream_realm": {"max_kaempfe": 7},
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},

@@ -9,7 +9,7 @@ from .. import ranks
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BOTTOM, LOWER, Line, Screen
-from . import lineup, stages
+from . import lineup, speed, stages
 
 log = logging.getLogger("afkbot")
 
@@ -68,7 +68,8 @@ def run(bot: Bot) -> None:
         elif bot.clock() - last_seen > UNKNOWN_SECONDS:
             raise BotError("Dream Realm: kein bekannter Knopf mehr zu sehen.")
         else:
-            bot.sleep(3)  # Kampf läuft, nichts antippen
+            speed.speed_up(bot, screen)
+            bot.sleep(3)  # Kampf läuft, sonst nichts antippen
     else:
         raise BotError("Dream Realm wurde nach 20 Minuten nicht fertig.")
     bot.note(f"{fights} Kämpfe")

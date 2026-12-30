@@ -104,3 +104,13 @@ def test_inputs(adb):
     assert phone.game_running()
     answers["pidof"] = b""
     assert not phone.game_running()
+
+
+def test_only_plain_text_reaches_the_shell(adb):
+    config, _, calls = adb
+    connected = Device.connect(config)
+    connected.type_text("CHRISTMAS2026")
+    assert calls[-1][-3:] == ["input", "text", "CHRISTMAS2026"]
+    for text in ("", "a b", "x;reboot", "$(id)", "Ä"):
+        with pytest.raises(ValueError):
+            connected.type_text(text)

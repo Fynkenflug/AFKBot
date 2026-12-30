@@ -19,7 +19,7 @@ from ..errors import BotError, NotAvailable
 from ..guide.modes import STAGES
 from ..invest import TEAM_SIZE
 from ..vision import Line, Popup, Screen, matches
-from . import journal, lineup, stages
+from . import journal, lineup, speed, stages
 from .journal import TELEPORT_QUESTION
 
 log = logging.getLogger("afkbot")
@@ -169,6 +169,7 @@ class Story:
         if screen.is_overview():
             return False
         if stages.in_battle(screen):
+            speed.speed_up(self.bot, screen)
             self.bot.sleep(4)
             return True
         if stages.is_defeat(screen):

@@ -23,7 +23,7 @@ from ..guide.web import GuideError
 from ..invest import ASCENSIONS
 from ..vision import Line
 from . import portraits
-from .heroes import HALL_LABELS, first_hero, open_hall
+from .heroes import HALL_LABELS, first_hero, open_hall, unlock_heroes
 
 log = logging.getLogger("afkbot")
 
@@ -180,6 +180,7 @@ def scan(bot: Bot) -> None:
     except GuideError as error:
         raise BotError(f"Ohne Heldenliste kein Scan: {error}") from error
     open_hall(bot)
+    unlock_heroes(bot)
     if not bot.tap_point(first_hero(bot.look()), *HALL_LABELS, wait=4):
         raise BotError("Die Resonating Hall sieht anders aus als erwartet.")
     heroes, complete = _collect(bot, names)

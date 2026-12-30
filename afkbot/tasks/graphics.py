@@ -58,6 +58,13 @@ def once(bot: Bot) -> None:
 
 
 def _open(bot: Bot) -> None:
+    open_settings(bot, "Graphics")
+    if not bot.wait_for("Frame Rate Cap", contains=True):
+        raise BotError("Die Grafikeinstellungen haben sich nicht geöffnet")
+
+
+def open_settings(bot: Bot, name: str) -> None:
+    """Öffnet über das eigene Profil die Einstellungen und dort den Reiter name."""
     bot.goto_overview()
     # Daneben steht "1st Purchase", deshalb zählt ein Preisschild nur dicht am eigenen Bild.
     if not bot.tap_point(AVATAR, "Battle Modes", wait=3, sideways=100):
@@ -68,12 +75,11 @@ def _open(bot: Bot) -> None:
     bot.tap((gear.x, gear.y - GEAR_ABOVE), wait=3)
     # Der erste Reiter kann die Kontoseite sein. look() ginge dort zurück. Hier wird nur der Reiter angetippt.
     for _ in range(5):
-        if tab := bot._look().find("Graphics", region=TABS):
+        if tab := bot._look().find(name, region=TABS):
             bot.tap(tab, wait=2)
-            break
+            return
         bot.sleep(1)
-    if not bot.wait_for("Frame Rate Cap", contains=True):
-        raise BotError("Die Grafikeinstellungen haben sich nicht geöffnet")
+    raise BotError(f"Der Reiter '{name}' fehlt in den Einstellungen")
 
 
 def _value(screen: Screen, name: str) -> Line | None:

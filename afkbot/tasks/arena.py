@@ -10,7 +10,7 @@ from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..guide.modes import ARENA
 from ..vision import HEIGHT, LOWER, WIDTH, Line, Screen, green_blobs
-from . import lineup
+from . import lineup, speed
 from .dream_realm import no_attempts_left
 
 log = logging.getLogger("afkbot")
@@ -121,5 +121,6 @@ def _fight(bot: Bot) -> str | None:
         if skip := screen.find("Skip"):
             bot.tap(skip, wait=2)
         else:
+            speed.speed_up(bot, screen)
             bot.sleep(2)
     raise BotError("Der Arena-Kampf wurde nicht fertig.")

@@ -11,7 +11,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BAR, LOWER, Screen
-from . import friend_requests, hourglass
+from . import friend_requests, hourglass, stages
 
 log = logging.getLogger("afkbot")
 
@@ -78,6 +78,7 @@ def _collect_chest(bot: Bot) -> bool:
 
 def afk_rewards(bot: Bot) -> None:
     hourglass.open_afk_screen(bot)
+    stages.claim_card(bot)
     if _collect_chest(bot):
         bot.note("AFK-Belohnungen abgeholt")
     else:

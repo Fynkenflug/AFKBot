@@ -16,6 +16,7 @@ import numpy as np
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
+from ..guide import store
 from ..vision import LOWER, Line, Screen
 from . import hands
 
@@ -35,12 +36,67 @@ COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
 CLASS_AREA = (216, 520, 900, 1536)  # alle sechs Klassen, Support und Rogue stehen ganz oben
 CHEST_AREA = (320, 1660, 960, 1760)  # Ausrüstungskisten unten in der Leiste
 MAX_CHESTS = 8
+MAX_UNLOCKS = 20
 
 
 def open_hall(bot: Bot) -> None:
     bot.open_from_overview(HALL, "Resonating Hall", label="Resonating")
     if not bot.wait_until(lambda s: s.find(*HALL_LABELS)):
         raise BotError("Die Resonating Hall hat sich nicht geöffnet.")
+
+
+def locked_heroes(screen: Screen) -> list[Line]:
+    """Neue Helden stehen unter "Resonance Heroes" und tragen "Unlock" statt eines Levels."""
+    title = screen.find("Resonance Heroes", contains=True)
+    if title is None:
+        return []
+    found = [ln for ln in screen.find_all("Unlock") if ln.y > title.y + 100]
+    return sorted(found, key=lambda ln: (ln.y, ln.x))
+
+
+def unlock_heroes(bot: Bot) -> int:
+    """Schaltet neue Helden frei (Plan 32). Die Halle muss offen sein.
+
+    Ein Tipp auf den Helden genügt. Danach kommen "Treasure Obtained" mit "Tap to close" und das große
+    Heldenbild mit "Tap to continue" (Bilder vom 30.12.2026). Kommt etwas anderes, hört er auf.
+    """
+    done = 0
+    for _ in range(MAX_UNLOCKS):
+        before = locked_heroes(bot.look())
+        if not before or not bot.tap_point((before[0].x, before[0].y - 70), "Resonance Heroes", wait=3):
+            break
+        if not _close_new_hero(bot):
+            bot.save_debug("held_freischalten")
+            bot.note("Ein neuer Held ließ sich nicht freischalten, Bild siehe Ordner debug")
+            if bot.handle_popup() is PopupResult.NONE and not bot.look().find(*HALL_LABELS):
+                bot.back(wait=2)
+            if not bot.look().find(*HALL_LABELS):
+                open_hall(bot)
+            break
+        done += 1
+    if done:
+        store.forget_scan(bot.data_dir)  # der alte helden_scan kennt sie nicht
+        bot.note(f"{done} neue Helden freigeschaltet")
+    return done
+
+
+def _close_new_hero(bot: Bot) -> bool:
+    """Schließt die Bilder nach dem Freischalten. True: Es kam mindestens eins, und die Halle ist wieder da."""
+    shown = 0
+    for _ in range(8):
+        screen = bot.look()
+        if hit := screen.find("Tap to close", "Tap to continue", contains=True):
+            shown += 1
+            bot.tap(hit, wait=2.5)
+        elif screen.popup():
+            return False
+        elif screen.find(*HALL_LABELS):
+            # Direkt nach dem Tipp kann die Halle noch kurz zu sehen sein.
+            if shown or bot.wait_for("Tap to", contains=True, timeout=4) is None:
+                return shown > 0
+        else:
+            bot.sleep(1.5)  # Zwischenbild, der Hinweis zum Weitertippen fehlt noch
+    return False
 
 
 def first_hero(screen: Screen) -> tuple[int, int]:
@@ -66,6 +122,7 @@ def _level_button(screen: Screen) -> Line | None:
 
 def level_up(bot: Bot) -> None:
     open_hall(bot)
+    unlock_heroes(bot)
     if bot.wait_until(_level_button, timeout=6) is None:
         if main_heroes(bot.look()):
             _level_main_heroes(bot)

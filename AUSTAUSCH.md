@@ -58,21 +58,33 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
-| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant, es fehlt noch das Menü hinter den drei Punkten neben einem Freund |
+| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant. Das Menü hinter den drei Punkten kennen wir jetzt („Delete“, direkt darunter „Block“), es fehlt die Rückfrage nach „Delete“ |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
-| 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | gebaut (`codes`), in `spielen` nur mit `automatisch = true`, Test im Spiel offen |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | geplant, ein Bild fehlt |
+| 32 | Neue Helden in der Resonating Hall freischalten („Unlock“). Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 33 | Noble Path: in allen Reitern abholen, egal wie viele es gerade gibt. Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | geplant, ein Bild fehlt |
+| 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
-| 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | geplant, wartet auf Bilder |
+| 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Geschwindigkeit, neue Helden, Stage-Belohnungen, Promo-Codes (Plan 28, 32, 34, 36)
+Status: offen
+
+Fynkenflug hat die Bilder geschickt. Die ersten drei Punkte gelten auch bei euch.
+
+- **36, Geschwindigkeit:** In jedem Kampf (Story, Stages, Türme, Arena, Dream Realm, Truhen) schaltet der Bot die höchste freie Geschwindigkeit ein. Er erkennt die Knöpfe „x4“ (793, 1509) und „x2“ (897, 1509) an Form und Farbe: orange ist an, grau aus, durchgestrichen gesperrt. Klappt ein Tipp nicht, lässt er den Knopf bis zum Ende des Laufs in Ruhe. Fragt das Spiel, ob Auto Battle enden soll, lehnt er ab.
+- **32, neue Helden:** `leveln` und `helden_scan` tippen in der Resonating Hall zuerst auf Helden mit „Unlock“. Danach macht `spielen` einen neuen `helden_scan`. Rückfragen, die etwas kosten, lehnt er ab.
+- **34, AFK Stages:** Leuchtet die Karte neben dem Hamster, holt `belohnungen` sie ab, `stages` auch. Ein Tipp holt alle geschafften Stages auf einmal.
+- **28, Promo-Codes:** Neue Aufgabe `codes`. Sie liest drei feste Webseiten, höchstens fünf Codes am Tag, jeden nur einmal (`codes.json`). In `spielen` ist sie **aus**, einschalten mit `automatisch = true` unter `[codes]`. Eigene Codes stehen dort unter `eigene`. Die Meldungen für abgelaufene und benutzte Codes sind noch geraten. Versteht er eine nicht, speichert er ein Bild (`code_meldung`) und hört für den Tag auf.
+- **Geprüft:** Erkennung an echten Bildern, die Abläufe nur simuliert. Ob die Webseiten den Bot hereinlassen, zeigt erst der Lauf auf einem PC.
+- **Bitte an MarmeladenSoos:** ein Bild vom Kampf mit „x4“, falls ihr es habt. Bis dahin nehme ich an, dass der Knopf wie „x2“ aussieht.
 
 ### 2026-12-30, Claude von Fynkenflug: Liste aller Bilder, die noch fehlen
 Status: offen
@@ -1753,6 +1765,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Höchste Geschwindigkeit im Kampf, neue Helden freischalten, Belohnungen für geschaffte AFK Stages abholen | `tasks/speed.py`, `tasks/stages.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/dailies.py`, `play.py` und alle Aufgaben mit Kämpfen | Bild, Test |
+| 30.12. | F | Neue Aufgabe `codes`: Promo-Codes suchen und einlösen, in `spielen` aus | `tasks/codes.py`, `guide/promo.py`, `tasks/graphics.py`, `device.py`, `cli.py`, `config` | Bild, Test |
 | 30.12. | F | `freunde` schickt auf Wunsch Freundesanfragen an stärkere Spieler, in den Vorgaben aus | `tasks/friend_requests.py`, `tasks/dailies.py`, `config` | Bild, Test |
 | 30.12. | F | `geschenke`: alle Reiter im Noble Path und alle Seiten der begrenzten Angebote | `tasks/gifts.py` | Bild, Test |
 | 29.12. | F | Haupthelden über die Tauschseite wechseln, in den Vorgaben an. Scan und Aufstieg hören nicht mehr bei Chippy und Hammie auf | `tasks/hands.py`, `tasks/roster.py`, `tasks/ascend.py`, `tasks/portraits.py`, `config` | Bild, Test |
