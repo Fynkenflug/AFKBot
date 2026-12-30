@@ -35,6 +35,7 @@ def put(image, icon, x, y):
 @pytest.fixture
 def tavern(game, monkeypatch):
     game.stock, game.summoned, game.cost_icon, game.tab = 14, [], letter, 609
+    game.opens_after = 0  # so viele Beschwörungen, bis das Schloss an der Wunschliste weg ist
     game.hidden = 0  # so oft verdeckt nach dem Beschwören ein Hinweis den Vorrat
     game.costs = {1: "1", 10: "10"}
     game.screens["overview"]["actions"][(310, 1830)] = "house"
@@ -66,6 +67,10 @@ def tavern(game, monkeypatch):
             for x in (215, 755):
                 put(image, game.cost_icon((28, 20)), x, 1604)
             cv2.circle(image, (game.tab, 1755), 95, (60, 210, 40), 8)
+            if sum(game.summoned) < game.opens_after:
+                rows = [[int(b) for b in f"{int(r, 16):0{summon.LOCK_WIDTH}b}"] for r in summon.LOCK.split()]
+                x, y = summon.LOCK_AT
+                image[y : y + len(rows), x : x + len(rows[0])][np.array(rows) > 0] = 158
         return image
 
     def read(image):
@@ -206,3 +211,38 @@ def test_supplement_with_diamonds_is_never_tapped(tavern, tmp_path):
     for tens in (True, False):
         run(tavern, tmp_path, pro_tag=10, nur_zehner=tens)
     assert 10 not in tavern.summoned
+
+
+UNTIL = {"probelauf": True, "bis_wunschliste": True, "pro_tag": 0}
+
+
+def test_summons_only_until_the_wish_list_opens(tavern, tmp_path):
+    tavern.stock, tavern.opens_after = 77, 30
+    tavern.add("list", [("Wish List", 200, 80)])
+    tavern.screens["tavern"]["actions"][(880, 135)] = "list"
+    notes = run(tavern, tmp_path, **UNTIL)
+    assert (tavern.summoned, tavern.stock) == ([10, 10, 10], 47)
+    assert notes == [
+        "30 Mal mit Einladungen beschworen",
+        "Die Wunschliste ist offen, hebe 47 Einladungen dafür auf",
+    ]
+    assert len(list((tmp_path / "debug").glob("*_wunschliste.png"))) == 1
+    taps = [t for t in tavern.taps if t[0] == "list"]
+    run(tavern, tmp_path, **UNTIL)
+    assert tavern.summoned == [10, 10, 10] and taps == []
+    assert len(list((tmp_path / "debug").glob("*_wunschliste.png"))) == 1
+
+
+def test_locked_wish_list_with_few_invitations(tavern, tmp_path):
+    tavern.stock, tavern.opens_after = 12, 30
+    assert run(tavern, tmp_path, **UNTIL) == ["10 Mal mit Einladungen beschworen"]
+    assert run(tavern, tmp_path, **UNTIL) == ["Erst 2 von 10 Einladungen, spare weiter"]
+    assert tavern.summoned == [10]
+
+
+def test_nothing_without_a_readable_wish_list(tavern, tmp_path):
+    tavern.opens_after = 30
+    tavern.screens["tavern"]["texts"] = [t for t in TAVERN if t[0] != "Wish List"]
+    with pytest.raises(BotError, match="Wish List"):
+        run(tavern, tmp_path, **UNTIL)
+    assert tavern.summoned == []

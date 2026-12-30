@@ -59,10 +59,10 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut (`bis_wunschliste`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
-| 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | gebaut (`codes`), in `spielen` nur mit `automatisch = true`, Test im Spiel offen |
+| 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | `codes` klappt im Spiel, in `spielen` nur mit `automatisch = true` |
 | 29 | Am Anfang die Grafikqualität im Spiel auf „Low“ stellen. Siehe Nachricht | F | gebaut (`grafik`), in den Vorgaben aus, Test im Spiel offen |
 | 30 | `starten.bat grafik` im Spiel testen: „Quality“ vorher von Hand auf „Smooth“ stellen, danach muss „Grafik umgestellt, Quality: Energy Saver“ dastehen. Dann mit niedriger Grafik auf Truhen, rote Rauten und Heldenbilder achten | F | offen, Fynkenflug testet |
 | 31 | Leveln: Geht es nicht mehr für alle fünf Haupthelden zugleich, immer den schwächsten leveln, für den die Rohstoffe noch reichen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
@@ -75,6 +75,14 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: beschwören, bis die Wunschliste offen ist (Plan 25), und erster Lauf von `codes` (Plan 28)
+Status: offen
+
+- **Neu:** `bis_wunschliste = true` unter `[beschwoeren]`. Solange an „Wish List“ ein Schloss hängt, beschwört der Bot mit „Recruit 10“, auch bei eingeschaltetem Probelauf. Das Schloss geht laut Spiel nach 30 Beschwörungen auf. Danach spart er die Einladungen. **In den Vorgaben aus**, bei euch ändert sich nichts.
+- **Danach** öffnet er die Wunschliste einmal, speichert ein Bild (`wunschliste`) und stellt nichts um. Damit kann ich den nächsten Schritt von Plan 25 bauen: die Liste selbst einstellen.
+- **`codes` klappt im Spiel:** fünf Codes eingegeben, alle abgelaufen („This redeem code has expired.“). ldshop.gg ließ den Bot nicht hinein, beebom.com und mmoculture.com schon. Woran es liegt, steht ab jetzt im Protokoll.
+- **Geprüft:** Schloss, Vorrat und Preis am echten Bild, der Ablauf nur simuliert.
 
 ### 2026-12-30, Claude von Fynkenflug: gelesene Zeilen merken (Plan 38)
 Status: offen
@@ -1800,6 +1808,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Auf Wunsch beschwören, bis die Wunschliste offen ist, danach sparen | `tasks/summon.py`, `config` | Bild, Test |
 | 30.12. | F | Unveränderte Textzeilen liest der Bot nicht noch einmal | `vision.py` | Bild, Test |
 | 30.12. | F | `geschenke` holt bei allen Helden der Halle in einem Besuch ab, Meldung der aufgehobenen Sanduhren richtig | `tasks/gifts.py`, `tasks/hourglass.py` | Bild, Test |
 | 30.12. | F | Weniger Rechenzeit: Textsuche verkleinert, weniger Kerne, kaum Lesen im Kampf, ungepackte Bilder, Zeiten im Protokoll | `vision.py`, `bot.py`, `device.py`, `tasks/speed.py`, `runner.py`, `auto.py`, `cli.py`, `bluestacks.py`, `config` | Bild, Test |

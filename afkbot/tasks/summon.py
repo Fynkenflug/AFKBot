@@ -4,12 +4,17 @@ Vor jedem Tipp prüft der Bot am Bild: Der Reiter "All-Hero" ist gewählt, unter
 dieselbe Einladung wie oben in der Leiste, und die Zahl darunter ist durch den Vorrat gedeckt.
 Ist etwas davon nicht sicher zu erkennen, beschwört er nicht. Jede Rückfrage lehnt er ab.
 Alle Positionen stammen aus dem echten Spiel vom 23.12.2026.
+
+Mit bis_wunschliste = true beschwört er, solange an "Wish List" oben rechts ein Schloss hängt, auch wenn der
+Probelauf an ist. Das Schloss verschwindet nach 30 Beschwörungen (Hinweis im Spiel, 30.12.2026). Dann hört er
+auf und hebt die restlichen Einladungen auf, bis die Wunschliste eingestellt ist (Plan 25).
 """
 
 from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -36,6 +41,15 @@ COSTS = {
     10: ((740, 1588, 802, 1640), (790, 1590, 840, 1638)),
 }
 SAME_ICON = 0.75  # echte Einladung 0,87 bis 0,94, Diamant und andere Symbole unter 0,4
+# Schloss an "Wish List", je Zeile 33 Punkte, oben links bei LOCK_AT
+LOCK = """
+000000000 000000000 000000000 000000000 0000fe000 0003ff000 0007ff800 000fcfc00 000f83e00 000f83e00 000f03e00 000f03e00 000f03e00 000f83e00 007ffff80 00fffffe0 00fffffe0 00ffcfff0 00ff83ff0 00ff83ff0 00ff83ff0 00ff87ff0 00ffc7ff0 00ffc7ff0 00ffc7ff0 00ff83fe0 007f87f80 001ffff00 000fffc00 0003ff800 0001fe000 00007c000 000030000 000000000 000000000 000000003
+"""
+LOCK_WIDTH = 33
+LOCK_AT = (895, 86)
+LOCK_MATCH = 0.8
+WISH_LIST = (0.7, 0.08, 1.0, 0.12)
+WISH_PICTURE = "wunschliste"
 MAX_STEPS = 15
 NO_LIMIT = 10_000  # mehr Einladungen liest der Bot ohnehin nicht
 
@@ -53,7 +67,9 @@ def run(bot: Bot) -> None:
         return
     _open_tavern(bot)
     try:
-        if config["probelauf"]:
+        if config["bis_wunschliste"]:
+            _until_wish_list(bot, done, left)
+        elif config["probelauf"]:
             screen, stock = _check(bot)
             amount = _amount(left, stock, tens)
             if amount == 0:
@@ -68,11 +84,55 @@ def run(bot: Bot) -> None:
         bot.goto_overview()
 
 
-def _summon(bot: Bot, done: int, left: int, tens: bool) -> None:
+def wish_list_locked(screen: Screen) -> bool:
+    """Hängt sicher ein Schloss an "Wish List"? Im Zweifel nein, dann beschwört er nicht."""
+    if not screen.find("Wish List", region=WISH_LIST):
+        return False
+    shape = np.array([[int(b) for b in f"{int(r, 16):0{LOCK_WIDTH}b}"] for r in LOCK.split()], np.uint8) * 255
+    (x, y), (height, width) = LOCK_AT, shape.shape
+    area = screen.image[y - 4 : y + height + 4, x - 4 : x + width + 4].min(axis=2)
+    if area.std() < 1:
+        return False
+    return float(cv2.matchTemplate(area, shape, cv2.TM_CCOEFF_NORMED).max()) >= LOCK_MATCH
+
+
+def _until_wish_list(bot: Bot, done: int, left: int) -> None:
+    """Nur mit "Recruit 10", denn das bringt sicher einen Helden ab A-Level."""
+    screen, stock = _check(bot, wanted=False)
+    if wish_list_locked(screen):
+        if stock == 0:
+            raise NotAvailable("Keine Einladungen vorhanden")
+        _summon(bot, done, left, tens=True, go_on=wish_list_locked)
+        screen, stock = _check(bot, wanted=False)
+        if wish_list_locked(screen):
+            return
+    if not screen.find("Wish List", region=WISH_LIST):
+        bot.save_debug("beschwoeren", screen)
+        raise BotError("'Wish List' ist nicht zu lesen, beschwöre nichts. Bild siehe Ordner debug.")
+    bot.note(f"Die Wunschliste ist offen, hebe {stock} Einladungen dafür auf")
+    _show_wish_list(bot, screen)
+
+
+def _show_wish_list(bot: Bot, screen: Screen) -> None:
+    """Öffnet die Wunschliste einmal für ein Bild und stellt nichts um. Das Bild fehlt noch für Plan 25."""
+    if list(bot.debug_dir.glob(f"*_{WISH_PICTURE}.png")):
+        return
+    hit = screen.find("Wish List", region=WISH_LIST)
+    if hit and not bot.price_near(screen, (hit.x, hit.y)):
+        bot.tap((hit.x, hit.y - 55), wait=3)
+        bot.save_debug(WISH_PICTURE)
+
+
+def _summon(
+    bot: Bot, done: int, left: int, tens: bool, go_on: Callable[[Screen], bool] = lambda _screen: True
+) -> None:
+    """go_on: schaut vor jeder Beschwörung auf das Fenster. False: Es ist genug."""
     used = 0
     try:
         while left > used:
             screen, stock = _check(bot, wanted=used == 0)
+            if not go_on(screen):
+                break
             amount = _amount(left - used, stock, tens)
             if amount == 0:
                 if not used:

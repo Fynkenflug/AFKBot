@@ -33,7 +33,7 @@ DEFAULTS: dict[str, dict] = {
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},
     "aufstieg": {"automatisch": True},
-    "beschwoeren": {"probelauf": True, "pro_tag": 0, "nur_zehner": False},
+    "beschwoeren": {"probelauf": True, "bis_wunschliste": False, "pro_tag": 0, "nur_zehner": False},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
     "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},

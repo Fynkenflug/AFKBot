@@ -90,8 +90,8 @@ def find(load: Callable[[str], str] = download) -> list[str]:
     for url in SITES:
         try:
             good, old = parse(load(url))
-        except GuideError:
-            log.warning("Codes: %s ist nicht erreichbar.", url)
+        except GuideError as error:
+            log.warning("Codes: %s ist nicht erreichbar: %s", url.split("/")[2], error.__cause__ or error)
             continue
         reached += 1
         log.info("Codes: %d auf %s", len(good), url.split("/")[2])

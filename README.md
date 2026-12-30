@@ -51,7 +51,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `tuerme` | Legend Trial: in jedem offenen Turm das beste Team der Fraktion aufstellen und hochkämpfen. Doppelklick auf `tuerme.bat`, auch in `spielen.bat` enthalten |
 | `nebenquests` | Side Quests und Town Quests aus dem Questbuch spielen, danach wieder die Hauptquest verfolgen. Doppelklick auf `nebenquests.bat`. Nicht in `spielen.bat` enthalten |
 | `truhen` | Truhen auf der Karte suchen, mit dem Schuh hinlaufen und sie öffnen. Erst die goldenen, dann die braunen mit Boss. Doppelklick auf `truhen.bat` (nicht im Standardlauf). In `spielen.bat` als Allerletztes enthalten |
-| `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf) |
+| `beschwoeren` | mit allen vorhandenen Einladungen beschwören, nie mit Diamanten. Ein Tageslimit ist mit `pro_tag` möglich. In den Vorgaben nur ein Probelauf (nicht im Standardlauf). Mit `bis_wunschliste = true` beschwört er, bis die Wunschliste offen ist, und spart danach |
 | `story` | Story weiterspielen: hinlaufen, Gespräche überspringen, freie Plätze im Team auffüllen, kämpfen. Hält bei Rätseln an (nicht im Standardlauf). Doppelklick auf `story.bat` |
 | `stages` | AFK Stages (nicht im Standardlauf) |
 | `stages_empfohlen` | AFK Stages mit empfohlenen Aufstellungen aus „Records“ versuchen, wenn das eigene Team nicht reicht (nur einzeln, nicht in `spielen.bat`) |

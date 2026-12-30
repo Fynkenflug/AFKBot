@@ -2,8 +2,8 @@
 
 Der Weg: eigenes Profil, "Settings", Reiter "Others", "Redeem Code" (Bilder vom 30.12.2026). Der Bot meldet
 sich nirgends an und gibt keine Spieler-ID ein. Jeden Code versucht er nur einmal, das Ergebnis steht in
-codes.json. Die Meldungen für abgelaufene oder benutzte Codes haben wir noch nicht gesehen: Versteht er eine
-nicht, speichert er ein Bild und hört für den Tag auf.
+codes.json. Bei abgelaufenen steht dort "This redeem code has expired.", die Meldung für benutzte haben wir noch
+nicht gesehen. Versteht er eine nicht, speichert er ein Bild und hört für den Tag auf.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ QUESTION = "Please enter a redeem code"
 FIELD = (0.0, 0.47, 0.85, 0.52)
 KEYBOARD_LINE = (0.0, 0.95, 1.0, 1.0)  # das Eingabefeld von Android ganz unten, daneben "OK"
 REDEEMED, UNCLEAR = "eingelöst", "unklar"
-# Vermutete Meldungen, noch nicht im Spiel gesehen
+# Die erste ist aus dem Spiel, die anderen sind vermutet
 ANSWERS = (
     ("abgelaufen", re.compile(r"expired", re.I)),
     ("schon benutzt", re.compile(r"already|redeemed|been used|claimed", re.I)),
