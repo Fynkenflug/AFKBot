@@ -108,3 +108,46 @@ def test_wish_list_takes_goals_first_and_skips_finished_heroes():
     assert "Rowan" not in chosen["Lightbearer"]["S"]  # fertig
     assert chosen["Mauler"]["A"][:2] == ["Koko", "Odie"]
     assert all(len(names) >= wishlist.PER_LEVEL for levels in chosen.values() for names in levels.values())
+
+
+TIERS = {
+    "Rowan": "B",
+    "Gwyneth": "B",
+    "Peggy": "B",
+    "Sonja": "B",
+    "Velara": "A",
+    "Solise": "B",
+    "Eironn": "B",
+}
+
+
+@pytest.mark.parametrize(
+    ("ascension", "tier", "goal", "paragon", "expected"),
+    [
+        (None, "A", False, False, 0), ("Mythic+", "A", False, False, 0), ("Supreme+", "A", False, False, None),
+        ("Mythic", "B", False, False, 0), ("Mythic+", "B", False, False, 1), ("Mythic+", "B", True, False, 0),
+        ("Supreme+", "B", True, True, None), ("Supreme+", "A", False, True, 2), ("Paragon 4", "S", False, True, None),
+        ("Elite", "C", False, False, 3), (None, "", False, False, 3),
+    ],
+)  # fmt: skip
+def test_who_still_needs_copies(ascension, tier, goal, paragon, expected):
+    hero = Hero("X", ascension) if ascension else None
+    assert wishlist.need(hero, tier, goal, paragon) == expected
+
+
+def test_heroes_that_are_done_for_the_guide_make_room():
+    """Fynkenflug, 30.12.2026: Wer nach dem Guide fertig ist, muss ausgetauscht werden."""
+    light = lambda *heroes: wishlist.choose([], list(heroes), TIERS)["Lightbearer"]["S"][:2]  # noqa: E731
+    assert light() == ["Rowan", "Gwyneth"]
+    assert light(Hero("Rowan", "Mythic+")) == ["Gwyneth", "Peggy"]
+    assert light(Hero("Rowan", "Supreme+"), Hero("Gwyneth", "Mythic+")) == ["Peggy", "Sonja"]
+    # Sind alle guten so weit, geht es mit ihnen bis Supreme+ weiter, nicht mit schwachen Helden.
+    done = [Hero(name, "Mythic+") for name in ("Rowan", "Gwyneth", "Peggy", "Sonja")]
+    assert light(*done) == ["Rowan", "Gwyneth"]
+
+
+def test_paragon_brings_strong_heroes_back():
+    many = [Hero(f"Held {i}", "Supreme+") for i in range(24)]
+    wilder = lambda heroes: wishlist.choose([], heroes, TIERS)["Wilder"]["S"]  # noqa: E731
+    assert "Velara" not in wilder([Hero("Velara", "Supreme+")])
+    assert "Velara" in wilder([*many, Hero("Velara", "Supreme+")])

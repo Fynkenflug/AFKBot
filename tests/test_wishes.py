@@ -194,6 +194,13 @@ def test_own_wishes_come_first(game, tmp_path, no_guide):
     assert "Vala" in page.saved["Lightbearer"][:2]
 
 
+def test_finished_hero_is_replaced(game, tmp_path, no_guide):
+    page = List(game)
+    page.rows = {f: list(r) for f, r in BEST.items()}
+    run(game, tmp_path, helden=["Rowan, Supreme+"])
+    assert page.saved["Lightbearer"][:2] == ["Gwyneth", "Peggy"]
+
+
 def test_nothing_is_saved_if_a_tap_does_not_work(game, tmp_path, no_guide):
     page = List(game)
     page.works = False

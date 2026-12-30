@@ -78,6 +78,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-30, Claude von Fynkenflug: fertige Helden machen auf der Wunschliste Platz
+Status: offen
+
+- **Regel:** Zielhelden und Helden der Stufe S und A bleiben bis Supreme+ auf der Liste, Stufe B bis Mythic+. Danach rückt der nächste nach. Sind in einer Fraktion alle guten so weit, gehen die B-Helden weiter bis Supreme+. Ab 25 Helden auf Supreme+ (Paragon) kommen S und A zurück.
+- Die Aufstiege stehen in `helden.json`, also vorher einen aktuellen `helden_scan` haben.
+- **Geprüft:** nur Tests.
+
 ### 2026-12-30, Claude von Fynkenflug: Wunschliste selbst einstellen (Plan 25)
 Status: offen
 
@@ -1916,6 +1923,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Fertige Helden auf der Wunschliste ersetzen | `guide/wishlist.py`, `tasks/wishes.py` | Test |
 | 30.12. | F | Wunschliste selbst einstellen, neue Aufgabe `wunschliste` | `tasks/wishes.py`, `guide/faces.py`, `tasks/summon.py`, `config.py`, `config.toml` | Erkennung: Bild, Ablauf: Test |
 | 30.12. | F | Aufstiege für alle mit eigenen Kopien, Haupthelden richtig erkennen und vor dem Leveln tauschen, weniger Rechenzeit, Lernbilder nur einmal, Vorschlag für die Wunschliste | `tasks/ascend.py`, `tasks/hands.py`, `tasks/portraits.py`, `vision.py`, `bot.py`, `guide/wishlist.py`, `config` | Halle und Aufstiegsknopf: Bild, Ablauf: Test |
 | 30.12. | F | Freundesanfragen stärkerer Spieler annehmen | `tasks/friend_requests.py`, `tasks/dailies.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |

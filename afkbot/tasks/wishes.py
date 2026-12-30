@@ -20,7 +20,7 @@ import cv2
 
 from .. import guide
 from ..bot import Bot, PopupResult
-from ..guide import faces, wishlist
+from ..guide import faces, store, wishlist
 from ..vision import LOWER, Line, Screen
 from . import hands
 
@@ -137,11 +137,11 @@ def _wanted(bot: Bot) -> dict[str, dict[str, list[str]]]:
         state = guide.load(
             bot.data_dir, settings["helden"], phase=settings["phase"], wishes=settings["ziele"]
         )
-        goals = [goal.name for goal in state.goals]
+        goals, ranking = [goal.name for goal in state.goals], state.guide["helden"]
     except (guide.GuideError, ValueError) as error:
         log.info("Ohne aktuellen Guide zählt nur die feste Reihenfolge: %s", error)
-        goals = list(settings["ziele"])
-    return wishlist.choose(goals, list(hands.own_heroes(bot).values()))
+        goals, ranking = list(settings["ziele"]), store.load_ranking(bot.data_dir)
+    return wishlist.choose(goals, list(hands.own_heroes(bot).values()), ranking)
 
 
 def _change_level(bot: Bot, faction: str, level: str, order: list[str], row: list[str]) -> list[str]:
