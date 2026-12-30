@@ -132,16 +132,13 @@ def update(bot: Bot) -> None:
 
 
 def _wanted(bot: Bot) -> dict[str, dict[str, list[str]]]:
-    settings = bot.config["guide"]
     try:
-        state = guide.load(
-            bot.data_dir, settings["helden"], phase=settings["phase"], wishes=settings["ziele"]
-        )
-        goals, ranking = [goal.name for goal in state.goals], state.guide["helden"]
-    except (guide.GuideError, ValueError) as error:
-        log.info("Ohne aktuellen Guide zählt nur die feste Reihenfolge: %s", error)
-        goals, ranking = list(settings["ziele"]), store.load_ranking(bot.data_dir)
-    return wishlist.choose(goals, list(hands.own_heroes(bot).values()), ranking)
+        ranking = store.refresh(bot.data_dir / store.RANKING_FILE)[0]["helden"]
+    except guide.GuideError as error:
+        log.info("Keine aktuelle Rangliste, nehme die gespeicherte: %s", error)
+        ranking = store.load_ranking(bot.data_dir)
+    heroes = list(hands.own_heroes(bot).values())
+    return wishlist.choose(list(bot.config["guide"]["ziele"]), heroes, ranking)
 
 
 def _change_level(bot: Bot, faction: str, level: str, order: list[str], row: list[str]) -> list[str]:
@@ -235,15 +232,23 @@ def _close(bot: Bot) -> None:
 
 
 def due(folder: Path) -> bool:
-    """Einmal am Tag genügt."""
+    """Einmal am Tag genügt, außer es gibt neue Helden oder Aufstiege."""
     try:
-        return json.loads((folder / FILE).read_text(encoding="utf-8"))["tag"] != date.today().isoformat()
-    except (OSError, ValueError, KeyError, TypeError):
+        return json.loads((folder / FILE).read_text(encoding="utf-8")) != _state(folder)
+    except (OSError, ValueError):
         return True
+
+
+def _state(folder: Path) -> dict:
+    heroes = store.load_roster(folder).get("helden", [])
+    return {
+        "tag": date.today().isoformat(),
+        "helden": sorted(f"{hero['name']} {hero['aufstieg']}" for hero in heroes),
+    }
 
 
 def _remember(folder: Path) -> None:
     try:
-        (folder / FILE).write_text(json.dumps({"tag": date.today().isoformat()}), encoding="utf-8")
+        store.write_json(folder / FILE, _state(folder))
     except OSError as error:
         log.warning("Der Stand der Wunschliste ließ sich nicht merken: %s", error)

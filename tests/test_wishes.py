@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from afkbot import guide
-from afkbot.guide import faces, wishlist
+from afkbot.guide import faces, store, wishlist
 from afkbot.tasks import TASKS, wishes
 
 FACTIONS = list(wishlist.FACTIONS)
@@ -15,11 +15,12 @@ START = {
     "Wilder": ["Lily May", "Solise", "Thador", "Faramor"],
     "Graveborn": ["Shemira", "Daimon", "Shadewing", "Bonnie"],
 }
+# Ohne eigene Helden und ohne Rangliste. Rowan, Zandrok, Ludovic, Thoran, Tilaya und Callan lohnen sich mit einer Kopie.
 BEST = {
     "Lightbearer": ["Gwyneth", "Rowan", "Hugin", "Silven"],
-    "Mauler": ["Galahad", "Smokey & Meerky", "Odie", "Koko"],
-    "Wilder": ["Velara", "Solise", "Thador", "Faramor"],
-    "Graveborn": ["Shemira", "Senea", "Shadewing", "Bonnie"],
+    "Mauler": ["Galahad", "Zandrok", "Kordan", "Kruger"],
+    "Wilder": ["Velara", "Solise", "Tilaya", "Faramor"],
+    "Graveborn": ["Ludovic", "Thoran", "Shadewing", "Callan"],
 }
 
 
@@ -138,7 +139,7 @@ def no_guide(monkeypatch):
     def load(*_a, **_k):
         raise guide.GuideError("aus")
 
-    monkeypatch.setattr(guide, "load", load)
+    monkeypatch.setattr(store, "refresh", load)
 
 
 def run(game, tmp_path, **config):
@@ -178,14 +179,11 @@ def test_nothing_is_saved_when_the_list_is_fine(game, tmp_path, no_guide):
 
 
 def test_missing_heroes_make_room_for_the_next(game, tmp_path, no_guide):
-    page = List(game, missing=["Rowan", "Senea", "Hugin"])
+    page = List(game, missing=["Rowan", "Ludovic", "Hugin"])
     run(game, tmp_path)
-    assert set(page.saved["Lightbearer"][:2]) == {
-        "Gwyneth",
-        "Peggy",
-    }  # Peggy kommt gleich nach Rowan und Gwyneth
-    assert set(page.saved["Lightbearer"][2:]) == {"Silven", "Zanie"}
-    assert set(page.saved["Graveborn"][:2]) == {"Shemira", "Tephesia"}
+    assert set(page.saved["Lightbearer"][:2]) == {"Gwyneth", "Cyran"}
+    assert set(page.saved["Lightbearer"][2:]) == {"Silven", "Evie"}
+    assert set(page.saved["Graveborn"][:2]) == {"Thoran", "Senea"}
 
 
 def test_own_wishes_come_first(game, tmp_path, no_guide):
@@ -198,7 +196,7 @@ def test_finished_hero_is_replaced(game, tmp_path, no_guide):
     page = List(game)
     page.rows = {f: list(r) for f, r in BEST.items()}
     run(game, tmp_path, helden=["Rowan, Supreme+"])
-    assert page.saved["Lightbearer"][:2] == ["Gwyneth", "Peggy"]
+    assert page.saved["Lightbearer"][:2] == ["Gwyneth", "Cyran"]
 
 
 def test_nothing_is_saved_if_a_tap_does_not_work(game, tmp_path, no_guide):
@@ -218,6 +216,16 @@ def test_unknown_face_stops_everything(game, tmp_path, no_guide, monkeypatch):
     monkeypatch.setattr(faces, "KNOWN", known)
     assert "nicht geändert" in run(game, tmp_path).notes[0]
     assert (page.saved, page.spot) == (None, None)
+
+
+def test_list_is_checked_again_when_the_own_heroes_change(game, tmp_path, no_guide):
+    """Ist die eine Kopie von Rowan da, soll gleich der nächste auf die Liste und nicht erst morgen."""
+    List(game)
+    run(game, tmp_path)
+    assert not wishes.due(tmp_path)
+    hero = {"name": "Rowan", "aufstieg": "Epic", "ex": 0}
+    store.write_json(tmp_path / store.ROSTER_FILE, {"gescannt": 1.0, "helden": [hero]})
+    assert wishes.due(tmp_path)
 
 
 def test_next_change():

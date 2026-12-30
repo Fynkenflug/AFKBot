@@ -69,9 +69,7 @@ def update(
         goals=state.goals,
         unknown=state.unknown_goals,
     )
-    text += "\n" + "\n".join(
-        wishlist.lines([g.name for g in state.goals], state.heroes, state.guide["helden"])
-    )
+    text += "\n" + "\n".join(wishlist.lines(wishes, state.heroes, state.guide["helden"]))
     text += "\n\n" + "\n".join([*state.advice.lines(), f"  {advisor.trust(root).text}"])
     if state.warning:
         text += f"\n\nHinweis: {state.warning}"

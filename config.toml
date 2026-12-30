@@ -109,8 +109,8 @@ probelauf = true
 # steht, immer mit "Recruit 10". Sie öffnet nach 30 Beschwörungen. Danach gilt probelauf: true hebt die Einladungen
 # auf, bis die Liste eingestellt ist, false beschwört weiter.
 bis_wunschliste = true
-# true: Vor dem Beschwören stellt der Bot einmal am Tag die Wunschliste ein: erst eure Zielhelden ([guide] ziele), dann
-# die besten je Fraktion. Den Vorschlag zeigt guide.txt. Wer die Liste selbst pflegt, setzt false.
+# true: Vor dem Beschwören stellt der Bot einmal am Tag die Wunschliste ein: erst eure Wünsche ([guide] ziele), dann
+# nach der Anleitung von Prydwen. Den Vorschlag zeigt guide.txt. Wer die Liste selbst pflegt, setzt false.
 wunschliste_einstellen = true
 # Höchstens so viele Beschwörungen pro Tag. 0 = kein Limit, dann benutzt der Bot alle vorhandenen
 # Einladungen bei "All-Hero", möglichst mit "Recruit 10". Diamanten gibt er nie aus.

@@ -99,51 +99,39 @@ def test_setting_reaches_guide_txt(tmp_path, monkeypatch):
     assert text.index("Zielhelden") < text.index("Saida (Stufe S): fehlt noch, euer Wunsch")
 
 
-def test_wish_list_takes_goals_first_and_skips_finished_heroes():
-    chosen = wishlist.choose(
-        ["Rolan", "Eironn", "Bonnie"], [Hero("Rowan", "Supreme+"), Hero("Koko", "Elite")]
-    )
+TIERS = {"Rowan": "B", "Gwyneth": "B", "Cyran": "B", "Peggy": "B", "Velara": "A", "Solise": "B", "Koko": "B",
+         "Kordan": "B", "Odie": "B", "Vala": "C"}  # fmt: skip
+
+
+def light(*heroes, wishes=()):
+    return wishlist.choose(list(wishes), list(heroes), TIERS)["Lightbearer"]["S"][:2]
+
+
+def test_wish_list_covers_all_factions():
+    chosen = wishlist.choose([], [])
     assert set(chosen) == {"Lightbearer", "Mauler", "Wilder", "Graveborn"}
-    assert chosen["Wilder"]["S"][0] == "Eironn"  # Zielheld
-    assert "Rowan" not in chosen["Lightbearer"]["S"]  # fertig
-    assert chosen["Mauler"]["A"][:2] == ["Koko", "Odie"]
     assert all(len(names) >= wishlist.PER_LEVEL for levels in chosen.values() for names in levels.values())
 
 
-TIERS = {
-    "Rowan": "B",
-    "Gwyneth": "B",
-    "Peggy": "B",
-    "Sonja": "B",
-    "Velara": "A",
-    "Solise": "B",
-    "Eironn": "B",
-}
-
-
-@pytest.mark.parametrize(
-    ("ascension", "tier", "goal", "paragon", "expected"),
-    [
-        (None, "A", False, False, 0), ("Mythic+", "A", False, False, 0), ("Supreme+", "A", False, False, None),
-        ("Mythic", "B", False, False, 0), ("Mythic+", "B", False, False, 1), ("Mythic+", "B", True, False, 0),
-        ("Supreme+", "B", True, True, None), ("Supreme+", "A", False, True, 2), ("Paragon 4", "S", False, True, None),
-        ("Elite", "C", False, False, 3), (None, "", False, False, 3),
-    ],
-)  # fmt: skip
-def test_who_still_needs_copies(ascension, tier, goal, paragon, expected):
-    hero = Hero("X", ascension) if ascension else None
-    assert wishlist.need(hero, tier, goal, paragon) == expected
-
-
-def test_heroes_that_are_done_for_the_guide_make_room():
-    """Fynkenflug, 30.12.2026: Wer nach dem Guide fertig ist, muss ausgetauscht werden."""
-    light = lambda *heroes: wishlist.choose([], list(heroes), TIERS)["Lightbearer"]["S"][:2]  # noqa: E731
+def test_heroes_useful_with_one_copy_come_first_only_once():
+    """Prydwen: Von Rowan genügt anfangs eine Kopie, danach zählt die normale Reihenfolge."""
     assert light() == ["Rowan", "Gwyneth"]
-    assert light(Hero("Rowan", "Mythic+")) == ["Gwyneth", "Peggy"]
-    assert light(Hero("Rowan", "Supreme+"), Hero("Gwyneth", "Mythic+")) == ["Peggy", "Sonja"]
-    # Sind alle guten so weit, geht es mit ihnen bis Supreme+ weiter, nicht mit schwachen Helden.
-    done = [Hero(name, "Mythic+") for name in ("Rowan", "Gwyneth", "Peggy", "Sonja")]
-    assert light(*done) == ["Rowan", "Gwyneth"]
+    assert light(Hero("Rowan", "Epic")) == ["Gwyneth", "Cyran"]
+
+
+def test_finished_heroes_make_room():
+    """Fynkenflug, 30.12.2026: Wer nach dem Guide fertig ist, muss ausgetauscht werden."""
+    rowan = Hero("Rowan", "Epic")
+    assert light(rowan, Hero("Gwyneth", "Supreme")) == ["Gwyneth", "Cyran"]
+    assert light(rowan, Hero("Gwyneth", "Supreme+")) == ["Cyran", "Rowan"]
+
+
+def test_own_wishes_go_first():
+    assert light(wishes=["Vala"])[0] == "Vala"
+
+
+def test_heroes_missing_in_the_daily_ranking_wait():
+    assert wishlist.choose([], [], TIERS)["Mauler"]["A"][:3] == ["Kordan", "Koko", "Odie"]  # ohne Kruger
 
 
 def test_paragon_brings_strong_heroes_back():
@@ -151,3 +139,4 @@ def test_paragon_brings_strong_heroes_back():
     wilder = lambda heroes: wishlist.choose([], heroes, TIERS)["Wilder"]["S"]  # noqa: E731
     assert "Velara" not in wilder([Hero("Velara", "Supreme+")])
     assert "Velara" in wilder([*many, Hero("Velara", "Supreme+")])
+    assert "Velara" not in wilder([*many, Hero("Velara", "Paragon 4")])
