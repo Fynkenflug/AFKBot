@@ -1,6 +1,7 @@
 """Haupthelden in der Resonating Hall tauschen."""
 
 import json
+from dataclasses import replace
 from datetime import date
 
 import cv2
@@ -142,6 +143,29 @@ def test_only_a_higher_rank_counts():
     assert hands.next_swap(hands.Hall(place, {"Fay": (1, 1207)}), ranks) == ("Fay", place["Koko"])
 
 
+def test_better_one_comes_first_if_both_are_equally_far():
+    place = {name: (i, 868) for i, name in enumerate(GOOD[:4])}
+    hall = hands.Hall(place, {"Fay": (1, 1207), "Bonnie": (2, 1207)}, [], [(9, 868)])
+    ranks = dict.fromkeys([*GOOD, "Fay", "Bonnie"], 3)
+    assert hands.next_swap(hall, ranks, {"Fay": -90, "Bonnie": -40})[0] == "Bonnie"
+
+
+def test_levels_read_as_one_line_do_not_hide_heroes(game, tmp_path, world):
+    """30.12.2026: "Lvl. 60+Lvl. 60" galt als ein Held, Rowan blieb draußen und Elite-Helden kamen hinein."""
+    hall = world(["Valen", "Koko", "Cecia", "Thoran", "Odie"], ["Fay", "Rowan", "Lenya"])
+    plain = hall.texts
+
+    def merged():
+        kept = [t for t in plain() if t[2] != OTHERS_AT[0][1] + 77]
+        return [*kept, ("Lvl. 60+Lvl. 60+ Lvl. 60", 308, OTHERS_AT[0][1] + 77)]
+
+    game.screens["hall"]["texts"] = merged
+    read = game.read
+    game.read = lambda image: [replace(ln, left=68) if ln.text.count("Lvl") > 1 else ln for ln in read(image)]
+    assert hands.swap(bot_for(game, tmp_path)) == 1
+    assert hall.swaps == [("Valen", "Rowan")]
+
+
 def test_heroes_with_unknown_rank_stay():
     hall = hands.Hall({"Rowan": (0, 868)}, {"Fay": (1, 1207)}, [(i, 868) for i in range(1, 5)])
     assert hands.next_swap(hall, {"Fay": 9}) is None
@@ -158,11 +182,11 @@ def test_without_a_scan_nothing_is_swapped(game, tmp_path, world):
 # ---- Zusammenspiel mit dem Leveln ----
 
 
-def test_swap_comes_only_when_levelling_is_stuck(game, tmp_path, monkeypatch):
+def test_best_heroes_are_chosen_before_levelling(game, tmp_path, monkeypatch):
     hall, seen = Hall(game, [20, 21, 22, 22, 23], gold=3), []
     monkeypatch.setattr(hands, "swap", lambda _bot: seen.append(list(hall.levels)) or 0)
     TASKS["leveln"][1](bot_for(game, tmp_path))
-    assert seen == [[23, 21, 22, 22, 23]]
+    assert seen == [[20, 21, 22, 22, 23]]
 
 
 def test_after_level_up_all_the_weakest_go_on_alone(game, tmp_path):

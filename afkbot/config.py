@@ -8,7 +8,7 @@ from pathlib import Path
 
 DEFAULTS: dict[str, dict] = {
     "geraet": {"adresse": "", "adb_pfad": "", "paket": "com.farlightgames.igame.gp"},
-    "leistung": {"kerne": 0, "ruecksicht": True},
+    "leistung": {"kerne": 0, "ruecksicht": True, "leise": False},
     "ablauf": {
         "aufgaben": [
             "belohnungen", "freunde", "post", "dream_realm", "arena",
@@ -33,7 +33,7 @@ DEFAULTS: dict[str, dict] = {
     "dream_realm": {"max_kaempfe": 7},
     "arena": {"max_kaempfe": 5},
     "sanduhr": {"anzahl": 2},
-    "aufstieg": {"automatisch": True},
+    "aufstieg": {"automatisch": True, "alle_mit_kopien": True},
     "beschwoeren": {"probelauf": True, "bis_wunschliste": True, "pro_tag": 0, "nur_zehner": False},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},

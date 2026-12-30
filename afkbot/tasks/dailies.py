@@ -156,7 +156,7 @@ def _open_letters(bot: Bot) -> int:
         tried.append(letter)
         if not bot.tap_point((650, letter + LETTER_BELOW), "Read All", wait=3):
             break
-        bot.save_debug("brief")
+        bot.save_once("brief")
         claim_visible(bot, limit=2)
         for _ in range(2):
             screen = bot.look()

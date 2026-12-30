@@ -1,11 +1,14 @@
+import cv2
+import numpy as np
 import pytest
+from test_hands import HANDS_AT, OTHERS_AT, World
 
 from afkbot import guide
 from afkbot.errors import BotError, NotAvailable
 from afkbot.guide import advisor, store
 from afkbot.invest import Hero, Step
 from afkbot.tasks import TASKS, ascend, roster
-from afkbot.vision import Line
+from afkbot.vision import Line, Screen
 
 STEP = Step(Hero("Gunnar", "Mythic+", 5), "Supreme+", "Supreme", 2, 0, "")
 
@@ -145,7 +148,7 @@ def ready(hall, tmp_path, monkeypatch):
 
 
 def go(game, tmp_path, automatic=True):
-    bot = game.bot(tmp_path, aufstieg={"automatisch": automatic})
+    bot = game.bot(tmp_path, aufstieg={"automatisch": automatic, "alle_mit_kopien": False})
     TASKS["aufstieg"][1](bot)
     return "\n".join(bot.notes)
 
@@ -261,3 +264,108 @@ def test_preview_says_whether_it_would_confirm(ready, tmp_path):
     ready.state, ready.window["amount"] = "overview", ("1/3", 656, 1828)
     assert run(ready, tmp_path)[-1] == "Bestätigen würde er: nein, erst 1 von 3 Kopien da"
     assert ready.ascended == 0
+
+
+# ---- Alle, bei denen es nur eigene Kopien kostet ----
+
+
+class Copies:
+    """Halle mit Ausrufezeichen an Helden, die aufsteigen können. Aufbau wie auf den Bildern vom 30.12.2026."""
+
+    RANKS = ("Elite", "Elite+", "Epic", "Epic+", "Legendary")
+
+    def __init__(self, game, tmp_path, monkeypatch):
+        self.world = World(game, tmp_path, ["Valen", "Hammie", "Chippy", "Koko", "Odie"], ["Cecia", "Lenya"])
+        self.game, self.open, self.raised = game, None, []
+        # Aufstieg, vorhandene Kopien und nötige je Stufe
+        self.heroes = {"Valen": ["Elite", 4, (1, 3, 4)], "Koko": ["Elite", 0, (1,)], "Odie": ["Elite", 0, (1,)],
+                       "Cecia": ["Epic+", 60, (50,)], "Lenya": ["Elite", 1, (1, 3)]}  # fmt: skip
+        monkeypatch.setattr(store, "hero_names", lambda _root: [*self.heroes, "Hammie", "Chippy"])
+        game.screens["overview"]["actions"][(620, 1830)] = "hall"
+        game.state = "overview"
+        for names, places in ((self.world.hands, HANDS_AT), (self.world.others, OTHERS_AT)):
+            for name, place in zip(names, places, strict=False):
+                game.screens["hall"]["actions"][place] = lambda name=name: self.show(name)
+        game.add("hero", [], {(408, 1780): "panel"})
+        game.screens["hero"]["texts"] = lambda: [("Ascend", 408, 1780), (self.amount(), 402, 1833)]
+        game.add("panel", [], {(626, 1771): self.ascend})
+        game.screens["panel"]["texts"] = lambda: [
+            ("ero Ascension", 405, 132), (self.heroes[self.open][0], 354, 1306), (self.next(), 720, 1312),
+            ("Ascend", 626, 1771), (self.amount(), 656, 1828)]  # fmt: skip
+        plain, leave, read = game.screenshot, game.back, game.read
+        game.screenshot = lambda: self.paint(plain())
+        game.back = lambda: setattr(game, "state", {"hero": "hall", "panel": "hero"}[game.state]) if (
+            game.state in ("hero", "panel")) else setattr(game, "state", "overview") if (
+            game.state == "hall") else leave()  # fmt: skip
+
+        def look(image):
+            if image.shape[:2] == (1920, 1080):
+                return read(image)
+            text = {(400, 1680): self.open, (660, 500): self.open and self.heroes[self.open][0]}
+            return [Line(text[image.shape[:2]], 100, 50)] if text.get(image.shape[:2]) else []
+
+        game.read = look
+
+    def show(self, name):
+        self.open, self.game.state = name, "hero"
+
+    def need(self, name):
+        return self.heroes[name][2][0] if self.heroes[name][2] else 99
+
+    def amount(self):
+        return f"{self.heroes[self.open][1]}/{self.need(self.open)}"
+
+    def next(self):
+        return self.RANKS[self.RANKS.index(self.heroes[self.open][0]) + 1]
+
+    def paint(self, image):
+        if self.game.popup:
+            return image
+        if self.game.state == "hall":
+            for names, places, dx, dy in (
+                (self.world.hands, HANDS_AT, 79, 112),
+                (self.world.others, OTHERS_AT, 65, 94),
+            ):
+                for name, (x, y) in zip(names, places, strict=False):
+                    if name in self.heroes and self.heroes[name][1] >= self.need(name):
+                        cv2.rectangle(
+                            image, (x + dx - 16, y - dy - 19), (x + dx + 16, y - dy + 19), (30, 110, 250), -1
+                        )
+                        cv2.rectangle(
+                            image, (x + dx - 2, y - dy - 11), (x + dx + 2, y - dy + 11), (235, 240, 245), -1
+                        )
+        if self.game.state == "panel":
+            image[1735:1805, 480:780] = (60, 190, 90)
+        return image
+
+    def ascend(self):
+        hero = self.heroes[self.open]
+        self.raised.append((self.open, self.next()))
+        hero[1] -= self.need(self.open)
+        hero[0], hero[2] = self.next(), hero[2][1:]
+        self.game.state = "hero"
+
+
+def test_every_hero_with_enough_own_copies_ascends(game, tmp_path, monkeypatch):
+    """Fynkenflug, 30.12.2026: Eigene Kopien taugen für nichts anderes. Eicheln bleiben liegen."""
+    copies = Copies(game, tmp_path, monkeypatch)
+    bot = game.bot(tmp_path)
+    TASKS["aufstieg"][1](bot)
+    assert copies.raised == [("Valen", "Elite+"), ("Valen", "Epic"), ("Lenya", "Elite+")]
+    assert copies.heroes["Cecia"][:2] == ["Epic+", 60]
+    assert "3 Aufstiege geschafft" in bot.notes
+    assert game.state == "overview"
+    opened = [t for t in game.taps if t[0] == "hall"]
+    assert len(opened) == 3  # Koko und Odie haben kein Ausrufezeichen
+
+
+@pytest.mark.parametrize(
+    ("rank", "amount", "tier"),
+    [("Elite", "1/1", "Elite+"), ("Elite", "0/1", None), ("Epic+", "60/50", None), ("Epic+", "5/5", "Legendary"),
+     ("Mythic+", "200/200", None), ("Legendary+", "120/100", None), ("Legendary", "2/2", "Legendary+"),
+     (None, "1/1", None), ("Elite", "7/7", None)],
+)  # fmt: skip
+def test_only_copies_never_acorns(rank, amount, tier):
+    screen = Screen(np.zeros((1920, 1080, 3), np.uint8), [Line("Ascend", 408, 1780), Line(amount, 402, 1833)])
+    step = ascend.copies_step(screen, {"name": "Valen", "aufstieg": rank, "ex": 0})
+    assert (step and step.next_tier) == tier

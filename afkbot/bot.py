@@ -487,8 +487,15 @@ class Bot:
 
     # ---- Fehlersuche ----
 
+    def save_once(self, name: str, screen: Screen | None = None) -> None:
+        """Bild von einem Bildschirm, den wir noch kennenlernen wollen. Eines genügt, jedes weitere kostet Rechenzeit."""
+        if not list(self.debug_dir.glob(f"*_{name}.png")):
+            self.save_debug(name, screen)
+
     def save_debug(self, name: str, screen: Screen | None = None) -> Path:
         """Speichert Bild und erkannte Texte, damit sich Fehler nachvollziehen lassen."""
+        if screen is None and self._seen is not None and self.clock() - self._seen_at < SAME_MOMENT:
+            screen = self._seen
         if screen is None:
             image = self.device.screenshot()
             screen = Screen(image, self.reader(image))

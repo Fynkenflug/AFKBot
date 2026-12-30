@@ -92,7 +92,7 @@ def _recycle(bot: Bot) -> None:
         bot.save_debug("einschmelzen", screen)
         bot.note("Nicht eingeschmolzen, da liegt etwas Wertvolleres als Blau. Bild siehe Ordner debug")
     else:
-        bot.save_debug("einschmelzen", screen)
+        bot.save_once("einschmelzen", screen)
         bot.tap(button, wait=3)
         if bot.handle_popup() in (PopupResult.DECLINED, PopupResult.COSTS):
             bot.note("Rückfrage beim Einschmelzen abgelehnt, Bild siehe Ordner debug")

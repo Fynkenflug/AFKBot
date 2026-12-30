@@ -279,7 +279,7 @@ def _leave_result(bot: Bot) -> None:
         if _in_tavern(screen):
             return
         if step < 5:  # die Bilder helfen, falls ein neuer Bildschirm dazwischenkommt
-            bot.save_debug("beschwoeren_ergebnis", screen)
+            bot.save_once("beschwoeren_ergebnis", screen)
         if screen.popup():
             if bot.handle_popup(screen) is not PopupResult.CLOSED:
                 bot.note("Rückfrage beim Beschwören abgelehnt, Bild siehe Ordner debug")

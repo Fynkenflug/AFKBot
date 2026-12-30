@@ -666,7 +666,7 @@ class Route:
     def __init__(self, way: Way, side: int = 1) -> None:
         self.way = np.array(way, float)
         self.side, self.sides, self.leg, self.corners = side, 1, 0, 0
-        self.mode = "gerade"
+        self.mode, self.retreated = "gerade", False
         self.ahead = np.zeros(2)  # Richtung, in die er am Hindernis wollte
         self.along = np.zeros(2)  # Richtung zur Seite, bleibt für ein Hindernis gleich
         self.aside = 0.0  # so weit ist er schon zur Seite gegangen
@@ -678,13 +678,19 @@ class Route:
     def next(self) -> tuple[Way, int] | None:
         """Richtung und Dauer des nächsten Stücks. None: Beide Seiten sind versucht."""
         if self.sides > 2 or self.corners > self.MAX_CORNERS:
-            return None
+            if self.retreated:
+                return None
+            # Auf beiden Seiten ist zu: ein ganzes Stück zurück und von dort noch einmal.
+            self.retreated, self.mode = True, "weg"
+            self.sides, self.leg, self.aside, self.corners = 1, 0, 0.0, 0
         if self.mode == "gerade":
             self.heading, wanted = self.way, np.hypot(*self.way) / self.pace
         elif self.mode == "seite":
             self.heading, wanted = self.along, self.LEGS[self.leg]
         elif self.mode == "vor":
             self.heading, wanted = self.ahead, 900
+        elif self.mode == "weg":
+            self.heading, wanted = -self.ahead, 2500
         elif self.mode == "ecke":  # auch zur Seite steht etwas, also schräg zurück
             self.heading, wanted = self.along - self.ahead, 1200
         else:
@@ -700,11 +706,13 @@ class Route:
         near = min(markers, key=lambda m: np.hypot(*(np.array(m) - guess)), default=None)
         old = self.way
         seen = near is not None and np.hypot(*(np.array(near) - guess)) < 350
+        if seen and np.hypot(*shift) > 100 and np.hypot(*(np.array(near) - old)) < 25:
+            seen = False  # die Welt hat sich bewegt, diese "Raute" nicht: Das ist etwas auf dem Bildschirm
         self.way = np.array(near, float) if seen else guess
         # Die Raute ist genauer als der Vergleich der Bilder, dort stören Figur und Gras.
         done = old - self.way
         far = float(np.dot(done, _unit(self.heading)))
-        self.steps.append(f"{self.mode} {self.duration} ms {far:.0f}")
+        self.steps.append(f"{self.mode} {self.duration} ms {far:.0f}/{np.hypot(*shift):.0f}")
         if far > 0.6 * expected:
             self.pace = float(np.clip((self.pace + far / self.duration) / 2, 0.1, 1.0))
         getattr(self, f"_after_{self.mode}")(far, min(expected, float(np.hypot(*old))))
@@ -725,6 +733,9 @@ class Route:
             self.mode = "gerade"
         else:
             self.mode = "seite" if self.leg < len(self.LEGS) else "zurück"
+
+    def _after_weg(self, far: float, expected: float) -> None:
+        self.mode, self.best = "gerade", float(np.hypot(*self.way))
 
     def _after_seite(self, far: float, expected: float) -> None:
         self.aside += far

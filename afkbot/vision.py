@@ -19,6 +19,8 @@ FAINT_SCORE = 0.25  # darunter ist es Rauschen
 # So hoch ist das verkleinerte Bild, auf dem die Texterkennung Zeilen sucht. Gemessen am 30.12.2026 an 73 echten
 # Bildern: 1,6 statt 2,9 Sekunden. Bei 1280 verschmolzen "51K/610" und "7556/1380", bei 960 fehlte noch mehr.
 SEARCH_SIZE = 1408
+CHANGED = 12  # so viel anders muss ein Farbwert sein, damit er zählt
+BAND_EDGE, MAX_CHANGED = 50, 0.6
 MAX_KNOWN = 3000  # so viele gelesene Zeilen merkt er sich höchstens
 
 # Suchbereiche als Anteile: links, oben, rechts, unten
@@ -102,6 +104,44 @@ class _KnownTexts:
         return TextRecOutput(images, texts, scores, [None] * len(images), 0.0)
 
 
+@dataclass(frozen=True)
+class Found:
+    """Eine gelesene Zeile mit dem oberen und unteren Rand ihres Kastens."""
+
+    line: Line
+    top: int
+    bottom: int
+
+    def lower(self, by: int) -> Found:
+        return Found(replace(self.line, y=self.line.y + by), self.top + by, self.bottom + by)
+
+
+def changed_bands(before: np.ndarray, after: np.ndarray, found: list[Found]) -> list[tuple[int, int]]:
+    """Waagerechte Streifen, in denen sich etwas geändert hat. Sie schneiden keine schon gelesene Zeile durch.
+
+    Die Suche nach Text kostet auf jedem Bild gleich viel, auch wenn nur ein Knopf neu ist. Ist mehr als etwa die
+    Hälfte anders, kommt das ganze Bild dran.
+    """
+    rows = np.flatnonzero((cv2.absdiff(before, after) > CHANGED).any(axis=(1, 2)))
+    if not rows.size:
+        return []
+    bands = []
+    for part in np.split(rows, np.flatnonzero(np.diff(rows) > 2 * BAND_EDGE) + 1):
+        top, bottom = int(part[0]) - BAND_EDGE, int(part[-1]) + BAND_EDGE
+        for _ in range(3):
+            cut = [f for f in found if f.top < bottom + 8 and f.bottom > top - 8]
+            top = min([top, *(f.top - 9 for f in cut)])
+            bottom = max([bottom, *(f.bottom + 9 for f in cut)])
+        top, bottom = max(0, top), min(HEIGHT, bottom)
+        if bands and top <= bands[-1][1]:
+            bands[-1] = bands[-1][0], max(bottom, bands[-1][1])
+        else:
+            bands.append((top, bottom))
+    if sum(b - a for a, b in bands) > MAX_CHANGED * HEIGHT:
+        return [(0, HEIGHT)]
+    return bands
+
+
 def _calm_engine(threads: int):
     """Texterkennung mit wenigen Kernen, die in den Pausen nicht weiter rechnen.
 
@@ -130,8 +170,8 @@ def _calm_engine(threads: int):
 
 
 def threads_for(cores: int) -> int:
-    """0 heißt: die Hälfte der Kerne, höchstens vier. Mehr macht das Lesen kaum schneller."""
-    return cores if cores > 0 else min(4, max(1, (os.cpu_count() or 2) // 2))
+    """0 heißt: die Hälfte der Kerne, höchstens zwei. Bei vier war der Lüfter sehr laut (Fynkenflug, 30.12.2026)."""
+    return cores if cores > 0 else min(2, max(1, (os.cpu_count() or 2) // 2))
 
 
 def make_ocr_reader(cores: int = 0) -> Reader:
@@ -140,22 +180,28 @@ def make_ocr_reader(cores: int = 0) -> Reader:
     cv2.setNumThreads(threads)
     engine = _calm_engine(threads)
     small = engine.text_det.limit_type, engine.text_det.limit_side_len
-    last: tuple[np.ndarray, list[Line]] | None = None
+    last: tuple[np.ndarray, list[Found]] | None = None
 
     def read(image: np.ndarray) -> list[Line]:
         """Ganze Bildschirme sucht er verkleinert nach Text ab, das spart fast die halbe Rechenzeit. Gelesen wird in voller
-        Größe. Ausschnitte bleiben, wie sie sind. Hat sich gar nichts geändert, gilt das letzte Ergebnis.
+        Größe. Ausschnitte bleiben, wie sie sind. Hat sich nur ein Teil des Bildes geändert, sucht er nur dort.
         """
         nonlocal last
         if image.shape[:2] != (HEIGHT, WIDTH):
             engine.text_det.limit_type, engine.text_det.limit_side_len = small
-            return recognize(image)
-        if last is None or not np.array_equal(last[0], image):
-            engine.text_det.limit_type, engine.text_det.limit_side_len = "max", SEARCH_SIZE
-            last = image.copy(), recognize(image)
-        return list(last[1])
+            return [found.line for found in recognize(image)]
+        bands = [(0, HEIGHT)] if last is None else changed_bands(last[0], image, last[1])
+        found = [] if last is None else [f for f in last[1] if not any(a <= f.line.y < b for a, b in bands)]
+        for top, bottom in bands:
+            part = image[top:bottom]
+            engine.text_det.limit_type = "max"
+            engine.text_det.limit_side_len = round(max(part.shape[:2]) * SEARCH_SIZE / HEIGHT)
+            found += [f.lower(top) for f in recognize(part)]
+        if bands:
+            last = image.copy(), sorted(found, key=lambda f: f.top)
+        return [f.line for f in last[1]]
 
-    def recognize(image: np.ndarray) -> list[Line]:
+    def recognize(image: np.ndarray) -> list[Found]:
         result = engine(image, use_cls=False)
         if result.boxes is None or not result.txts:
             return []
@@ -163,7 +209,8 @@ def make_ocr_reader(cores: int = 0) -> Reader:
         for box, text, score in zip(result.boxes, result.txts, result.scores, strict=True):
             if score >= FAINT_SCORE:
                 cx, cy = np.mean(box, axis=0)
-                lines.append(Line(text.strip(), int(cx), int(cy), int(min(p[0] for p in box)), float(score)))
+                line = Line(text.strip(), int(cx), int(cy), int(min(p[0] for p in box)), float(score))
+                lines.append(Found(line, int(min(p[1] for p in box)), int(max(p[1] for p in box))))
         return lines
 
     return read

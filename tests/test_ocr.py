@@ -4,7 +4,16 @@ import cv2
 import numpy as np
 from rapidocr.ch_ppocr_rec.typings import TextRecInput, TextRecOutput
 
-from afkbot.vision import Screen, _calm_engine, _KnownTexts, make_ocr_reader, threads_for
+from afkbot.vision import (
+    Found,
+    Line,
+    Screen,
+    _calm_engine,
+    _KnownTexts,
+    changed_bands,
+    make_ocr_reader,
+    threads_for,
+)
 
 
 def test_reads_buttons_at_the_right_place():
@@ -31,7 +40,7 @@ def test_same_picture_is_read_only_once(monkeypatch):
 
 def test_threads():
     assert threads_for(3) == 3
-    assert 1 <= threads_for(0) <= 4
+    assert 1 <= threads_for(0) <= 2
 
 
 def test_known_lines_are_not_read_again():
@@ -66,3 +75,32 @@ def test_reading_with_memory_gives_the_same_texts():
     image[840:930] = 235
     cv2.putText(image, "Level Down", (300, 900), cv2.FONT_HERSHEY_DUPLEX, 1.5, (40, 40, 40), 2, cv2.LINE_AA)
     assert engine(image, use_cls=False).txts[1] == "Level Down"
+
+
+def test_only_the_changed_part_is_read_again():
+    """Das Ergebnis ist dasselbe, als läse er alles neu."""
+    image = np.full((1920, 1080, 3), 235, np.uint8)
+    for text, y in (("Resonating Hall", 300), ("Level Up", 900), ("Equipment", 1500)):
+        cv2.putText(image, text, (300, y), cv2.FONT_HERSHEY_DUPLEX, 1.5, (40, 40, 40), 2, cv2.LINE_AA)
+    read = make_ocr_reader()
+    read(image)
+    image = image.copy()
+    image[840:930] = 235
+    cv2.putText(image, "Confirm", (500, 900), cv2.FONT_HERSHEY_DUPLEX, 1.5, (40, 40, 40), 2, cv2.LINE_AA)
+    part, whole = read(image), make_ocr_reader()(image)
+    assert (
+        [ln.text for ln in part] == [ln.text for ln in whole] == ["Resonating Hall", "Confirm", "Equipment"]
+    )
+    assert all(abs(a.x - b.x) < 6 and abs(a.y - b.y) < 6 for a, b in zip(part, whole, strict=True))
+
+
+def test_changed_bands():
+    before = np.zeros((1920, 1080, 3), np.uint8)
+    after = before.copy()
+    assert changed_bands(before, after, []) == []
+    after[500:520, 10:20] = 200
+    after[1500:1510, 10:20] = 200
+    line = Found(Line("Text", 100, 440), 420, 455)  # ragt in den Streifen hinein
+    assert changed_bands(before, after, [line]) == [(411, 569), (1450, 1559)]
+    after[100:1700, 5] = 200
+    assert changed_bands(before, after, []) == [(0, 1920)]

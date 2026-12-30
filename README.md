@@ -45,7 +45,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `ausruestung` | Ausrüstungstruhen öffnen und bessere Ausrüstung anlegen |
 | `helden_scan` | eigene Helden auslesen und ihre Bilder für die Aufstellung merken, nur auf eurem PC (im Standardlauf alle sieben Tage) |
 | `aufstieg_vorschau` | den nächsten Aufstieg laut Guide im Spiel ansehen, ohne ihn zu bestätigen (nicht im Standardlauf) |
-| `aufstieg` | Helden nach dem Guide aufsteigen lassen, wenn genug Kopien da sind. Auch in `spielen.bat` enthalten (nicht im Standardlauf), siehe „Aufstiege“. Abschalten: `automatisch = false` unter `[aufstieg]` |
+| `aufstieg` | alle Helden aufsteigen lassen, bei denen es nur eigene Kopien kostet, nie mit Eicheln (nicht im Standardlauf, aber in `spielen`). Mit `alle_mit_kopien = false` unter `[aufstieg]` nur Helden auf S oder A nach dem Guide |
 | `team_vorschau` | das beste Team aus euren Helden nach der Rangliste nennen und in der Aufstellung suchen, ohne etwas aufzustellen (nicht im Standardlauf) |
 | `shop_vorschau` | im Emporium Waren und Preise lesen und nach dem Guide nennen, was sich lohnt, ohne etwas zu kaufen (nicht im Standardlauf) |
 | `team_aufstellen` | das beste Team in den AFK Stages aufstellen, falsche Helden austauschen, jeden auf seinen Platz ziehen (Tank an die Spitze, Fernkämpfer dahinter, siehe `tasks/places.py`) und einmal kämpfen, denn erst dann speichert das Spiel die Aufstellung. Doppelklick auf `team-aufstellen.bat` (nicht im Standardlauf). Vor Kämpfen in Story, Stages, Türmen, Arena, Dream Realm und bei Truhen macht der Bot das selbst, nur nicht zwischen zwei Kämpfen von Auto Battle, mit eigenem Team je Modus: zuerst ein fertiges Team aus einem Guide, sonst nach der Rangliste. In den AFK Stages zählt er den Fraktionsbonus mit, probiert nach einer Niederlage nur noch ein zweites Team und merkt sich beide in `teams.json`. Abschalten: `automatisch = false` unter `[team]` |
@@ -100,7 +100,7 @@ Bei Fehlern schickt er bis zu drei Bildschirmfotos mit. Abschalten geht mit `bil
 
 Alle Helden bekommen automatisch das Level des schwächsten der fünf Haupthelden in der Resonating Hall. Der Bot levelt deshalb alle fünf gemeinsam. Er verbraucht dabei Gold, Erfahrung und Essenz, bis nichts mehr geht. Wer sparen will, lässt `leveln` in `eigene-config.toml` aus der Liste `aufgaben` weg.
 
-Reicht es nicht mehr für alle, levelt er einzeln weiter, den niedrigsten zuerst. Vorher holt er die am weitesten aufgestiegenen Helden unter die fünf Haupthelden. Dafür braucht er einen `helden_scan`. Abschalten: `haupthelden_tauschen = false` unter `[helden]`.
+Reicht es nicht mehr für alle, levelt er einzeln weiter, den niedrigsten zuerst. Noch vor dem Leveln holt er die am weitesten aufgestiegenen Helden unter die fünf Haupthelden. Dafür braucht er einen `helden_scan`. Abschalten: `haupthelden_tauschen = false` unter `[helden]`.
 
 Nicht automatisch: exklusive Ausrüstung und Schmieden.
 
@@ -151,9 +151,9 @@ Unten in `guide.txt` steht, welchen Helden der Bot als Nächstes aufsteigen lass
 
 `starten.bat aufstieg_vorschau` geht einen Schritt weiter: Der Bot aktualisiert den Guide, sucht den Helden im Spiel, prüft seinen Aufstieg noch einmal und öffnet das Aufstiegsfenster. Er liest es, speichert ein Bild und geht zurück. Dabei nennt er auch, ob er bestätigen würde und was dagegen spricht.
 
-`starten.bat aufstieg` und `spielen.bat` bestätigen wirklich. **Ein Aufstieg lässt sich nicht zurücknehmen.** Der Bot geht alle Helden durch und bestätigt nur, wenn der Guide den Aufstieg empfiehlt, der Held in der Rangliste bei S oder A steht, im Fenster genau die erwartete Stufe und Zahl an Kopien steht und genug davon da sind. Kostet der Aufstieg noch etwas anderes, lässt er es. Danach prüft er, ob es geklappt hat. Ist das unklar, macht er keine weiteren, bis ihr nachgesehen und `aufstiege.json` gelöscht habt.
+`starten.bat aufstieg` und `spielen.bat` bestätigen wirklich. **Ein Aufstieg lässt sich nicht zurücknehmen.** Der Bot öffnet alle Helden mit einem Ausrufezeichen und bestätigt nur, wenn der Aufstieg allein eigene Kopien kostet, im Fenster genau die erwartete Stufe und Zahl an Kopien steht und genug davon da sind. Kostet der Aufstieg noch etwas anderes, lässt er es. Danach prüft er, ob es geklappt hat. Ist das unklar, macht er keine weiteren, bis ihr nachgesehen und `aufstiege.json` gelöscht habt.
 
-Keinen Vorschlag und keinen Aufstieg gibt es, wenn etwas unklar ist, zum Beispiel:
+Mit `alle_mit_kopien = false` gilt zusätzlich: Der Guide muss den Aufstieg empfehlen und der Held bei S oder A stehen. Dann gibt es keinen Vorschlag und keinen Aufstieg, wenn etwas unklar ist, zum Beispiel:
 
 - Der Helden-Scan fehlt, ist unvollständig oder älter als sieben Tage.
 - Bei einem wichtigen Helden wurde der Aufstieg nicht gelesen. Für den Vorschlag in `guide.txt` sind zwei gleiche Scans hintereinander nötig, beim Aufsteigen liest der Bot die Stufe direkt im Spiel nach.

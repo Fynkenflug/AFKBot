@@ -187,7 +187,7 @@ def _open(bot: Bot) -> None:
         bot.tap_point((380, 1890), "Weekly Rewards", "Arena Master", wait=2.5)
 
     if bot.wait_until(_ready):
-        bot.save_debug("arena_start")  # für den genauen Platz fehlt noch ein Bild
+        bot.save_once("arena_start")  # für den genauen Platz fehlt noch ein Bild
 
 
 def run(bot: Bot) -> None:
@@ -219,7 +219,7 @@ def run(bot: Bot) -> None:
 def _fight(bot: Bot) -> str | None:
     """Bestreitet einen Kampf und gibt den Rang vom Ergebnis zurück, falls er lesbar ist."""
     bot.need("Battle", region=LOWER)
-    bot.save_debug("arena_kampf")
+    bot.save_once("arena_kampf")
     lineup.prepare(bot, ARENA)
     _remember_power(bot)
     bot.tap(bot.need("Battle", region=LOWER), wait=3)

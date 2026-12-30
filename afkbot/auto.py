@@ -62,9 +62,12 @@ def keep_awake(active: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if active else 0))
 
 
-def be_considerate(active: bool) -> None:
-    """Gibt dem Bot unter Windows eine niedrigere Priorität. BlueStacks und andere Programme gehen dann vor."""
-    if os.name == "nt" and active:
+def be_considerate(active: bool, quiet: bool = False) -> None:
+    """Gibt dem Bot unter Windows eine niedrigere Priorität. BlueStacks und andere Programme gehen dann vor.
+
+    quiet: Windows darf ihn zusätzlich im Energiesparmodus rechnen lassen, das ist leiser und langsamer.
+    """
+    if os.name == "nt" and (active or quiet):
         import ctypes
 
         kernel = ctypes.windll.kernel32
@@ -72,8 +75,8 @@ def be_considerate(active: bool) -> None:
         me = ctypes.c_void_p(kernel.GetCurrentProcess())
         kernel.SetPriorityClass(me, 0x4000)  # niedriger als normal
         # Windows 11 drosselt Programme, deren Fenster man nicht sieht. Das Lesen dauerte so vielleicht dreimal so
-        # lange (30.12.2026). Version 1, Tempo selbst bestimmen, nicht drosseln.
-        kernel.SetProcessInformation(me, 4, ctypes.byref((ctypes.c_uint32 * 3)(1, 1, 0)), 12)
+        # lange (30.12.2026). Version 1, Tempo selbst bestimmen, 0 = nicht drosseln.
+        kernel.SetProcessInformation(me, 4, ctypes.byref((ctypes.c_uint32 * 3)(1, 1, int(quiet))), 12)
 
 
 def auto(config: dict, root: Path, names: list[str] | None = None) -> int:

@@ -166,7 +166,7 @@ def _collect(bot: Bot, names: list[str]) -> tuple[dict[str, dict], bool]:
             rank, ex = hero["aufstieg"] or "Aufstieg ?", hero["ex"]
             log.info("%d. %s, %s, EX%s", len(heroes), hero["name"], rank, "?" if ex is None else f"+{ex}")
             if number < 3:
-                bot.save_debug("held_beispiel")  # zum Prüfen, ob richtig gelesen wird
+                bot.save_once("held_beispiel")  # zum Prüfen, ob richtig gelesen wird
         bot.tap(NEXT_HERO, wait=1.5)
     else:
         complete = False

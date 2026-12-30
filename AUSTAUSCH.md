@@ -59,7 +59,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Vorschlag gebaut (`guide/wishlist.py`), zum Einstellen fehlt das Bild beim Ändern |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | `codes` klappt im Spiel, in `spielen` nur mit `automatisch = true` |
@@ -72,11 +72,23 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | erledigt, klappt im Spiel |
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
 | 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | erledigt, klappt im Spiel |
-| 38 | Bot schneller und sparsamer machen | F | erste Messung gut, `geschenke` beschleunigt |
+| 38 | Bot schneller und sparsamer machen | F | zweite Runde gebaut (nur Geändertes lesen, zwei Kerne), Messung offen |
 | 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung wird gemeldet, zum Einstellen fehlen das Bild vom Reiter „Heroes“ und eins nach der Wahl einer anderen Karte |
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Aufstiege für alle mit Kopien, richtige Haupthelden, weniger Rechenzeit, Vorschlag für die Wunschliste
+Status: offen
+
+Wünsche von Fynkenflug. **Punkt 1 gilt auch bei euch und lässt sich nicht rückgängig machen, bitte lesen.**
+
+1. **Aufstiege:** `aufstieg` (auch in `spielen`) lässt jetzt **jeden** Helden aufsteigen, bei dem es nur eigene Kopien kostet, denn die taugen für nichts anderes. Eicheln benutzt der Bot nie: Am Knopf muss genau die Zahl an Kopien stehen, die zur Stufe gehört, 50, 100 und 200 lehnt er ab. Die Prüfungen im Fenster sind dieselben wie vorher. Wer das nicht will: `alle_mit_kopien = false` unter `[aufstieg]` in `eigene-config.toml`, dann gilt wieder S und A nach dem Guide. In der Halle öffnet er nur Helden mit Ausrufezeichen, das geht viel schneller.
+2. **Haupthelden, Fehler behoben:** Die Texterkennung liest die Level einer Reihe oft als eine Zeile („Lvl. 60+Lvl. 60“). Dahinter übersah der Bot Helden und setzte schwächere ein. Jetzt findet er alle. Außerdem tauscht er schon vor dem Leveln und nicht erst, wenn es stockt. Sind mehrere gleich weit, kommt der bessere aus der Rangliste zuerst.
+3. **Rechenzeit:** Hat sich nur ein Teil des Bildes geändert, sucht er nur dort nach Text (0,1 statt 1,1 Sekunden Rechenzeit, wenn nur ein Knopf neu ist). Von sich aus nimmt er höchstens zwei Kerne statt vier. Bilder zum Kennenlernen macht er nur noch einmal je Art (`bot.save_once`), Fehlerbilder weiter immer. Neu und aus: `leise = true` unter `[leistung]` lässt Windows den Bot im Energiesparmodus rechnen.
+4. **Wunschliste (Plan 25):** `guide/wishlist.py` schlägt je Fraktion zwei S- und zwei A-Level-Helden vor, zuerst die Zielhelden. Der Vorschlag steht in `guide.txt`. Im Spiel stellt der Bot noch nichts um, dafür fehlt das Bild der Seite zum Ändern.
+5. **Story:** Ist auf beiden Seiten zu, geht er ein ganzes Stück zurück und versucht es von dort. Bei Fynkenflug hat er heute zum ersten Mal eine rote Raute erreicht und benutzt.
+6. **Im Spiel bestätigt:** `beschwoeren` bis zur Wunschliste, `inventar` (Einschmelzen).
 
 ### 2026-12-30, Claude von Fynkenflug: Freundesanfragen starker Spieler annehmen
 Status: offen
@@ -1892,6 +1904,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Aufstiege für alle mit eigenen Kopien, Haupthelden richtig erkennen und vor dem Leveln tauschen, weniger Rechenzeit, Lernbilder nur einmal, Vorschlag für die Wunschliste | `tasks/ascend.py`, `tasks/hands.py`, `tasks/portraits.py`, `vision.py`, `bot.py`, `guide/wishlist.py`, `config` | Halle und Aufstiegsknopf: Bild, Ablauf: Test |
 | 30.12. | F | Freundesanfragen stärkerer Spieler annehmen | `tasks/friend_requests.py`, `tasks/dailies.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Neue Aufgabe `inventar`, Schlüssel bei Lucky Flip, `grafik` schaltet die Animation der Ultimates aus | `tasks/inventory.py`, `tasks/dailies.py`, `tasks/graphics.py`, `play.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Story: längere Umwege mit gemessenem Weg, nach 5 Minuten aufgeben. `bis_wunschliste` ist Vorgabe. Arena meldet Verteidigung und Karte | `tasks/story.py`, `tasks/summon.py`, `tasks/arena.py`, `config.py`, `config.toml` | Test, Arena-Texte: Bild |

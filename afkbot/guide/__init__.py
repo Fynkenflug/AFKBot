@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import invest
-from . import advisor, goals, store, teams
+from . import advisor, goals, store, teams, wishlist
 from .report import make_plan, report
 from .web import GuideError
 
@@ -69,6 +69,7 @@ def update(
         goals=state.goals,
         unknown=state.unknown_goals,
     )
+    text += "\n" + "\n".join(wishlist.lines([g.name for g in state.goals], state.heroes))
     text += "\n\n" + "\n".join([*state.advice.lines(), f"  {advisor.trust(root).text}"])
     if state.warning:
         text += f"\n\nHinweis: {state.warning}"

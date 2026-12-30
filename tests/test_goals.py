@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pytest
 
 from afkbot import guide
-from afkbot.guide import goals, store, teams
+from afkbot.guide import goals, store, teams, wishlist
 from afkbot.guide.report import report
 from afkbot.invest import Hero, find_phase, plan_ascensions
 
@@ -97,3 +97,14 @@ def test_setting_reaches_guide_txt(tmp_path, monkeypatch):
     guide.update(tmp_path, ["Rolan, Epic"], wishes=["Saida"])
     text = (tmp_path / "guide.txt").read_text(encoding="utf-8")
     assert text.index("Zielhelden") < text.index("Saida (Stufe S): fehlt noch, euer Wunsch")
+
+
+def test_wish_list_takes_goals_first_and_skips_finished_heroes():
+    chosen = wishlist.choose(
+        ["Rolan", "Eironn", "Bonnie"], [Hero("Rowan", "Supreme+"), Hero("Koko", "Elite")]
+    )
+    assert set(chosen) == {"Lightbearer", "Mauler", "Wilder", "Graveborn"}
+    assert chosen["Wilder"]["S"][0] == "Eironn"  # Zielheld
+    assert "Rowan" not in chosen["Lightbearer"]["S"]  # fertig
+    assert chosen["Mauler"]["A"][:2] == ["Koko", "Odie"]
+    assert all(len(names) >= wishlist.PER_LEVEL for levels in chosen.values() for names in levels.values())

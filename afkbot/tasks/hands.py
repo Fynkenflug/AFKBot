@@ -63,10 +63,13 @@ def swap(bot: Bot) -> int:
     if not ranks:
         log.info("Zum Tauschen der Haupthelden fehlt ein helden_scan.")
         return 0
+    ranking = store.load_ranking(bot.data_dir)
+    order = {key(name): -place for place, name in enumerate(ranking, 1)}
+    order = {k: order.get(k, -len(ranking) - 1) for k in ranks}
     swapped = 0
     for _ in range(TEAM_SIZE):
         hall = read_hall(bot.look(), pictures)
-        pair = next_swap(hall, ranks)
+        pair = next_swap(hall, ranks, order)
         if pair is None:
             break
         new, place = pair
@@ -119,14 +122,22 @@ def read_hall(screen: Screen, pictures: dict[str, np.ndarray]) -> Hall:
     return hall
 
 
-def next_swap(hall: Hall, ranks: dict[str, int]) -> tuple[str, Point] | None:
+def next_swap(
+    hall: Hall, ranks: dict[str, int], order: dict[str, int] | None = None
+) -> tuple[str, Point] | None:
     """Der am weitesten aufgestiegene Held kommt auf den Platz des Haupthelden mit der niedrigsten Stufe.
 
-    Bei gleicher Stufe bleibt alles, wie es ist. Wessen Stufe der Bot nicht kennt, den rührt er nicht an.
+    Sind mehrere gleich weit, kommt der bessere aus der Rangliste (order) zuerst. Ist der Hauptheld schon gleich
+    weit, bleibt alles, wie es ist. Wessen Stufe der Bot nicht kennt, den rührt er nicht an.
     """
     if len(hall.hands) + len(hall.unknown) + len(hall.companions) != TEAM_SIZE:
         return None
-    new = max((n for n in hall.others if n in ranks and n not in hall.hands), key=ranks.get, default=None)
+    order = order or {}
+    new = max(
+        (n for n in hall.others if n in ranks and n not in hall.hands),
+        key=lambda n: (ranks[n], order.get(n, 0)),
+        default=None,
+    )
     old = min((n for n in hall.hands if n in ranks), key=ranks.get, default=None)
     if new is not None and hall.companions:
         return new, min(hall.companions)
@@ -156,7 +167,7 @@ def _choose(bot: Bot, picture: np.ndarray, place: Point) -> bool:
         return False
     if not bot.tap_point((hit.x, hit.y), "Confirm", wait=2):
         return False
-    bot.save_debug("haupthelden_auswahl")
+    bot.save_once("haupthelden_auswahl")
     confirm = bot.look().find("Confirm", region=LOWER)
     if confirm is None:
         return False

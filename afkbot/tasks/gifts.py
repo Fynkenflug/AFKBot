@@ -375,7 +375,7 @@ def _claim_heroes(bot: Bot) -> int:
         if not bot.tap_point(_icon(badge), *HALL_LABELS, wait=3):
             break
         if len(tried) == 1:
-            bot.save_debug("geschenk_held")  # von dieser Seite gibt es noch kein Bild
+            bot.save_once("geschenk_held")  # von dieser Seite gibt es noch kein Bild
         if not _in_hall(bot.look()):
             claimed += _claim_page(bot)
         if not _back_to_hall(bot):
@@ -425,7 +425,7 @@ def _open_offers(bot: Bot) -> int:
         return 0
     if not bot.tap_point((timer.x, timer.y - OFFER_ICON_ABOVE), "Battle Modes", wait=4):
         return 0
-    bot.save_debug("angebote")
+    bot.save_once("angebote")
     return _claim_offers(bot) if is_offer(bot.look()) else 0
 
 
@@ -444,13 +444,13 @@ def run(bot: Bot) -> None:
             tried.append(badge)
             log.info("Geschenk bei %s ließ sich nicht öffnen.", badge)
             continue
-        bot.save_debug("geschenk")  # so lernen wir die Bildschirme dahinter kennen
+        bot.save_once("geschenk")  # so lernen wir die Bildschirme dahinter kennen
         got = _claim_inside(bot)
         log.info("Geschenk bei %s: %d Mal abgeholt", badge, got)
         if not got or visits[badge] >= MAX_VISITS:
             tried.append(badge)
         if not got:
-            bot.save_debug("geschenk_offen")
+            bot.save_once("geschenk_offen")
         claimed += got
     if offers := _open_offers(bot):
         bot.note(f"{offers} Mal etwas Kostenloses in den begrenzten Angeboten abgeholt")

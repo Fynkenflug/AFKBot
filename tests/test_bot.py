@@ -1401,3 +1401,15 @@ def test_request_for_a_rating_is_closed(game, tmp_path):
     assert bot.handle_popup() is PopupResult.DECLINED
     assert game.state == "overview"
     assert not (tmp_path / "debug").exists()
+
+
+def test_learning_pictures_are_taken_only_once(game, tmp_path):
+    """Fynkenflug, 30.12.2026: Bei jedem Geschenk entstand ein neues Bild. Eins genügt."""
+    bot = game.bot(tmp_path)
+    for _ in range(3):
+        bot.save_once("geschenk")
+        bot.save_debug("fehler_x")
+        bot.sleep(1)
+    names = [p.name for p in (tmp_path / "debug").glob("*.png")]
+    assert sum("geschenk" in n for n in names) == 1
+    assert sum("fehler_x" in n for n in names) == 3

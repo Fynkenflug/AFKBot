@@ -9,11 +9,13 @@ adb_pfad = ""
 paket = "com.farlightgames.igame.gp"
 
 [leistung]
-# So viele Kerne darf die Texterkennung benutzen. 0 = die Hälfte, höchstens vier. Weniger entlastet den PC,
+# So viele Kerne darf die Texterkennung benutzen. 0 = die Hälfte, höchstens zwei. Weniger entlastet den PC,
 # macht den Bot aber langsamer.
 kerne = 0
 # true: Windows lässt BlueStacks und andere Programme vor, wenn die Rechenzeit knapp wird.
 ruecksicht = true
+# true: Windows lässt den Bot im Energiesparmodus rechnen. Das macht den PC leiser, aber das Lesen dauert länger.
+leise = false
 
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
@@ -89,9 +91,12 @@ max_kaempfe = 7
 max_kaempfe = 5
 
 [aufstieg]
-# true: Der Bot lässt Helden selbst aufsteigen, wenn der Guide es empfiehlt, sie in der Rangliste bei
-# S oder A stehen und genug Kopien da sind. Auch in spielen.bat enthalten. false: Er macht es nie.
+# true: Der Bot lässt Helden selbst aufsteigen, wenn genug Kopien da sind. Eicheln benutzt er nie.
+# Auch in spielen.bat enthalten. false: Er macht es nie.
 automatisch = true
+# true: alle Helden, bei denen der Aufstieg nur eigene Kopien kostet. false: nur die, die der Guide empfiehlt und
+# die in der Rangliste bei S oder A stehen.
+alle_mit_kopien = true
 
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.

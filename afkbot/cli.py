@@ -183,7 +183,7 @@ def _play(args: argparse.Namespace, config: dict) -> int:
     chosen = args.command == "auto" and args.aufgaben
     with single_instance(wait=45 * 60 if chosen else 0):
         clean_debug(ROOT / "debug")
-        be_considerate(config["leistung"]["ruecksicht"])
+        be_considerate(config["leistung"]["ruecksicht"], config["leistung"]["leise"])
         if args.command == "auto":
             return auto(config, ROOT, args.aufgaben)
         if args.command == "spielen":

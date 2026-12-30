@@ -3,8 +3,9 @@
 Der Knopf "Ascend" auf dem Heldenbildschirm öffnet nur das Aufstiegsfenster.
 preview tippt in diesem Fenster nichts an, liest es und geht zurück.
 
-run geht alle Helden durch, deren Aufstieg der Guide empfiehlt, und bestätigt nur, wenn im Fenster
-alles passt. Fynkenflug hat das am 28.12.2026 freigegeben. Ein Aufstieg lässt sich nicht zurücknehmen:
+run lässt alle Helden aufsteigen, bei denen das nur eigene Kopien kostet, mit alle_mit_kopien = false nur die,
+die der Guide empfiehlt. Er bestätigt nur, wenn im Fenster alles passt. Fynkenflug hat das am 28. und 30.12.2026
+freigegeben. Ein Aufstieg lässt sich nicht zurücknehmen:
 Ist danach unklar, ob er geklappt hat, sperrt sich run, bis ein Mensch nachgesehen hat.
 """
 
@@ -18,14 +19,16 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from .. import guide
 from ..bot import Bot, PopupResult
 from ..errors import BotError, NotAvailable
 from ..guide import store
-from ..invest import Step
+from ..invest import ASCENSION_COST, ASCENSIONS, Hero, Step
 from ..vision import Line, Screen
-from .heroes import HALL_LABELS, first_hero, open_hall
+from . import portraits
+from .heroes import HALL_LABELS, first_hero, new_item_marks, open_hall
 from .roster import MAX_HEROES, MAX_UNKNOWN, NEXT_HERO, match_rank, read_hero
 
 log = logging.getLogger("afkbot")
@@ -38,6 +41,8 @@ LOG_FILE = "aufstiege.json"
 # "Ascend" (626, 1771), darunter vorhandene und nötige Kopien "1/3" (656, 1828)
 RANK_ROW = (1230, 1390)
 CONFIRM_AREA = (0.4, 0.9, 0.75, 0.94)
+HERO_MARKS = (60, 720, 1080, 1600)  # Bereich der Heldenbilder in der Halle
+MAX_MARKED, MAX_IN_A_ROW = 80, 6
 AMOUNT = re.compile(r"(\d+)\s*/\s*(\d+)")
 
 
@@ -57,6 +62,9 @@ def preview(bot: Bot) -> None:
 def run(bot: Bot) -> None:
     if reason := lock(bot):
         raise NotAvailable(reason)
+    if bot.config["aufstieg"]["alle_mit_kopien"]:
+        _run_all(bot)
+        return
     state, names = _load(bot)
     for doubt in state.advice.doubts:
         bot.note(f"Kein Aufstieg: {doubt}")
@@ -75,6 +83,84 @@ def run(bot: Bot) -> None:
     finally:
         bot.note(f"{done} Aufstiege geschafft")
         bot.goto_overview()
+
+
+def _run_all(bot: Bot) -> None:
+    """Lässt jeden Helden aufsteigen, bei dem es nur eigene Kopien kostet (Fynkenflug, 30.12.2026).
+
+    Kopien eines Helden taugen für nichts anderes. Eicheln teilen sich dagegen alle Helden, dafür bestätigt er nie.
+    In der Halle öffnet er nur Helden mit einem Ausrufezeichen, das geht viel schneller als alle durchzublättern.
+    """
+    try:
+        names = store.hero_names(bot.data_dir)
+    except guide.GuideError as error:
+        raise BotError(f"Ohne Heldenliste keine Aufstiege: {error}") from error
+    done, tried, scrolled = 0, [], False
+    open_hall(bot)
+    try:
+        for _ in range(MAX_MARKED):
+            screen = bot.look()
+            if not screen.find(*HALL_LABELS):
+                open_hall(bot)
+                scrolled = False
+                continue
+            hero = next((h for h in marked(screen, scrolled) if not portraits.known(h[1], tried)), None)
+            if hero is None:
+                bot.device.swipe(*portraits.HALL_SWIPE)
+                bot.sleep(1.5)
+                if not portraits.moved(screen, bot.look()):
+                    break  # unten angekommen
+                scrolled = True
+                continue
+            tried.append(hero[1])
+            if portraits.open_hero(bot, hero[0]):
+                done += _raise(bot, names)
+                bot.back(wait=2)
+    finally:
+        bot.note(f"{done} Aufstiege geschafft")
+        bot.goto_overview()
+
+
+def marked(screen: Screen, scrolled: bool = False) -> list[tuple[tuple[int, int], np.ndarray]]:
+    """Heldenbilder der Halle mit einem Ausrufezeichen rechts oben."""
+    marks = new_item_marks(screen.image, HERO_MARKS)
+    return [
+        (place, crop)
+        for place, crop in portraits.slots(screen, scrolled)
+        if any(45 < x - place[0] < 100 and 75 < place[1] - y < 130 for x, y in marks)
+    ]
+
+
+def _raise(bot: Bot, names: list[str]) -> int:
+    """Auf dem Heldenbildschirm: aufsteigen, solange die Kopien reichen."""
+    done = 0
+    for _ in range(MAX_IN_A_ROW):
+        hero = read_hero(bot, bot.device.screenshot(), names)
+        step = copies_step(bot.look(), hero) if hero else None
+        if step is None or not _try(bot, names, step, hero):
+            break
+        done += 1
+    return done
+
+
+def copies_step(screen: Screen, hero: dict) -> Step | None:
+    """Der nächste Aufstieg, wenn er nur Kopien kostet und genug da sind. Am Knopf steht zum Beispiel "1/1".
+
+    Ob dort Kopien oder Eicheln stehen, verrät die Menge: Eicheln kosten 50, 100 oder 200, Kopien nie so viel.
+    """
+    button = screen.find("Ascend", region=BUTTON_AREA)
+    if button is None or hero["aufstieg"] in (None, ASCENSIONS[-1]):
+        return None
+    near = [ln for ln in screen.lines if abs(ln.x - button.x) < 160 and abs(ln.y - button.y) < 90]
+    amounts = [m for ln in near if (m := AMOUNT.fullmatch(ln.text.strip()))]
+    if len(amounts) != 1 or int(amounts[0][1]) < int(amounts[0][2]):
+        return None
+    need, tier = int(amounts[0][2]), ASCENSIONS[ASCENSIONS.index(hero["aufstieg"]) + 1]
+    costs = [group[tier] for group in ASCENSION_COST.values() if tier in group]
+    if (need, 0) not in costs or need in {acorns for _, acorns in costs}:
+        log.info("%s: %d für %s sind keine Kopien, lasse es.", hero["name"], need, tier)
+        return None
+    return Step(Hero(hero["name"], hero["aufstieg"], hero["ex"]), tier, tier, need, 0, "")
 
 
 def _try(bot: Bot, names: list[str], step: Step, hero: dict) -> bool:

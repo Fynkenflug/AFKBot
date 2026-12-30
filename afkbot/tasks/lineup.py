@@ -313,7 +313,7 @@ def _arrange(
         log.info("Das beste Team für %s steht schon.", mode)
         return frozenset(wanted)
     log.info("Stelle das Team für %s auf: %s", mode, ", ".join(names))
-    bot.save_debug("team_vorher")
+    bot.save_once("team_vorher")
     for name in before:
         _take_down(bot, heroes.show(name, seen[name]))
     taken: list[Point] = []
@@ -326,7 +326,7 @@ def _arrange(
             )
     heroes.top()
     accepted[frozenset(wanted)] = taken
-    bot.save_debug("team_neu")
+    bot.save_once("team_neu")
     bot.note(f"Team für {mode}: {', '.join(names)} (Kampfkraft {power} -> {_power(bot.look())})")
     bot.note(f"Quelle: {why}")
     return frozenset(wanted)

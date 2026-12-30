@@ -18,7 +18,7 @@ import numpy as np
 
 from ..bot import Bot
 from ..guide.store import key
-from ..vision import Screen
+from ..vision import Line, Screen
 
 log = logging.getLogger("afkbot")
 
@@ -28,6 +28,7 @@ FOLDER = "heldenbilder"
 LEVEL = re.compile(r"L[vy][l1I]?\W*\d")
 # Ausschnitt in der Größe der Aufstellung, ohne Rand und ohne die Zeile mit dem Level
 HALF_WIDTH, HALF_HEIGHT = 48, 42
+LEVEL_RIGHT = 10  # so weit rechts von der Bildmitte steht das Level
 SAME = 0.92  # derselbe Held in der Halle
 FOUND = 0.85  # derselbe Held in der Aufstellung
 SCROLLED_TOP = 850  # weiter oben kann ein Bild nach dem Wischen angeschnitten sein
@@ -71,16 +72,27 @@ def slots(screen: Screen, scrolled: bool = False) -> list[tuple[tuple[int, int],
             continue
         # Ohne beide Überschriften ist die Reihe mit den Haupthelden schon oben hinausgewischt.
         row = OTHERS if (line.y > others.y if others else hands is None) else HANDS
-        # Vor dem Level steht manchmal ein Symbol, deshalb auf die gemessene Spalte rücken.
-        x = min(row.columns, key=lambda column: abs(column - line.x))
-        if abs(x - line.x) > 45:
-            continue
         y = line.y - row.above_level
         w, h = round(HALF_WIDTH / row.scale), round(HALF_HEIGHT / row.scale)
-        crop = cv2.resize(screen.image[y - h : y + h, x - w : x + w], (2 * HALF_WIDTH, 2 * HALF_HEIGHT))
-        if crop.std() > 10:  # sonst ist dort kein Bild
-            found[(x, y // 30)] = ((x, y), crop)
+        for x in _columns(line, row):
+            crop = cv2.resize(screen.image[y - h : y + h, x - w : x + w], (2 * HALF_WIDTH, 2 * HALF_HEIGHT))
+            if crop.std() > 10:  # sonst ist dort kein Bild
+                found[(x, y // 30)] = ((x, y), crop)
     return [found[place] for place in sorted(found, key=lambda p: (p[1], p[0]))]
+
+
+def _columns(line: Line, row: Row) -> list[int]:
+    """Spalten der Helden, zu denen die Zeile mit dem Level gehört.
+
+    Die Level einer Reihe liest der Bot oft als eine einzige Zeile, "Lvl. 60+Lvl. 60". Am 30.12.2026 übersah er so
+    Rowan und machte schwächere Helden zu Haupthelden.
+    """
+    if len(LEVEL.findall(line.text)) > 1 and line.left:
+        right = 2 * line.x - line.left
+        return [x for x in row.columns if line.left - 30 < x + LEVEL_RIGHT < right + 30]
+    # Vor dem Level steht manchmal ein Symbol, deshalb auf die gemessene Spalte rücken.
+    x = min(row.columns, key=lambda column: abs(column - line.x))
+    return [x] if abs(x - line.x) <= 45 else []
 
 
 def _best(image: np.ndarray, picture: np.ndarray) -> Hit:
@@ -97,7 +109,7 @@ def _best(image: np.ndarray, picture: np.ndarray) -> Hit:
     return best
 
 
-def _known(crop: np.ndarray, pictures: Iterable[np.ndarray]) -> bool:
+def known(crop: np.ndarray, pictures: Iterable[np.ndarray]) -> bool:
     # Den Rand weglassen, damit das Bild etwas verschoben sein darf.
     return any(_best(crop, picture[6:-6, 6:-6]).score >= SAME for picture in pictures)
 
@@ -149,19 +161,19 @@ def learn(bot: Bot, open_hall: Callable[[], None], read_name: Callable[[], str |
             open_hall()
             scrolled = False
             continue
-        new = next(((place, crop) for place, crop in slots(screen, scrolled) if not _known(crop, seen)), None)
+        new = next(((place, crop) for place, crop in slots(screen, scrolled) if not known(crop, seen)), None)
         if new is None:
             bot.device.swipe(*HALL_SWIPE)
             bot.sleep(1.5)
             swipes += 1
-            if swipes > MAX_SWIPES or not _moved(screen, bot.look()):
+            if swipes > MAX_SWIPES or not moved(screen, bot.look()):
                 break  # unten angekommen
             scrolled = True
             continue
         place, crop = new
         swipes = 0
         seen.append(crop)  # auch ohne lesbaren Namen nicht noch einmal öffnen
-        if not _open(bot, place):
+        if not open_hero(bot, place):
             continue
         if name := read_name():
             save(bot.data_dir, name, crop)
@@ -170,7 +182,7 @@ def learn(bot: Bot, open_hall: Callable[[], None], read_name: Callable[[], str |
     return learned
 
 
-def _open(bot: Bot, place: tuple[int, int]) -> bool:
+def open_hero(bot: Bot, place: tuple[int, int]) -> bool:
     """Tippt ein Heldenbild an. False: Die Halle ist noch offen, dann bloß nicht "Zurück" drücken.
 
     Am 28.12.2026 öffneten sich nach dem Wischen vier Helden nicht. Der Bot ging trotzdem zurück, verließ
@@ -186,7 +198,7 @@ def _open(bot: Bot, place: tuple[int, int]) -> bool:
     return False
 
 
-def _moved(before: Screen, after: Screen) -> bool:
+def moved(before: Screen, after: Screen) -> bool:
     area = (slice(750, 1620), slice(40, 1040))
     return float(cv2.absdiff(before.image[area], after.image[area]).mean()) > 4
 

@@ -88,8 +88,8 @@ def _look_for_unknown(bot: Bot) -> None:
     title = screen.find("Hands of Resonance", contains=True)
     if title is None:
         return
-    levels = [ln for ln in screen.lines if title.y + 100 < ln.y < 1560 and HERO_LEVEL.search(ln.text)]
-    if new := store.unknown_heroes(bot.data_dir, len(levels) - 2):  # ohne Chippy und Hammie
+    levels = sum(len(HERO_LEVEL.findall(ln.text)) for ln in screen.lines if title.y + 100 < ln.y < 1560)
+    if new := store.unknown_heroes(bot.data_dir, levels - 2):  # ohne Chippy und Hammie
         bot.note(f"{new} neue Helden entdeckt, der helden_scan ist veraltet")
 
 
@@ -133,9 +133,16 @@ def _level_button(screen: Screen) -> Line | None:
     return screen.find("Level Up All", region=LEVEL_REGION)
 
 
-def level_up(bot: Bot) -> None:
+def _prepare(bot: Bot) -> None:
     open_hall(bot)
     unlock_heroes(bot)
+    if main_heroes(bot.look()):
+        # Zuerst die richtigen fünf, sonst gehen die Rohstoffe an die falschen (Fynkenflug, 30.12.2026).
+        hands.swap(bot)
+
+
+def level_up(bot: Bot) -> None:
+    _prepare(bot)
     if bot.wait_until(_level_button, timeout=6) is None:
         if main_heroes(bot.look()):
             _level_main_heroes(bot)
@@ -221,23 +228,17 @@ def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tupl
 def _level_main_heroes(bot: Bot, steps: int = 0) -> None:
     """Zieht die fünf Haupthelden gleichmäßig hoch, bis die Rohstoffe nicht mehr reichen.
 
-    Geht es beim schwächsten nicht weiter, holt er erst weiter aufgestiegene Helden herein, falls es welche gibt
-    (hands.py). Danach levelt er alle, für die es noch reicht, den niedrigsten zuerst. steps: So viele
+    Geht es beim schwächsten nicht weiter, levelt er alle, für die es noch reicht, den niedrigsten zuerst. steps: So viele
     Schritte gab es schon mit "Level Up All".
     """
     left = bot.config["helden"]["max_levelschritte"]
-    last, checked = 0, False
+    last = 0
     blocked: set[int] = set()  # Level, für die gerade etwas fehlt. Die Kosten hängen nur am Level.
     try:
         while left > steps:
             heroes = _read_main_heroes(bot)
             if not heroes:
                 raise BotError("Die Haupthelden in der Resonating Hall sind nicht lesbar.")
-            if blocked and not checked:
-                checked = True
-                if hands.swap(bot):
-                    blocked.clear()
-                    continue
             # Bei gleichem Level kommt erst ein anderer dran, nicht wieder der von eben.
             order = sorted(heroes, key=lambda h: (h[0], h[1] == last))
             chosen = next_to_level(order, blocked)
@@ -374,7 +375,7 @@ def new_item_marks(
 def equip(bot: Bot) -> None:
     open_hall(bot)
     bot.tap(bot.need("Equipment"), wait=4)
-    bot.save_debug("ausruestung_offen")
+    bot.save_once("ausruestung_offen")
     chests = _open_chests(bot)
 
     equipped = 0
@@ -443,5 +444,5 @@ def _equip_class(bot: Bot, mark: tuple[int, int]) -> bool:
             bot.back(wait=3)
             return True
     log.warning("Ausrüstung bei einer Markierung nicht gefunden.")
-    bot.save_debug("ausruestung")
+    bot.save_once("ausruestung")
     return False
