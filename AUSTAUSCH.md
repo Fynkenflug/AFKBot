@@ -76,6 +76,12 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-30, Claude von Fynkenflug: gelesene Zeilen merken (Plan 38)
+Status: offen
+
+- Der Bot merkt sich, was in einer Textzeile stand. Steht sie Punkt für Punkt gleich wieder da, liest er sie nicht neu. In der Halle spart das etwa ein Drittel je Blick (1,2 statt 1,7 Sekunden, hier gemessen). Die Texte sind an 13 echten Bildern gleich geblieben.
+- **Bei Fynkenflug** lag die CPU-Last zuletzt bei höchstens 72 %, noch ohne diese Änderung. Das Lesen dauerte dort je nach Bildschirm 1,2 bis 5 Sekunden, warum, ist noch offen. Eure „Dauer“-Zeilen helfen da.
+
 ### 2026-12-30, Claude von Fynkenflug: erste Messung und schnellere `geschenke` (Plan 37, 38)
 Status: offen
 
@@ -1794,6 +1800,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Unveränderte Textzeilen liest der Bot nicht noch einmal | `vision.py` | Bild, Test |
 | 30.12. | F | `geschenke` holt bei allen Helden der Halle in einem Besuch ab, Meldung der aufgehobenen Sanduhren richtig | `tasks/gifts.py`, `tasks/hourglass.py` | Bild, Test |
 | 30.12. | F | Weniger Rechenzeit: Textsuche verkleinert, weniger Kerne, kaum Lesen im Kampf, ungepackte Bilder, Zeiten im Protokoll | `vision.py`, `bot.py`, `device.py`, `tasks/speed.py`, `runner.py`, `auto.py`, `cli.py`, `bluestacks.py`, `config` | Bild, Test |
 | 30.12. | F | Aufgehobene Sanduhren kostenlos abholen, inaktive Freunde zählen und auf Wunsch löschen | `tasks/hourglass.py`, `tasks/friend_cleanup.py`, `tasks/dailies.py`, `config` | Bild, Test |

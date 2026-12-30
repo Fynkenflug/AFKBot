@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
 import cv2
@@ -18,6 +19,7 @@ FAINT_SCORE = 0.25  # darunter ist es Rauschen
 # So hoch ist das verkleinerte Bild, auf dem die Texterkennung Zeilen sucht. Gemessen am 30.12.2026 an 73 echten
 # Bildern: 1,6 statt 2,9 Sekunden. Bei 1280 verschmolzen "51K/610" und "7556/1380", bei 960 fehlte noch mehr.
 SEARCH_SIZE = 1408
+MAX_KNOWN = 3000  # so viele gelesene Zeilen merkt er sich höchstens
 
 # Suchbereiche als Anteile: links, oben, rechts, unten
 FULL = (0.0, 0.0, 1.0, 1.0)
@@ -74,6 +76,32 @@ def matches(text: str, wanted: str, contains: bool = False) -> bool:
     return len(b) >= 6 and SequenceMatcher(None, a, b).ratio() >= 0.87
 
 
+class _KnownTexts:
+    """Merkt sich gelesene Textzeilen. Steht dieselbe Zeile Punkt für Punkt gleich wieder da, liest er sie nicht neu.
+
+    Auf der Heldenseite und in der Halle ändern sich von Blick zu Blick meist nur ein paar Zahlen.
+    """
+
+    def __init__(self, recognizer) -> None:
+        self.recognizer = recognizer
+        self.known: dict[tuple, tuple[str, float]] = {}
+
+    def __call__(self, args):
+        from rapidocr.ch_ppocr_rec.typings import TextRecOutput
+
+        images = [args.img] if isinstance(args.img, np.ndarray) else list(args.img)
+        keys = [(image.shape, hashlib.sha256(image.tobytes()).digest()) for image in images]
+        new = {key: image for key, image in zip(keys, images, strict=True) if key not in self.known}
+        if len(self.known) + len(new) > MAX_KNOWN:
+            self.known.clear()
+            new = dict(zip(keys, images, strict=True))
+        if new:
+            result = self.recognizer(replace(args, img=list(new.values())))
+            self.known.update(zip(new, zip(result.txts, result.scores, strict=True), strict=True))
+        texts, scores = zip(*(self.known[key] for key in keys), strict=True)
+        return TextRecOutput(images, texts, scores, [None] * len(images), 0.0)
+
+
 def _calm_engine(threads: int):
     """Texterkennung mit wenigen Kernen, die in den Pausen nicht weiter rechnen.
 
@@ -95,7 +123,7 @@ def _calm_engine(threads: int):
         engine = RapidOCR(params={"Global.log_level": "error"})
         # Die Modelle lädt RapidOCR erst, wenn sie gebraucht werden. Hier gelten noch die Optionen von oben.
         engine._load_det_model()
-        engine._load_rec_model()
+        engine.text_rec = _KnownTexts(engine._load_rec_model())
         return engine
     finally:
         OrtInferSession._init_sess_opts = staticmethod(plain)
