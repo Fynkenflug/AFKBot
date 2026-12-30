@@ -105,6 +105,8 @@ def friends(bot: Bot) -> None:
         bot.note("Noch keine Freunde im Spiel, deshalb gibt es keine Freundschaftspunkte")
     else:
         log.info("Freundschaftspunkte waren schon abgeholt.")
+    if bot.config["freunde"]["annehmen"]:
+        friend_requests.accept(bot)
     if bot.config["freunde"]["anfragen"]:
         friend_requests.send(bot)
     if bot.config["freunde"]["loeschen"]:

@@ -30,7 +30,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `belohnungen` | AFK-Belohnungen, Belohnungen für geschaffte AFK Stages und kostenlose Instant-AFK |
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `geschenke` | alle Symbole der Hauptansicht mit einem Geschenk öffnen und abholen, was kostenlos ist (nicht im Standardlauf) |
-| `freunde` | Freundschaftspunkte senden und empfangen |
+| `freunde` | Freundschaftspunkte senden und empfangen, Anfragen stärkerer Spieler annehmen (aus mit `annehmen = false` unter `[freunde]`) |
 | `freunde_vorschau` | zählen, wie viele Freunde lange nicht im Spiel waren. Gelöscht wird dabei niemand (nicht im Standardlauf). Mit `loeschen = true` unter `[freunde]` löscht `freunde` sie, höchstens drei am Tag |
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials, dazu alle Schlüssel bei Lucky Flip benutzen |

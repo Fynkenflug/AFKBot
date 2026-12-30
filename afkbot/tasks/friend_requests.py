@@ -1,8 +1,9 @@
-"""Schickt Freundesanfragen an Spieler, die stärker sind als das eigene Konto (Plan 23).
+"""Freundesanfragen: an stärkere Spieler schicken und von stärkeren Spielern annehmen (Plan 23).
 
 Das Spiel schlägt unter "Add Friends" immer einen Spieler mit seiner Kampfkraft vor (Bild vom 29.12.2026).
-"Friend" schickt die Anfrage, "Suggested 3/3" zeigt jemand anderen. Der Bot schreibt niemandem, nimmt keine
-Anfragen an und löscht niemanden. In den Vorgaben ist das aus.
+"Friend" schickt die Anfrage, "Suggested 3/3" zeigt jemand anderen. Das Schicken ist in den
+Vorgaben aus. Unter "Friend Requests" nimmt der Bot nur an, wer eine höhere Kampfkraft hat als das eigene Konto
+(Fynkenflug, 30.12.2026). Alle anderen Anfragen bleiben liegen. Er schreibt niemandem und löscht hier niemanden.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
-from ..vision import Line, Screen
+from ..vision import Line, Screen, green_blobs
 
 log = logging.getLogger("afkbot")
 
@@ -27,6 +28,7 @@ BUTTONS = (0.0, 0.72, 1.0, 0.79)
 PLUS_EMPTY = (960, 1632)
 PLUS = (118, 1632)
 MAX_SUGGESTIONS = 10
+MAX_ACCEPTED = 20
 
 
 def number(text: str) -> int | None:
@@ -61,6 +63,51 @@ def _suggested(screen: Screen) -> tuple[Line, int] | None:
 
 def _friend_button(screen: Screen) -> Line | None:
     return next((ln for ln in screen.find_all("Friend") if ln.x > 540 and 1390 < ln.y < 1510), None)
+
+
+def requests(screen: Screen) -> list[tuple[tuple[int, int], int]]:
+    """Offene Anfragen von oben nach unten: der grüne Haken und die Kampfkraft auf gleicher Höhe.
+
+    Darunter steht bei manchen eine zweite Zahl, die zählt nicht. Plätze vom Bild vom 30.12.2026.
+    """
+    found = []
+    for x, y, *_ in sorted(green_blobs(screen.image), key=lambda blob: blob[1]):
+        if not (890 < x < 995 and 600 < y < 1650):
+            continue
+        powers = [
+            v for ln in screen.lines if 280 < ln.x < 430 and abs(ln.y - y) < 25 and (v := number(ln.text))
+        ]
+        if len(powers) == 1:
+            found.append(((x, y), powers[0]))
+    return found
+
+
+def accept(bot: Bot) -> None:
+    """Nimmt Anfragen stärkerer Spieler einzeln an. "Agree to All" und "Ignore All" tippt er nie an."""
+    bot.goto_overview()
+    own = _power(bot.look(), OWN_POWER)
+    if own is None:
+        log.info("Eigene Kampfkraft nicht lesbar, nehme keine Freundesanfragen an.")
+        return
+    _open(bot)
+    bot.tap(bot.need("Friend Requests"), wait=2.5)
+    accepted, before = 0, None
+    while accepted < MAX_ACCEPTED:
+        screen = bot.look()
+        now = requests(screen)
+        strong = [point for point, power in now if power > own]
+        if not strong or now == before:
+            break
+        if not bot.tap_point(strong[0], "Friend Requests", wait=2.5):
+            break
+        if bot.handle_popup() in (PopupResult.DECLINED, PopupResult.COSTS):
+            bot.note("Rückfrage beim Annehmen abgelehnt, Bild siehe Ordner debug")
+            break
+        before = now
+        if requests(bot.look()) != now:
+            accepted += 1
+    if accepted:
+        bot.note(f"{accepted} Freundesanfragen von stärkeren Spielern angenommen")
 
 
 def send(bot: Bot) -> None:

@@ -1,5 +1,6 @@
 """Freundesanfragen, Texte und Plätze aus den Bildern vom 29.12.2026."""
 
+import cv2
 import pytest
 
 from afkbot.tasks import TASKS
@@ -87,3 +88,62 @@ def test_question_is_declined(game, tmp_path):
     run(game, tmp_path)
     assert game.confirmed == []
     assert social.asked == []
+
+
+class Inbox:
+    """Reiter "Friend Requests" wie auf dem Bild vom 30.12.2026, je Anfrage die Kampfkraft."""
+
+    def __init__(self, game, powers, own="25K", works=True):
+        Social(game, ["1"], own=own)
+        self.game, self.powers, self.accepted, self.works = game, list(powers), [], works
+        game.screens["add"]["actions"] = {(540, 440): "inbox"}
+        never = lambda: pytest.fail("Alle auf einmal!")  # noqa: E731
+        game.add("inbox", [], {(415, 1796): never, (844, 1792): never})
+        game.screens["inbox"]["texts"] = lambda: [
+            ("Add Friends", 216, 438), ("Friend Requests", 538, 438), ("Ignore All", 415, 1796),
+            ("Agree to All", 844, 1792),
+            *((p, 352, 766 + 238 * i) for i, p in enumerate(self.powers)),
+            *(("999999", 360, 817 + 238 * i) for i in range(len(self.powers))),
+        ]  # fmt: skip
+        plain, tap = game.screenshot, game.tap
+        game.screenshot = lambda: self.paint(plain())
+        game.tap = lambda x, y: (self.check(x, y), tap(x, y))
+
+    def paint(self, image):
+        if self.game.state == "inbox" and not self.game.popup:
+            for i in range(len(self.powers)):
+                cv2.circle(image, (942, 768 + 238 * i), 46, (90, 160, 100), -1)
+        return image
+
+    def check(self, x, y):
+        row = round((y - 768) / 238)
+        if self.game.state == "inbox" and abs(x - 942) < 46 and row < len(self.powers) and self.works:
+            self.accepted.append(self.powers.pop(row))
+
+
+def receive(game, tmp_path, **settings):
+    bot = game.bot(tmp_path, freunde=settings)
+    TASKS["freunde"][1](bot)
+    return bot
+
+
+def test_only_requests_of_stronger_players_are_accepted(game, tmp_path):
+    inbox = Inbox(game, ["15K", "32K", "20K", "1811K"])
+    bot = receive(game, tmp_path)
+    assert inbox.accepted == ["32K", "1811K"]
+    assert inbox.powers == ["15K", "20K"]
+    assert "2 Freundesanfragen von stärkeren Spielern angenommen" in bot.notes
+
+
+@pytest.mark.parametrize(("own", "settings"), [("Name", {}), ("25K", {"annehmen": False})])
+def test_nothing_is_accepted_when_off_or_unclear(game, tmp_path, own, settings):
+    inbox = Inbox(game, ["32K"], own=own)
+    receive(game, tmp_path, **settings)
+    assert inbox.accepted == []
+
+
+def test_stops_when_accepting_does_nothing(game, tmp_path):
+    Inbox(game, ["32K"], works=False)
+    bot = receive(game, tmp_path)
+    assert len([t for t in game.taps if t[0] == "inbox"]) == 1
+    assert not any("angenommen" in note for note in bot.notes)

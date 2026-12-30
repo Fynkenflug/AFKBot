@@ -27,7 +27,7 @@ DEFAULTS: dict[str, dict] = {
     },
     "team": {"automatisch": True},
     "grafik": {"automatisch": False},
-    "freunde": {"anfragen": False, "anfragen_pro_tag": 3, "loeschen": False, "inaktiv_tage": 14, "loeschen_pro_tag": 3, "behalten": []},
+    "freunde": {"annehmen": True, "anfragen": False, "anfragen_pro_tag": 3, "loeschen": False, "inaktiv_tage": 14, "loeschen_pro_tag": 3, "behalten": []},
     "inventar": {"einschmelzen": True},
     "codes": {"automatisch": False, "suchen": True, "eigene": []},
     "dream_realm": {"max_kaempfe": 7},

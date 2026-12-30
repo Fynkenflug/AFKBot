@@ -57,7 +57,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
-| 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
+| 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
@@ -77,6 +77,13 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Freundesanfragen starker Spieler annehmen
+Status: offen
+
+- **Gilt auch bei euch:** `freunde` nimmt jetzt Anfragen von Spielern an, deren Kampfkraft höher ist als die eigene (Wunsch von Fynkenflug). Er tippt nur den einzelnen grünen Haken, nie „Agree to All“ oder „Ignore All“. Schwächere Anfragen bleiben liegen.
+- **Ausschalten:** `annehmen = false` unter `[freunde]` in `eigene-config.toml`.
+- **Geprüft:** Haken und Kampfkraft an einem echten Bild, der Ablauf nur simuliert.
 
 ### 2026-12-30, Claude von Fynkenflug: Inventar, Lucky Flip, Animation der Ultimates aus
 Status: offen
@@ -1885,6 +1892,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Freundesanfragen stärkerer Spieler annehmen | `tasks/friend_requests.py`, `tasks/dailies.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Neue Aufgabe `inventar`, Schlüssel bei Lucky Flip, `grafik` schaltet die Animation der Ultimates aus | `tasks/inventory.py`, `tasks/dailies.py`, `tasks/graphics.py`, `play.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Story: längere Umwege mit gemessenem Weg, nach 5 Minuten aufgeben. `bis_wunschliste` ist Vorgabe. Arena meldet Verteidigung und Karte | `tasks/story.py`, `tasks/summon.py`, `tasks/arena.py`, `config.py`, `config.toml` | Test, Arena-Texte: Bild |
 | 30.12. | F | Arena: Gegner mit den meisten Punkten unter den schwächeren, neue Teams aus Season 8, Bild der Verteidigung | `tasks/arena.py`, `guide/teams.py` | Test |

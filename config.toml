@@ -47,6 +47,9 @@ max_siege = 100
 automatisch = true
 
 [freunde]
+# true: Der Bot nimmt Freundesanfragen von Spielern an, die eine höhere Kampfkraft haben als ihr. Andere Anfragen
+# lässt er liegen.
+annehmen = true
 # true: Der Bot schickt nach den Freundschaftspunkten Freundesanfragen an vorgeschlagene Spieler, die eine höhere
 # Kampfkraft haben als ihr. Er schreibt niemandem und löscht niemanden.
 anfragen = false
