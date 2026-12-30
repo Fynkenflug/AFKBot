@@ -6,6 +6,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
 from pathlib import Path
@@ -67,6 +68,25 @@ UNWANTED = (
 )
 
 
+SAME_MOMENT = 0.2  # Sekunden, in denen ein zweiter Blick dasselbe zeigt wie der erste
+
+
+@dataclass
+class Effort:
+    """Womit der Bot seine Zeit verbringt. Steht nach jeder Aufgabe im Protokoll."""
+
+    pictures: int = 0
+    picture_seconds: float = 0
+    reads: int = 0
+    read_seconds: float = 0
+
+    def __str__(self) -> str:
+        return (
+            f"{self.pictures} Bilder in {self.picture_seconds:.0f} s, "
+            f"{self.reads} Mal gelesen in {self.read_seconds:.0f} s"
+        )
+
+
 class PopupResult(Enum):
     NONE = auto()
     CONFIRMED = auto()
@@ -76,6 +96,14 @@ class PopupResult(Enum):
 
 
 GUIDE_NEXT = (926, 1094)  # Pfeil rechts neben den Karten mit neuen Spielregeln
+
+
+def _bar_gone(before: Screen, after: Screen) -> bool:
+    """Ist am unteren Rand ein ganz anderes Bild als vorher in der Hauptansicht?"""
+    strip = slice(1780, 1910)
+    return (
+        float(cv2.absdiff(before.image[strip], after.image[strip]).mean()) > 50
+    )  # gemessen: Hauptansicht bis 30, andere Seiten ab 68
 
 
 class Bot:
@@ -98,8 +126,15 @@ class Bot:
         self.stay = False  # am Ende des Laufs nicht zur Hauptansicht, hier spielt ein Mensch weiter
         self.done: set[str] = set()  # Aufgaben, die in diesem Lauf schon geklappt haben
         self.speed_failed: set[tuple[int, int]] = set()  # siehe tasks/speed.py
-        self.sleep = sleep
+        self._seen: Screen | None = None  # gilt nur, bis der Bot tippt oder wartet
+        self._seen_at = 0.0
+        self.effort = Effort()
+        self._sleep = sleep
         self.clock = clock
+
+    def sleep(self, seconds: float) -> None:
+        self._seen = None
+        self._sleep(seconds)
 
     def note(self, text: str) -> None:
         log.info("%s", text)
@@ -117,21 +152,42 @@ class Bot:
         raise BotError("Die Kontoseite des Spiels ist offen. Bitte von Hand schließen.")
 
     def _look(self) -> Screen:
-        image = self.device.screenshot()
+        if self._seen is not None and self.clock() - self._seen_at < SAME_MOMENT:
+            return self._seen  # zweimal hintereinander hinsehen, ohne dass etwas passiert ist
+        image = self._picture()
         height, width = image.shape[:2]
         if (width, height) != (WIDTH, HEIGHT):
             raise SetupError(
                 f"Falsche Auflösung {width}x{height}. In BlueStacks unter "
                 "Einstellungen > Anzeige Hochformat 1080 x 1920 einstellen."
             )
-        return Screen(image, self.reader(image))
+        self._seen = Screen(image, self._read(image))
+        self._seen_at = self.clock()
+        return self._seen
 
     def glance(self) -> Screen:
         """Nur das Bild ohne Texterkennung. Das geht viel schneller, etwa beim Warten und Suchen."""
-        return Screen(self.device.screenshot())
+        return Screen(self._picture())
+
+    def _picture(self):
+        start = time.perf_counter()
+        try:
+            return self.device.screenshot()
+        finally:
+            self.effort.pictures += 1
+            self.effort.picture_seconds += time.perf_counter() - start
+
+    def _read(self, image) -> list[Line]:
+        start = time.perf_counter()
+        try:
+            return self.reader(image)
+        finally:
+            self.effort.reads += 1
+            self.effort.read_seconds += time.perf_counter() - start
 
     def tap(self, target: Line | tuple[int, int], wait: float = 1.5) -> None:
         x, y = (target.x, target.y) if isinstance(target, Line) else target
+        self._seen = None
         self.device.tap(x, y)
         self.sleep(wait)
 
@@ -168,6 +224,7 @@ class Bot:
         return self.tap_text("Tap to close", contains=True, timeout=timeout)
 
     def back(self, wait: float = 1.5) -> None:
+        self._seen = None
         self.device.back()
         self.sleep(wait)
 
@@ -356,6 +413,7 @@ class Bot:
     def open_from_overview(self, point: tuple[int, int], name: str, label: str | None = None) -> None:
         """Tippt in der Menüleiste und wiederholt das, falls ein Tipp verloren geht."""
         self.goto_overview()
+        bar = self.glance()
         if label and self.look().find(label, region=BAR, contains=True) is None:
             raise NotAvailable(f"'{name}' fehlt in der Leiste, vermutlich noch nicht freigeschaltet")
         # Ist der Knopf dunkel, liegt ein Schloss darauf. Drei Versuche kosteten dort über eine Minute.
@@ -367,7 +425,10 @@ class Bot:
             if screen.is_overview() and screen.find("unlock", contains=True):
                 raise NotAvailable(f"'{name}' ist noch nicht freigeschaltet")
             if not screen.is_overview() or self.wait_until(lambda s: not s.is_overview(), timeout=8):
-                self.sleep(2)
+                self.sleep(1)
+                if _bar_gone(bar, self.glance()):
+                    return  # das sieht er auch ohne noch einmal zu lesen
+                self.sleep(1)
                 # Einmal kann nur die Leiste kurz unlesbar gewesen sein.
                 if not self.look().is_overview():
                     return

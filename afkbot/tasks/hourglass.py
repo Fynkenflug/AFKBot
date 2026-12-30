@@ -10,6 +10,9 @@ import logging
 import re
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from ..bot import AFK_PROGRESS, Bot, PopupResult
 from ..errors import BotError
 from ..vision import LOWER, Line, Screen
@@ -22,6 +25,7 @@ EVENING_FILE = "sanduhr-abends.txt"
 # Unter der Sanduhr steht nur die Zahl der Versuche, zum Beispiel "x2".
 COUNT = re.compile(r"[x×]\s?[1-9]", re.I)
 MAX_TRIES = 4
+SAVED_BUTTON = (0.7, 0.62, 0.92, 0.69)  # gelbes "Claim" über der Sanduhr, bei (888, 1255)
 # Einer dieser Texte steht auf dem Bildschirm mit Truhe und Sanduhr. Bei einem neuen Konto
 # sind das nur die beiden Knöpfe am unteren Rand (echtes Spiel, 22.12.2026).
 AFK_SCREEN = ("AFK", "Reward", "Claim", "Collect", "Resonating Hall", "Chain Proxy")
@@ -83,6 +87,51 @@ def _find(bot: Bot) -> tuple[int, int] | None:
         if answer is PopupResult.COSTS:
             return None  # das war die Sanduhr, aber nichts mehr kostenlos
     return None
+
+
+def claim_saved(bot: Bot) -> bool:
+    """Holt aufgehobene Versuche früherer Tage ab, "Saved Attempts" (Plan 37, Bild vom 30.12.2026).
+
+    Neben der Sanduhr steht dafür ein gelbes "Claim". Auf der Seite dahinter gibt es zwei Knöpfe "Claim All":
+    der grüne links kostet 50 Diamanten, der orange rechts nichts. Angetippt wird nur der orange, und nur,
+    wenn unter ihm keine Zahl steht.
+    """
+    button = bot.look().find("Claim", region=SAVED_BUTTON)
+    if button is None:
+        return False
+    bot.tap(button, wait=2.5)
+    if not bot.wait_for("Saved Attempts", contains=True, timeout=6):
+        bot.save_debug("sanduhr_gespeichert")
+        bot.goto_overview()
+        open_afk_screen(bot)
+        return False
+    free = free_claim(bot.look())
+    if free:
+        bot.tap(free, wait=2.5)
+        answer = bot.handle_popup()
+        if answer is PopupResult.NONE and bot.close_reward(timeout=8):
+            bot.note("Aufgehobene Sanduhren kostenlos abgeholt")
+        else:
+            bot.save_debug("sanduhr_gespeichert")
+            bot.note("Aufgehobene Sanduhren nicht abgeholt, Bild siehe Ordner debug")
+    if bot.look().find("Saved Attempts", contains=True):
+        bot.back(wait=2)
+    return bool(free)
+
+
+def free_claim(screen: Screen) -> Line | None:
+    """Der orange Knopf "Claim All" rechts. None, wenn dort etwas nicht stimmt."""
+    hit = next((ln for ln in screen.find_all("Claim All", region=LOWER) if ln.x > 640), None)
+    if hit is None:
+        return None
+    if any(
+        re.search(r"\d", ln.text) and abs(ln.y - hit.y) < 90 and ln.x > 600
+        for ln in (*screen.lines, *screen.faint)
+    ):
+        return None
+    patch = screen.image[hit.y - 50 : hit.y - 35, hit.x - 120 : hit.x + 120]
+    hue, saturation, _ = np.median(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV).reshape(-1, 3), axis=0)
+    return hit if 8 <= hue <= 28 and saturation > 120 else None
 
 
 def open_afk_screen(bot: Bot) -> None:

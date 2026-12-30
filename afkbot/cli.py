@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import config as config_module
 from . import discord, play, schedule, testround
-from .auto import auto, clean_debug, keep_awake, planned_tasks, update_guide, with_scan
+from .auto import auto, be_considerate, clean_debug, keep_awake, planned_tasks, update_guide, with_scan
 from .bluestacks import BlueStacks
 from .bot import Bot
 from .device import Device
@@ -54,7 +54,7 @@ def play_alone(config: dict) -> None:
     """Startet BlueStacks, falls nötig, und lässt den Bot selbst entscheiden."""
     limit = config["truhen"]["max_minuten"]
     config = play.settings(config)
-    player, reader = BlueStacks(config["geraet"]), make_ocr_reader()
+    player, reader = BlueStacks(config["geraet"]), make_ocr_reader(config["leistung"]["kerne"])
     with_pictures = config["auto"]["bilder_senden"]
     keep_awake(True)
     try:
@@ -183,6 +183,7 @@ def _play(args: argparse.Namespace, config: dict) -> int:
     chosen = args.command == "auto" and args.aufgaben
     with single_instance(wait=45 * 60 if chosen else 0):
         clean_debug(ROOT / "debug")
+        be_considerate(config["leistung"]["ruecksicht"])
         if args.command == "auto":
             return auto(config, ROOT, args.aufgaben)
         if args.command == "spielen":
@@ -192,7 +193,7 @@ def _play(args: argparse.Namespace, config: dict) -> int:
             return 0
         device = Device.connect(config["geraet"])
         log.info("Verbunden mit %s", device.address)
-        bot = Bot(device, make_ocr_reader(), config, ROOT / "debug")
+        bot = Bot(device, make_ocr_reader(config["leistung"]["kerne"]), config, ROOT / "debug")
         if args.command in BOT_COMMANDS:
             BOT_COMMANDS[args.command](bot)
             return 0

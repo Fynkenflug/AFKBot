@@ -11,7 +11,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..errors import BotError
 from ..vision import BAR, LOWER, Screen
-from . import friend_requests, hourglass, stages
+from . import friend_cleanup, friend_requests, hourglass, stages
 
 log = logging.getLogger("afkbot")
 
@@ -30,6 +30,8 @@ def claim_visible(bot: Bot, limit: int = 8) -> int:
     tried: set[tuple[int, int]] = set()
     for _ in range(limit):
         screen = bot.look()
+        if screen.find("Saved Attempts", contains=True):
+            break  # dort kostet ein "Claim All" Diamanten, siehe hourglass.claim_saved
         hits = [h for label in CLAIM_LABELS for h in screen.find_all(label)]
         hits = [h for h in hits if not bot.price_near(screen, (h.x, h.y))]
         # Ausgegraute Knöpfe bleiben stehen: jede Stelle nur einmal antippen.
@@ -85,6 +87,7 @@ def afk_rewards(bot: Bot) -> None:
         bot.note("Unklar, ob die AFK-Belohnungen abgeholt sind, Bild siehe Ordner debug")
         if not hourglass.reserved_for_evening(bot.data_dir):
             hourglass.open_afk_screen(bot)  # schließt, was noch vor der Sanduhr liegt
+    hourglass.claim_saved(bot)
     if hourglass.reserved_for_evening(bot.data_dir):
         log.info("Die Sanduhr bleibt für das Tagesende.")
     elif used := hourglass.use_free(bot, limit=3):
@@ -103,6 +106,8 @@ def friends(bot: Bot) -> None:
         log.info("Freundschaftspunkte waren schon abgeholt.")
     if bot.config["freunde"]["anfragen"]:
         friend_requests.send(bot)
+    if bot.config["freunde"]["loeschen"]:
+        friend_cleanup.run(bot)
 
 
 def mail(bot: Bot) -> None:

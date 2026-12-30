@@ -8,6 +8,13 @@ adresse = ""
 adb_pfad = ""
 paket = "com.farlightgames.igame.gp"
 
+[leistung]
+# So viele Kerne darf die Texterkennung benutzen. 0 = die Hälfte, höchstens vier. Weniger entlastet den PC,
+# macht den Bot aber langsamer.
+kerne = 0
+# true: Windows lässt BlueStacks und andere Programme vor, wenn die Rechenzeit knapp wird.
+ruecksicht = true
+
 [ablauf]
 # Reihenfolge der Aufgaben bei "run" ohne weitere Angaben.
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
@@ -45,6 +52,13 @@ automatisch = true
 anfragen = false
 # Höchstens so viele Anfragen pro Tag
 anfragen_pro_tag = 3
+# true: Der Bot löscht Freunde, die mindestens inaktiv_tage Tage nicht im Spiel waren. Das lässt sich nicht
+# zurücknehmen. Erst mit "starten.bat freunde_vorschau" nachsehen, wen es träfe. Dort wird nichts gelöscht.
+loeschen = false
+inaktiv_tage = 14
+loeschen_pro_tag = 3
+# Diese Freunde bleiben immer. Namen nur in eigene-config.toml eintragen, nie hier.
+behalten = []
 
 [grafik]
 # true: Der Bot stellt die Grafik im Spiel am Anfang einmal auf sparsam (30 Bilder je Sekunde, "Balanced",

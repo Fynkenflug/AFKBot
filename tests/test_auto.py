@@ -192,7 +192,7 @@ def player(monkeypatch, tmp_path):
         monkeypatch.setattr(bluestacks.Device, "connect", connect)
         monkeypatch.setattr(bluestacks, "find_player", lambda: tmp_path / "HD-Player.exe")
         monkeypatch.setattr(bluestacks, "bluestacks_conf", lambda: CONF)
-        monkeypatch.setattr(bluestacks.subprocess, "Popen", lambda c: commands.append(c) or process)
+        monkeypatch.setattr(bluestacks.subprocess, "Popen", lambda c, **_o: commands.append(c) or process)
         monkeypatch.setattr(bluestacks.subprocess, "run", taskkill)
         emulator = bluestacks.BlueStacks(
             DEFAULTS["geraet"], sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0]
@@ -337,7 +337,7 @@ def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
             closed.append(1)
 
     monkeypatch.setattr(auto_module, "BlueStacks", Player)
-    monkeypatch.setattr(auto_module, "make_ocr_reader", lambda: game.read)
+    monkeypatch.setattr(auto_module, "make_ocr_reader", lambda _cores: game.read)
     monkeypatch.setattr(auto_module, "Bot", lambda device, *_: game.bot(tmp_path))
     monkeypatch.setattr(auto_module, "update_guide", lambda *_: True)
     monkeypatch.setattr(discord, "send", lambda url, text, files: sent.append((url, text, files)))

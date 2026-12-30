@@ -31,6 +31,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `geschenke` | alle Symbole der Hauptansicht mit einem Geschenk öffnen und abholen, was kostenlos ist (nicht im Standardlauf) |
 | `freunde` | Freundschaftspunkte senden und empfangen |
+| `freunde_vorschau` | zählen, wie viele Freunde lange nicht im Spiel waren. Gelöscht wird dabei niemand (nicht im Standardlauf). Mit `loeschen = true` unter `[freunde]` löscht `freunde` sie, höchstens drei am Tag |
 | `post` | Post einsammeln |
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
@@ -85,6 +86,7 @@ Die Sanduhr neben der Truhe lohnt sich am meisten kurz vor dem Tageswechsel, wei
 
 So hilft sich der Bot selbst:
 
+- Er benutzt höchstens die Hälfte der Kerne und lässt anderen Programmen den Vortritt. Ändern lässt sich das unter `[leistung]`.
 - Im Kampf schaltet er die höchste freigeschaltete Geschwindigkeit ein (x2 oder x4), aber nie während Auto Battle.
 - Fehlgeschlagene Aufgaben versucht er am Ende noch einmal.
 - Bricht die Verbindung zu BlueStacks ab, verbindet er sich bis zu zweimal neu und macht bei der offenen Aufgabe weiter.

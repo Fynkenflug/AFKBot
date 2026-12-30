@@ -114,3 +114,22 @@ def test_only_plain_text_reaches_the_shell(adb):
     for text in ("", "a b", "x;reboot", "$(id)", "Ä"):
         with pytest.raises(ValueError):
             connected.type_text(text)
+
+
+@pytest.mark.parametrize("extra", [b"", b"\0\0\0\0"])
+def test_raw_picture(extra):
+    pixels = np.array([[[1, 2, 3, 255], [4, 5, 6, 255]]], np.uint8)
+    data = np.array([2, 1, 1], "<u4").tobytes() + extra + pixels.tobytes()
+    assert device.raw_picture(data).tolist() == [[[3, 2, 1], [6, 5, 4]]]
+    assert device.raw_picture(data[:-1]) is None
+    assert device.raw_picture(b"") is None
+
+
+def test_falls_back_to_png(adb):
+    config, answers, calls = adb
+    connected = Device.connect(config)
+    answers["-p"] = cv2.imencode(".png", np.full((4, 3, 3), 7, np.uint8))[1].tobytes()
+    answers["screencap"] = b"unbekannt"
+    assert connected.screenshot().shape == (4, 3, 3)
+    connected.screenshot()
+    assert [c[-1] for c in calls if "screencap" in c] == ["screencap", "-p", "-p"]

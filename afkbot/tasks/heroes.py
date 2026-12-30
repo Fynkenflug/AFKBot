@@ -277,7 +277,7 @@ def _is_upgrade_page(screen: Screen) -> bool:
     return screen.find("This level-up will", contains=True) is not None
 
 
-def _affordable(screen: Screen, button: Line) -> bool:
+def _affordable(bot: Bot, screen: Screen, button: Line) -> bool:
     """Der Knopf ist nur grün, wenn die Rohstoffe reichen, sonst grau."""
     area = screen.image[button.y - 35 : button.y + 30, button.x - 190 : button.x + 190]
     green = cv2.inRange(cv2.cvtColor(area, cv2.COLOR_BGR2HSV), (40, 70, 90), (80, 255, 255))
@@ -285,6 +285,10 @@ def _affordable(screen: Screen, button: Line) -> bool:
         return False
     # Links daneben steht "0/1", das gehört zu "Ascend".
     below = [ln for ln in screen.lines if 20 < ln.y - button.y < 90 and abs(ln.x - button.x) < 260]
+    if any(ln.text.count("/") > 1 for ln in below):
+        # Zwei Kosten dicht nebeneinander, vielleicht ohne Lücke gelesen. Der Ausschnitt allein wird genauer.
+        x1, y1 = max(0, button.x - 260), button.y + 20
+        below = bot.reader(screen.image[y1 : button.y + 90, x1 : button.x + 260])
     costs = [m for ln in below for m in COST.finditer(ln.text)]
     return all(_number(m[1], m[2]) >= _number(m[3], m[4]) for m in costs)
 
@@ -304,7 +308,7 @@ def _level_hero(bot: Bot, wanted: int) -> int:
                 break
             screen = bot.look()
             continue
-        if not _affordable(screen, button):
+        if not _affordable(bot, screen, button):
             log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
             break
         upgrade_page = _is_upgrade_page(screen)

@@ -268,7 +268,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
                 return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
-            bot.sleep(5)
+            speed.watch(bot, screen, 5)
             continue
         if (cleared := _auto_end(bot, screen)) is not None:
             return max(cleared, wins()), Outcome.LOST
@@ -500,6 +500,5 @@ def _fight(bot: Bot) -> Outcome:
             bot.save_debug("kampfende", screen)
             _leave_defeat(bot)
             return Outcome.LOST
-        speed.speed_up(bot, screen)
-        bot.sleep(2)
+        speed.watch(bot, screen, 2)
     raise BotError("Der Kampf war nach 5 Minuten nicht vorbei.")

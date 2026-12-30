@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -14,6 +15,9 @@ import numpy as np
 WIDTH, HEIGHT = 1080, 1920
 MIN_SCORE = 0.6  # ab hier gilt eine Zeile als sicher gelesen
 FAINT_SCORE = 0.25  # darunter ist es Rauschen
+# So hoch ist das verkleinerte Bild, auf dem die Texterkennung Zeilen sucht. Gemessen am 30.12.2026 an 73 echten
+# Bildern: 1,6 statt 2,9 Sekunden. Bei 1280 verschmolzen "51K/610" und "7556/1380", bei 960 fehlte noch mehr.
+SEARCH_SIZE = 1408
 
 # Suchbereiche als Anteile: links, oben, rechts, unten
 FULL = (0.0, 0.0, 1.0, 1.0)
@@ -70,13 +74,60 @@ def matches(text: str, wanted: str, contains: bool = False) -> bool:
     return len(b) >= 6 and SequenceMatcher(None, a, b).ratio() >= 0.87
 
 
-def make_ocr_reader() -> Reader:
-    from rapidocr import RapidOCR
+def _calm_engine(threads: int):
+    """Texterkennung mit wenigen Kernen, die in den Pausen nicht weiter rechnen.
 
+    Von sich aus nimmt onnxruntime alle Kerne und lässt sie nach jedem Bild noch in einer Schleife warten.
+    """
+    from rapidocr import RapidOCR
+    from rapidocr.inference_engine.onnxruntime.main import OrtInferSession
+
+    plain = OrtInferSession._init_sess_opts
+
+    def options(cfg):
+        chosen = plain(cfg)
+        chosen.intra_op_num_threads = threads
+        chosen.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        return chosen
+
+    OrtInferSession._init_sess_opts = staticmethod(options)
+    try:
+        engine = RapidOCR(params={"Global.log_level": "error"})
+        # Die Modelle lädt RapidOCR erst, wenn sie gebraucht werden. Hier gelten noch die Optionen von oben.
+        engine._load_det_model()
+        engine._load_rec_model()
+        return engine
+    finally:
+        OrtInferSession._init_sess_opts = staticmethod(plain)
+
+
+def threads_for(cores: int) -> int:
+    """0 heißt: die Hälfte der Kerne, höchstens vier. Mehr macht das Lesen kaum schneller."""
+    return cores if cores > 0 else min(4, max(1, (os.cpu_count() or 2) // 2))
+
+
+def make_ocr_reader(cores: int = 0) -> Reader:
     logging.getLogger("RapidOCR").setLevel(logging.ERROR)
-    engine = RapidOCR(params={"Global.log_level": "error"})
+    threads = threads_for(cores)
+    cv2.setNumThreads(threads)
+    engine = _calm_engine(threads)
+    small = engine.text_det.limit_type, engine.text_det.limit_side_len
+    last: tuple[np.ndarray, list[Line]] | None = None
 
     def read(image: np.ndarray) -> list[Line]:
+        """Ganze Bildschirme sucht er verkleinert nach Text ab, das spart fast die halbe Rechenzeit. Gelesen wird in voller
+        Größe. Ausschnitte bleiben, wie sie sind. Hat sich gar nichts geändert, gilt das letzte Ergebnis.
+        """
+        nonlocal last
+        if image.shape[:2] != (HEIGHT, WIDTH):
+            engine.text_det.limit_type, engine.text_det.limit_side_len = small
+            return recognize(image)
+        if last is None or not np.array_equal(last[0], image):
+            engine.text_det.limit_type, engine.text_det.limit_side_len = "max", SEARCH_SIZE
+            last = image.copy(), recognize(image)
+        return list(last[1])
+
+    def recognize(image: np.ndarray) -> list[Line]:
         result = engine(image, use_cls=False)
         if result.boxes is None or not result.txts:
             return []

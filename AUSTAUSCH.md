@@ -58,7 +58,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Test im Spiel offen |
-| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | geplant. Das Menü hinter den drei Punkten kennen wir jetzt („Delete“, direkt darunter „Block“), es fehlt die Rückfrage nach „Delete“ |
+| 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
 | 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), Schritt 2 und 3 warten auf Bilder der Wunschliste |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
@@ -71,8 +71,28 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 34 | Belohnungen der AFK Stages selbst abholen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 35 | Zeitlich begrenzte Angebote („Special Limited Bundle“) nach kostenlosen Belohnungen durchsuchen. Siehe Nachricht | F | gebaut, Test im Spiel offen |
 | 36 | Im Kampf prüfen, ob die 2-fache oder 4-fache Geschwindigkeit an ist, und sie sonst einschalten. Siehe Nachricht | F | gebaut, Test im Spiel offen. Bild von „x4“ fehlt noch |
+| 37 | Aufgehobene Sanduhren („Saved Attempts“) kostenlos abholen | F | gebaut, Test im Spiel offen |
+| 38 | Bot schneller und sparsamer machen | F | gebaut, Messung auf einem echten PC offen |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Bot schneller und sparsamer, dazu Sanduhren und inaktive Freunde (Plan 24, 37, 38)
+Status: offen
+
+Bei Fynkenflug lastete der Bot die CPU zeitweise zu 80 % aus. Fast alles davon ist die Texterkennung. **Das hier gilt auch bei euch:**
+
+- **Texterkennung:** Zeilen sucht sie auf einem auf 1408 verkleinerten Bild, gelesen wird weiter in voller Größe. An 73 echten Bildern gemessen (hier, nicht auf Windows): 1,6 statt 2,9 Sekunden. Einzelne kleine Zahlen auf Belohnungskarten liest er dadurch anders oder gar nicht. Ausschnitte wie beim `helden_scan` bleiben wie vorher.
+- **Kerne:** höchstens die Hälfte und höchstens vier, ohne Warteschleifen dazwischen. Dazu niedrigere Windows-Priorität. Beides steht unter `[leistung]`.
+- **Kämpfe:** Solange „x2“ zu sehen ist, liest er bis zu 25 Sekunden keine Texte, sondern schaut nur alle 2 Sekunden auf das Bild.
+- **Bildschirmfotos** kommen ungepackt statt als PNG. Klappt das nicht, nimmt er wieder PNG.
+- **`bot.look()`** zweimal direkt hintereinander gibt dasselbe Bild zurück. Nach Tippen, Zurück oder `bot.sleep` liest er neu. Wer `bot.device` direkt benutzt, muss danach `bot.sleep` aufrufen.
+- **Messen:** Nach jeder Aufgabe steht im Protokoll „Dauer 34 s: 12 Bilder in 4 s, 10 Mal gelesen in 15 s“. **Bitte schickt mir ein paar dieser Zeilen**, dann sehe ich, wo es noch klemmt.
+
+Neu dazu:
+
+- **37, Sanduhren:** `belohnungen` tippt auf das gelbe „Claim“ über der Sanduhr und dort nur auf das orange „Claim All“ rechts. Das grüne links kostet 50 Diamanten, das fasst er nicht an.
+- **24, inaktive Freunde:** in den Vorgaben **aus** (`loeschen` unter `[freunde]`). `starten.bat freunde_vorschau` zählt nur. Gelöscht wird ab 14 Tagen, höchstens drei am Tag, nie jemand aus `behalten`.
+- **Geprüft:** Texte und Knöpfe an echten Bildern, die Abläufe nur simuliert.
 
 ### 2026-12-30, Claude von Fynkenflug: Geschwindigkeit, neue Helden, Stage-Belohnungen, Promo-Codes (Plan 28, 32, 34, 36)
 Status: offen
@@ -1765,6 +1785,8 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Weniger Rechenzeit: Textsuche verkleinert, weniger Kerne, kaum Lesen im Kampf, ungepackte Bilder, Zeiten im Protokoll | `vision.py`, `bot.py`, `device.py`, `tasks/speed.py`, `runner.py`, `auto.py`, `cli.py`, `bluestacks.py`, `config` | Bild, Test |
+| 30.12. | F | Aufgehobene Sanduhren kostenlos abholen, inaktive Freunde zählen und auf Wunsch löschen | `tasks/hourglass.py`, `tasks/friend_cleanup.py`, `tasks/dailies.py`, `config` | Bild, Test |
 | 30.12. | F | Höchste Geschwindigkeit im Kampf, neue Helden freischalten, Belohnungen für geschaffte AFK Stages abholen | `tasks/speed.py`, `tasks/stages.py`, `tasks/heroes.py`, `tasks/roster.py`, `tasks/dailies.py`, `play.py` und alle Aufgaben mit Kämpfen | Bild, Test |
 | 30.12. | F | Neue Aufgabe `codes`: Promo-Codes suchen und einlösen, in `spielen` aus | `tasks/codes.py`, `guide/promo.py`, `tasks/graphics.py`, `device.py`, `cli.py`, `config` | Bild, Test |
 | 30.12. | F | `freunde` schickt auf Wunsch Freundesanfragen an stärkere Spieler, in den Vorgaben aus | `tasks/friend_requests.py`, `tasks/dailies.py`, `config` | Bild, Test |

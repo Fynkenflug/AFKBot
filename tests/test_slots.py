@@ -75,6 +75,7 @@ def test_next_hero_is_tried_and_failure_is_reported(solo, tmp_path):
     lineup.fill_slots(bot)
     assert solo.placed == [lineup.PORTRAITS[1]]
     solo.placed, solo.works = [], set()
+    bot.sleep(1)
     with pytest.raises(BotError):
         lineup.fill_slots(bot)
 

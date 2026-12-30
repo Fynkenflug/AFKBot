@@ -121,6 +121,5 @@ def _fight(bot: Bot) -> str | None:
         if skip := screen.find("Skip"):
             bot.tap(skip, wait=2)
         else:
-            speed.speed_up(bot, screen)
-            bot.sleep(2)
+            speed.watch(bot, screen, 2)
     raise BotError("Der Arena-Kampf wurde nicht fertig.")

@@ -169,8 +169,7 @@ class Story:
         if screen.is_overview():
             return False
         if stages.in_battle(screen):
-            speed.speed_up(self.bot, screen)
-            self.bot.sleep(4)
+            speed.watch(self.bot, screen, 4)
             return True
         if stages.is_defeat(screen):
             raise Stuck("Kampf verloren, erst die Helden stärken")

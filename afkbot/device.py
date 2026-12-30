@@ -61,11 +61,24 @@ def candidate_addresses(configured: str = "") -> list[str]:
     return list(dict.fromkeys([*found, DEFAULT_ADDRESS]))
 
 
+def raw_picture(data: bytes) -> np.ndarray | None:
+    """Bild von "screencap" ohne -p: Breite, Höhe, Format (1 = RGBA), ab Android 9 noch ein Farbraum, dann Punkte."""
+    if len(data) < 12:
+        return None
+    width, height, kind = (int(v) for v in np.frombuffer(data, "<u4", 3))
+    head = len(data) - width * height * 4
+    if kind not in (1, 2) or head not in (12, 16) or not width or not height:
+        return None
+    pixels = np.frombuffer(data, np.uint8, offset=head).reshape(height, width, 4)
+    return cv2.cvtColor(pixels, cv2.COLOR_RGBA2BGR)
+
+
 class Device:
     def __init__(self, adb: str, address: str, package: str) -> None:
         self.adb = adb
         self.address = address
         self.package = package
+        self.raw = True  # ungepackte Bilder sparen dem Emulator das Packen als PNG
 
     @classmethod
     def connect(cls, cfg: dict) -> Device:
@@ -94,7 +107,11 @@ class Device:
 
     def _run(self, command: list[str], check: bool = True) -> bytes:
         try:
-            result = subprocess.run(command, capture_output=True, timeout=30, check=False)
+            # Der Dienst von adb startet mit dem ersten Befehl und soll nicht die niedrige Priorität des Bots erben.
+            normal = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
+            result = subprocess.run(
+                command, capture_output=True, timeout=30, check=False, creationflags=normal
+            )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise DeviceError(f"adb antwortet nicht ({error})") from error
         if check and result.returncode != 0:
@@ -111,6 +128,11 @@ class Device:
         return self._adb("shell", *args, check=False).decode(errors="replace")
 
     def screenshot(self) -> np.ndarray:
+        if self.raw:
+            image = raw_picture(self._adb("exec-out", "screencap"))
+            if image is not None:
+                return image
+            self.raw = False  # dieses Android liefert ein anderes Format, dann eben gepackt
         data = self._adb("exec-out", "screencap", "-p")
         image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
         if image is None:

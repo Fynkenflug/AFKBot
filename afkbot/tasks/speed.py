@@ -19,6 +19,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..vision import Screen
 
+WATCH_SECONDS = 25  # so lange wartet er im Kampf, ohne Texte zu lesen
 log = logging.getLogger("afkbot")
 
 X4 = (793, 1509)
@@ -63,7 +64,7 @@ def state(screen: Screen, button: tuple[int, int]) -> str:
 
 def wanted(screen: Screen, skip: Container[tuple[int, int]] = ()) -> tuple[int, int] | None:
     """Der Knopf, der noch einzuschalten ist. None: Es steht schon richtig, oder die Knöpfe fehlen."""
-    if shape_score(screen) < SHAPE_MATCH:
+    if not fighting(screen):
         return None
     for button in (X4, X2):
         now = state(screen, button)
@@ -77,6 +78,25 @@ def wanted(screen: Screen, skip: Container[tuple[int, int]] = ()) -> tuple[int, 
 def auto_running(screen: Screen) -> bool:
     label = screen.find("Auto Battling", contains=True)
     return bool(label or (screen.find("Auto", region=RIGHT) and screen.find("Progress", region=RIGHT)))
+
+
+def fighting(screen: Screen) -> bool:
+    """Der Knopf "x2" ist nur während eines Kampfes zu sehen. Das kostet fast keine Rechenzeit."""
+    return shape_score(screen) >= SHAPE_MATCH
+
+
+def watch(bot: Bot, screen: Screen, pause: float) -> None:
+    """Ein Moment im laufenden Kampf: Geschwindigkeit prüfen und dann warten.
+
+    Texte lesen ist das Teuerste am ganzen Bot. Solange "x2" zu sehen ist, geht der Kampf weiter, und der Bot
+    schaut nur kurz auf das Bild. Spätestens nach WATCH_SECONDS liest er wieder alles, falls eine Meldung
+    davor liegt. Fehlt der Knopf, wartet er wie bisher nur pause Sekunden.
+    """
+    speed_up(bot, screen)
+    bot.sleep(pause)
+    end = bot.clock() + WATCH_SECONDS
+    while bot.clock() < end and fighting(bot.glance()):
+        bot.sleep(2)
 
 
 def speed_up(bot: Bot, screen: Screen) -> None:

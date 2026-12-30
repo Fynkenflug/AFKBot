@@ -80,6 +80,7 @@ def test_auto_battle_is_left_alone(game, tmp_path):
     speed.speed_up(bot, bot.look())
     assert game.taps == []
     del game.screens["fight"]["texts"][2:]
+    bot.sleep(1)
     speed.speed_up(bot, bot.look())
     assert fight.x2 == speed.ON  # im eigenen Kampf danach schon
 
@@ -113,4 +114,21 @@ def test_stage_fight_uses_it(game, tmp_path):
 
     game.screens["fight"]["actions"][speed.X2] = won
     assert stages._fight(game.bot(tmp_path)) is stages.Outcome.WON
+    assert fight.x2 == speed.ON
+
+
+def test_no_text_is_read_while_the_buttons_are_there(game, tmp_path):
+    fight = Fight(game, speed.ON)
+    reads = []
+    plain = game.read
+    game.read = lambda image: reads.append(game.now) or plain(image)
+    bot = game.bot(tmp_path)
+    screen = bot.look()
+    speed.watch(bot, screen, 3)
+    assert len(reads) == 1 and game.now >= speed.WATCH_SECONDS  # spätestens dann liest er wieder
+    start = game.now
+    sleep = bot._sleep
+    bot._sleep = lambda s: (sleep(s), setattr(game, "state", "overview") if game.now > start + 8 else None)
+    speed.watch(bot, screen, 3)
+    assert game.now < start + 12  # Kampf vorbei, sofort weiter
     assert fight.x2 == speed.ON

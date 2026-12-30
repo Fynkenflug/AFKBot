@@ -73,7 +73,9 @@ class BlueStacks:
         if name := instance_for(self.config["adresse"], bluestacks_conf()):
             command += ["--instance", name]
         try:
-            process = subprocess.Popen(command)
+            # Sonst erbt BlueStacks die niedrige Priorität des Bots. Die Konstante gibt es nur unter Windows.
+            normal = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
+            process = subprocess.Popen(command, creationflags=normal)
         except OSError as error:
             raise DeviceError(f"BlueStacks ließ sich nicht starten ({error})") from error
         # Lief es schon, beendet sich der zweite Aufruf gleich wieder.

@@ -1266,3 +1266,16 @@ def test_cutscene_is_skipped_on_the_way_back(game, tmp_path):
     game.state = "scene"
     game.bot(tmp_path, ablauf={"neustart_erlaubt": False}).goto_overview()
     assert game.state == "overview"
+
+
+def test_two_looks_in_a_row_read_once(game, tmp_path):
+    reads = []
+    plain = game.read
+    game.read = lambda image: reads.append(1) or plain(image)
+    bot = game.bot(tmp_path)
+    assert bot.look() is bot.look()
+    for change in (lambda: bot.sleep(1), lambda: bot.tap((5, 5), wait=0), lambda: bot.back(wait=0)):
+        before = len(reads)
+        change()
+        bot.look()
+        assert len(reads) == before + 1

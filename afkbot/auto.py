@@ -62,6 +62,16 @@ def keep_awake(active: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if active else 0))
 
 
+def be_considerate(active: bool) -> None:
+    """Gibt dem Bot unter Windows eine niedrigere Priorität. BlueStacks und andere Programme gehen dann vor."""
+    if os.name == "nt" and active:
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), 0x4000)  # niedriger als normal
+
+
 def auto(config: dict, root: Path, names: list[str] | None = None) -> int:
     """Unbeaufsichtigter Lauf: BlueStacks starten, spielen, berichten, aufräumen."""
     started = time.monotonic()
@@ -69,7 +79,7 @@ def auto(config: dict, root: Path, names: list[str] | None = None) -> int:
     player = BlueStacks(config["geraet"])
     keep_awake(True)
     try:
-        reader = make_ocr_reader()
+        reader = make_ocr_reader(config["leistung"]["kerne"])
         run_with_reconnect(
             run,
             lambda: Bot(player.connect(), reader, config, root / "debug"),

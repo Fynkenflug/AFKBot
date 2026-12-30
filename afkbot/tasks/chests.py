@@ -1101,8 +1101,7 @@ class Hunt:
         elif close := screen.find("Tap to", contains=True):
             bot.tap(close, wait=2)
         elif stages.in_battle(screen):
-            speed.speed_up(bot, screen)
-            bot.sleep(3)
+            speed.watch(bot, screen, 3)
         elif not self._start_battle(screen):
             self.waiting += 1
             bot.sleep(1)

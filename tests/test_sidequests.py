@@ -152,6 +152,7 @@ def test_story_returns_to_the_main_quest_first(game, tmp_path):
     journal_bot = game.bot(tmp_path)
     journal.follow_main(journal_bot)
     assert book.started == [MAIN]
+    journal_bot.sleep(1)
     assert journal.main_tracked(journal_bot.look())
 
 

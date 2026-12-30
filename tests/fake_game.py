@@ -23,7 +23,15 @@ OVERVIEW = [
 class FakeGame:
     """Tippen auf (x, y) löst die nächste passende Aktion des aktuellen Bildschirms aus."""
 
+    def __setattr__(self, name, value):
+        """Ändert ein Test das Spiel an der Bedienung vorbei, darf der Bot kein altes Bild benutzen."""
+        super().__setattr__(name, value)
+        if name in ("state", "popup"):
+            for bot in self.__dict__.get("bots", ()):
+                bot._seen = None
+
     def __init__(self) -> None:
+        self.bots: list[Bot] = []
         self.screens: dict[str, dict] = {}
         self.state = "overview"
         self.popup: dict | None = None
@@ -136,4 +144,6 @@ class FakeGame:
             self.now += 0.01
             return self.now
 
-        return Bot(self, self.read, config, tmp_path / "debug", sleep, clock)
+        bot = Bot(self, self.read, config, tmp_path / "debug", sleep, clock)
+        self.bots.append(bot)
+        return bot

@@ -68,8 +68,7 @@ def run(bot: Bot) -> None:
         elif bot.clock() - last_seen > UNKNOWN_SECONDS:
             raise BotError("Dream Realm: kein bekannter Knopf mehr zu sehen.")
         else:
-            speed.speed_up(bot, screen)
-            bot.sleep(3)  # Kampf läuft, sonst nichts antippen
+            speed.watch(bot, screen, 3)  # Kampf läuft, sonst nichts antippen
     else:
         raise BotError("Dream Realm wurde nach 20 Minuten nicht fertig.")
     bot.note(f"{fights} Kämpfe")

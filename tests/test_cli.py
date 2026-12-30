@@ -10,7 +10,7 @@ def app(game, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "ROOT", tmp_path)
     monkeypatch.setattr(cli, "_logging", lambda: None)
     monkeypatch.setattr(cli.Device, "connect", lambda _config: game)
-    monkeypatch.setattr(cli, "make_ocr_reader", lambda: game.read)
+    monkeypatch.setattr(cli, "make_ocr_reader", lambda _cores: game.read)
     monkeypatch.setattr(cli, "Bot", lambda *_: game.bot(tmp_path))
     monkeypatch.setattr(cli, "update_guide", lambda *_: True)
     game.address = "test"
