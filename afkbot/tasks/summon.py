@@ -24,6 +24,7 @@ import numpy as np
 from ..bot import Bot, PopupResult
 from ..errors import BotError, NotAvailable
 from ..vision import LOWER, Line, Screen
+from . import wishes
 
 log = logging.getLogger("afkbot")
 
@@ -49,7 +50,6 @@ LOCK_WIDTH = 33
 LOCK_AT = (895, 86)
 LOCK_MATCH = 0.8
 WISH_LIST = (0.7, 0.08, 1.0, 0.12)
-WISH_PICTURE = "wunschliste"
 MAX_STEPS = 15
 NO_LIMIT = 10_000  # mehr Einladungen liest der Bot ohnehin nicht
 
@@ -67,6 +67,7 @@ def run(bot: Bot) -> None:
         return
     _open_tavern(bot)
     try:
+        _daily_wish_list(bot)
         if config["bis_wunschliste"] and (
             config["probelauf"] or wish_list_locked(_check(bot, wanted=False)[0])
         ):
@@ -112,17 +113,36 @@ def _until_wish_list(bot: Bot, done: int, left: int) -> None:
         bot.save_debug("beschwoeren", screen)
         raise BotError("'Wish List' ist nicht zu lesen, beschwöre nichts. Bild siehe Ordner debug.")
     bot.note(f"Die Wunschliste ist offen, hebe {stock} Einladungen dafür auf")
-    _show_wish_list(bot, screen)
+    _daily_wish_list(bot)
 
 
-def _show_wish_list(bot: Bot, screen: Screen) -> None:
-    """Öffnet die Wunschliste einmal für ein Bild und stellt nichts um. Das Bild fehlt noch für Plan 25."""
-    if list(bot.debug_dir.glob(f"*_{WISH_PICTURE}.png")):
-        return
+def _daily_wish_list(bot: Bot) -> None:
+    """Vor dem Beschwören, sonst gehen die Einladungen an die falschen Helden."""
+    if bot.config["beschwoeren"]["wunschliste_einstellen"] and wishes.due(bot.data_dir):
+        _set_wish_list(bot)
+
+
+def set_wish_list(bot: Bot) -> None:
+    """Eigene Aufgabe "wunschliste": die Liste jetzt einstellen, ohne zu beschwören."""
+    _open_tavern(bot)
+    try:
+        if not _set_wish_list(bot):
+            raise NotAvailable("Die Wunschliste ist noch nicht offen")
+    finally:
+        bot.goto_overview()
+
+
+def _set_wish_list(bot: Bot) -> bool:
+    """Tauscht Helden auf der Wunschliste aus (wishes.py). False: Sie ist noch gesperrt oder nicht zu lesen."""
+    screen, _ = _check(bot, wanted=False)
     hit = screen.find("Wish List", region=WISH_LIST)
-    if hit and not bot.price_near(screen, (hit.x, hit.y)):
-        bot.tap((hit.x, hit.y - 55), wait=3)
-        bot.save_debug(WISH_PICTURE)
+    if hit is None or wish_list_locked(screen) or bot.price_near(screen, (hit.x, hit.y)):
+        return False
+    bot.tap((hit.x, hit.y - 55), wait=3)
+    if not bot.wait_for(wishes.TITLE, contains=True, timeout=6):
+        return False
+    wishes.update(bot)
+    return True
 
 
 def _summon(

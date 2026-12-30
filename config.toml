@@ -22,7 +22,7 @@ leise = false
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, nebenquests, sanduhr, grafik, codes, inventar
+#          beschwoeren, story, nebenquests, sanduhr, grafik, codes, inventar, wunschliste
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -109,6 +109,9 @@ probelauf = true
 # steht, immer mit "Recruit 10". Sie öffnet nach 30 Beschwörungen. Danach gilt probelauf: true hebt die Einladungen
 # auf, bis die Liste eingestellt ist, false beschwört weiter.
 bis_wunschliste = true
+# true: Vor dem Beschwören stellt der Bot einmal am Tag die Wunschliste ein: erst eure Zielhelden ([guide] ziele), dann
+# die besten je Fraktion. Den Vorschlag zeigt guide.txt. Wer die Liste selbst pflegt, setzt false.
+wunschliste_einstellen = true
 # Höchstens so viele Beschwörungen pro Tag. 0 = kein Limit, dann benutzt der Bot alle vorhandenen
 # Einladungen bei "All-Hero", möglichst mit "Recruit 10". Diamanten gibt er nie aus.
 pro_tag = 0

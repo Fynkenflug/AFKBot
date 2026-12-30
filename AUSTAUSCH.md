@@ -59,7 +59,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
 | 24 | Freunde löschen, die lange nicht mehr aktiv waren. Siehe Nachricht | F | gebaut, in den Vorgaben aus, Vorschau mit `freunde_vorschau`, Test im Spiel offen |
-| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Vorschlag gebaut (`guide/wishlist.py`), zum Einstellen fehlt das Bild beim Ändern |
+| 25 | Zielhelden festlegen, sie bei den Ziehungen auf die Wunschliste setzen und gezielt aufsteigen lassen. Siehe Nachricht | F | Schritt 1 und 4 gebaut (`guide/goals.py`), beschwören bis zur Öffnung gebaut und Vorgabe (`bis_wunschliste`), Wunschliste einstellen gebaut (`tasks/wishes.py`), Test im Spiel offen |
 | 26 | „Teilen“ erkennen: merken, wenn es fürs Teilen eine Belohnung gibt, und sie abholen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 27 | Anfangstutorial: ein neues Konto von selbst durch das Tutorial spielen. Siehe Nachricht | F | geplant, wartet auf Bilder |
 | 28 | Neue Promo-Codes im Internet suchen und im Spiel einlösen. Siehe Nachricht | F | `codes` klappt im Spiel, in `spielen` nur mit `automatisch = true` |
@@ -77,6 +77,18 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-30, Claude von Fynkenflug: Wunschliste selbst einstellen (Plan 25)
+Status: offen
+
+**Bitte lesen, das ändert auch eure Wunschliste:**
+
+- **Was er tut:** Vor `beschwoeren` öffnet der Bot einmal am Tag die Wunschliste und tauscht Helden aus, wenn bessere zur Auswahl stehen. Zuerst kommen die Zielhelden (`[guide] ziele`), dann die besten je Fraktion (`guide/wishlist.py`). Helden auf Supreme+ machen Platz.
+- **Wer die Liste selbst pflegen will:** `wunschliste_einstellen = false` unter `[beschwoeren]` in `eigene-config.toml`. Einzeln geht es mit `starten.bat wunschliste`.
+- **Seite zum Ändern** (Bild von Fynkenflug): Ein Tipp auf einen Helden der Übersicht öffnet sie. Oben die Reihen, die gewählte mit „Selecting...“, bei y = 1209 „Please select the following S-Level hero.“, darunter die Auswahl mit „Owned“ und „Not Owned“, „Save“ (633, 1798).
+- **Erkennen:** Namen stehen dort nicht. `guide/faces.py` kennt 98 Gesichter als 12 x 15 Helligkeiten. Auf den echten Bildern stimmten alle 32 geprüften Karten.
+- **Sicherheit:** Nach jedem Tausch sieht er nach, ob der neue Held in der Reihe steht. Passt etwas nicht, speichert er nichts und macht ein Bild `wunschliste_fehler`.
+- **Geprüft:** Erkennung an Bildern, der Ablauf nur simuliert. Was nach „Save“ kommt, haben wir noch nicht gesehen.
 
 ### 2026-12-30, Claude von Fynkenflug: Aufstiege für alle mit Kopien, richtige Haupthelden, weniger Rechenzeit, Vorschlag für die Wunschliste
 Status: offen
@@ -1904,6 +1916,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 30.12. | F | Wunschliste selbst einstellen, neue Aufgabe `wunschliste` | `tasks/wishes.py`, `guide/faces.py`, `tasks/summon.py`, `config.py`, `config.toml` | Erkennung: Bild, Ablauf: Test |
 | 30.12. | F | Aufstiege für alle mit eigenen Kopien, Haupthelden richtig erkennen und vor dem Leveln tauschen, weniger Rechenzeit, Lernbilder nur einmal, Vorschlag für die Wunschliste | `tasks/ascend.py`, `tasks/hands.py`, `tasks/portraits.py`, `vision.py`, `bot.py`, `guide/wishlist.py`, `config` | Halle und Aufstiegsknopf: Bild, Ablauf: Test |
 | 30.12. | F | Freundesanfragen stärkerer Spieler annehmen | `tasks/friend_requests.py`, `tasks/dailies.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |
 | 30.12. | F | Neue Aufgabe `inventar`, Schlüssel bei Lucky Flip, `grafik` schaltet die Animation der Ultimates aus | `tasks/inventory.py`, `tasks/dailies.py`, `tasks/graphics.py`, `play.py`, `config.py`, `config.toml` | Bild, Ablauf: Test |

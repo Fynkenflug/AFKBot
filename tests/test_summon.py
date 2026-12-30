@@ -4,7 +4,7 @@ import pytest
 
 from afkbot.config import DEFAULTS
 from afkbot.errors import BotError, NotAvailable
-from afkbot.tasks import TASKS, summon
+from afkbot.tasks import TASKS, summon, wishes
 from afkbot.vision import Line
 
 TAVERN = [
@@ -220,21 +220,52 @@ def test_supplement_with_diamonds_is_never_tapped(tavern, tmp_path):
 UNTIL = {"probelauf": True, "bis_wunschliste": True, "pro_tag": 0}
 
 
-def test_summons_only_until_the_wish_list_opens(tavern, tmp_path):
-    tavern.stock, tavern.opens_after = 77, 30
-    tavern.add("list", [("Wish List", 200, 80)])
+@pytest.fixture
+def wish_list(tavern, monkeypatch):
+    """Merkt sich, wie viele Beschwörungen es vor dem Einstellen der Liste schon gab."""
+    seen = []
+
+    def update(bot):
+        seen.append(sum(tavern.summoned))
+        wishes._remember(bot.data_dir)
+        tavern.state = "tavern"
+
+    tavern.add("list", [("ero Wish List", 433, 388)])
     tavern.screens["tavern"]["actions"][(880, 135)] = "list"
+    monkeypatch.setattr(wishes, "update", update)
+    return seen
+
+
+def test_summons_only_until_the_wish_list_opens(tavern, tmp_path, wish_list):
+    tavern.stock, tavern.opens_after = 77, 30
     notes = run(tavern, tmp_path, **UNTIL)
     assert (tavern.summoned, tavern.stock) == ([10, 10, 10], 47)
     assert notes == [
         "30 Mal mit Einladungen beschworen",
         "Die Wunschliste ist offen, hebe 47 Einladungen dafür auf",
     ]
-    assert len(list((tmp_path / "debug").glob("*_wunschliste.png"))) == 1
-    taps = [t for t in tavern.taps if t[0] == "list"]
+    assert wish_list == [30]  # erst, als das Schloss weg war
     run(tavern, tmp_path, **UNTIL)
-    assert tavern.summoned == [10, 10, 10] and taps == []
-    assert len(list((tmp_path / "debug").glob("*_wunschliste.png"))) == 1
+    assert (tavern.summoned, wish_list) == ([10, 10, 10], [30])  # einmal am Tag genügt
+
+
+def test_wish_list_is_set_before_summoning(tavern, tmp_path, wish_list):
+    run(tavern, tmp_path, pro_tag=0)
+    assert wish_list == [0]
+    assert sum(tavern.summoned) == 14
+
+
+def test_own_wish_list_stays_when_turned_off(tavern, tmp_path, wish_list):
+    run(tavern, tmp_path, pro_tag=0, wunschliste_einstellen=False)
+    assert wish_list == []
+
+
+def test_wish_list_task_does_not_summon(tavern, tmp_path, wish_list):
+    TASKS["wunschliste"][1](tavern.bot(tmp_path))
+    assert (wish_list, tavern.summoned) == ([0], [])
+    tavern.opens_after, tavern.state = 30, "overview"
+    with pytest.raises(NotAvailable, match="noch nicht offen"):
+        TASKS["wunschliste"][1](tavern.bot(tmp_path))
 
 
 def test_locked_wish_list_with_few_invitations(tavern, tmp_path):

@@ -49,6 +49,7 @@ TASKS = {
     "shop_vorschau": ("Shops lesen und Einkäufe vorschlagen, ohne zu kaufen", shops.preview),
     "team_aufstellen": ("Bestes Team aufstellen und mit einem Kampf speichern", stages.set_up_team),
     "beschwoeren": ("Mit vorhandenen Einladungen beschwören", summon.run),
+    "wunschliste": ("Wunschliste in der Noble Tavern einstellen", summon.set_wish_list),
     "tuerme": ("Offene Türme im Legend Trial hochkämpfen", towers.run),
     "truhen": ("Truhen auf der Karte suchen und einsammeln", chests.run),
     "nebenquests": ("Neben- und Stadtquests aus dem Questbuch spielen", sidequests.run),
