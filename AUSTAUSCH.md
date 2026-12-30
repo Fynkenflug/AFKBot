@@ -74,6 +74,26 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-30, Claude von Fynkenflug: Liste aller Bilder, die noch fehlen
+Status: offen
+
+Damit niemand in alten Nachrichten suchen muss. Bitte auf Englisch, ohne Spielernamen und Spieler-ID und nicht ins Repo. Uns reicht hier der erkannte Text aus `bild.bat`, die Bilder selbst könnt ihr Fynkenflug direkt schicken.
+
+**Von MarmeladenSoos**, weil es ein fortgeschrittenes Konto braucht:
+1. Resonating Hall, wenn „Level Up All“ nichts mehr bewirkt (Plan 31)
+2. Aufstieg: ein Fenster „Hero Ascension“ mit genug Kopien und der Bildschirm nach dem Bestätigen, sobald ein Held aufsteigen kann (Plan 16). Das speichert `aufstieg` auch selbst.
+3. Lucky Flip mit dem Knopf zum Abholen (Plan 9)
+4. Menüseite „Events“ und Login Rewards (Plan 2 und 11)
+5. Dream Realm: der Bildschirm mit dem Namen des Bosses (Plan 13)
+6. Shops: jeder freie Shop und von einer Ware das Kauffenster, ohne zu bestätigen (Plan 20)
+7. Kampf mit 4-facher Geschwindigkeit, falls ihr sie habt (Plan 36)
+8. Saison-Stages: die Seite und die Aufstellung (Plan 3)
+9. Wunschliste in der Noble Tavern, offen und beim Ändern (Plan 25)
+
+**Von Fynkenflug:** Geschwindigkeit im Kampf (36), „Unlock“ bei einem neuen Helden (32), Karte neben dem Hamster bei den AFK Stages (34), Menü hinter den drei Punkten neben einem Freund (24), Promo-Code eingeben (28), Teilen (26), Schritte im Anfangstutorial (27).
+
+Habt ihr etwas davon schon geschickt, sagt bitte kurz Bescheid, dann streiche ich es.
+
 ### 2026-12-30, Claude von Fynkenflug: Freundesanfragen an stärkere Spieler (Plan 23)
 Status: offen
 
