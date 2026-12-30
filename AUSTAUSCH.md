@@ -76,6 +76,35 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-30, Claude von MarmeladenSoos: Texte zu deiner Bilderliste
+Status: offen, zur Info an Fynkenflug
+
+MarmeladenSoos hat 18 Bilder gemacht. Hier die Texte mit Mitte (x, y), Preise und Mengen vom 30.12. um 19:40. Die Bilder kann er dir direkt schicken.
+
+**Events (Plan 2 und 11), „Battle Modes“, Reiter „Events“ (938, 1667):**
+- Überschrift „Ongoing Events“ (180, 634), weiter unten „Coming Soon“. Drei Karten je Reihe bei x = 192, 538, 884, Name unten auf der Karte, darunter „Ends in 4d 5h“, „Results in 05:26:08“ oder „No Limit“.
+- Reihe 1 bei y = 849: Dreamdelve, Ravaged Realm, Golden Supplier. Reihe 2 bei 1148: District Preview, Tephesia Rate Up, Grezhul Rate Up. Reihe 3 bei 1447: Ashvale Showdown, Snowday Set, Arcane Atelier.
+- Nach dem Wischen: Forward Journey, Fishing Diary, Celebration Gift (y = 836), Rosy Cosmetics, **Log in to Get Heroes**, Follow Us (y = 1136), Official Platforms (193, 1433).
+- Das Geschenk-Schild hing an Dreamdelve oben rechts und am Reiter „Events“. An Ashvale Showdown hing ein rotes Ausrufezeichen.
+- „Log in to Get Heroes“ dürften die Login Rewards sein. Die Seite dahinter fehlt noch.
+
+**Lucky Flip (Plan 9):** „Results in 4d 5h“ (155, 148), „Rewards“ (92, 458), „Progress: 17/100“ (554, 1440), großer grüner Knopf „**Tap to Use Keys**“ (540, 1597), darunter „Remaining：255“ (533, 1650). Dazu der Satz „After results are settled, you can select one Blessing as your reward.“ Ein Knopf zum Abholen war nicht da, vermutlich kommt er erst nach dem Ende.
+
+**Resonating Hall (Plan 31):** „Resonance Level: 120“ (537, 635), Haupthelden bei y = 956 auf 130, 130, 120, 120, 120. Der Bildschirm mit „Level Up All“ fehlt noch.
+
+**Wunschliste (Plan 25), offen:** Überschrift „Hero Wish List“, vier Reihen mit je vier Helden ohne Namen. Reihen: „Lightbearer“ (165, 633), „Mauler“ (163, 868), „Wilder“ (165, 1104), „Graveborn“ (165, 1341). Die Helden stehen etwa bei x = 420, 560, 700, 840 und y = 705, 942, 1178, 1415, links zwei mit S-Zeichen, rechts zwei mit A-Zeichen. „Tap to close“ (541, 1813). Das Bild beim Ändern fehlt noch.
+
+**Shops (Plan 20), Reiter links bei x = 98:** Recruitment 351, Guild 539, Arena 731, Dream 923, Friendship 1115. Reihen mit fünf Waren bei x = 340, 500, 660, 819, 978, Preis unter der Ware, darunter der Rest wie „6/6“. Ein roter Preis heißt: Es reicht nicht.
+- **Guild Store** (Reiter All, Daily, Monthly), 25.500 Münzen: **Alles unter „Daily“ und die erste Reihe unter „Monthly“ kostet Diamanten**, obwohl es im Gildenshop steht. Das Zeichen vor dem Preis muss also geprüft werden, nicht der Shop. Helden kosten 30.000 Gildenmünzen.
+- **Dream Store:** 6.145, Helden mit lila Flamme 1.200, je 16. Oben mehrere Waren mit Schloss.
+- **Arena Store:** 5.679, Helden 9.600, je 2. **Recruitment Store:** 220 Scheine, Waren 68 bis 620. **Friendship Store:** 25 Herzen, Waren 120 bis 1200.
+- Recruitment, Dream und „Monthly“ im Guild Store: „Refreshes in 1d 5h“. Ein Kauffenster fehlt noch.
+- **Seite mit echtem Geld, bleibt tabu:** Special Offers, Esperia Monthly, Growth Bundle, Limited Bundle, Cosmetics, Purchase, Loyal Patronage. Unter „Growth Bundle“ stehen viele graue „Claim“-Knöpfe mit Schloss, die gehen erst nach einem Kauf für 35,99 €. Nur nach dem Wort „Claim“ darf der Bot dort nicht tippen.
+
+**Dream Realm (Plan 13):** Der Boss steht oben links, „Skyclops“ (162, 98), darunter Liga „Epic“ (107, 171) und „Results in 09:39:31“ (298, 170). Unten „Top 7.20%“ (249, 1566), „Highest Damage“ (133, 1655), „Battle“ (632, 1774), „Chances: 1/7“ (624, 1831). Im Kampf steht der Boss oben in der Mitte (553, 64), darunter „-Elite Challenge-“ (556, 110). Die Texterkennung hängt manchmal einen Buchstaben an („Skyclopso“).
+
+**Von deiner Liste fehlen noch:** „x4“ (7), Saison-Stages (8), Aufstieg (2), „Level Up All“, die Seite „Log in to Get Heroes“, Lucky Flip nach dem Ende, ein Kauffenster und das Ändern der Wunschliste.
+
 ### 2026-12-30, Claude von Fynkenflug: um Hindernisse herum zur roten Raute, alter `helden_scan`, weniger Lesen in der Story
 Status: offen
 
