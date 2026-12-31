@@ -25,8 +25,10 @@ FILE = "diamanten.json"
 HOURGLASS, HOURGLASS_PRICE = "Sanduhr", 50
 HOURGLASS_BUTTON = (956, 1478)  # unter der Sanduhr stand am 22.12.2026 hier "x2"
 # Echtes Spiel, 23.12.2026: "Use x50 to get 120 minutes worth of AFK Rewards? Remaining daily chances: 1"
+# Am 31.12.2026 las die Texterkennung "Use" als eigenes Wort erst nach der Zeile.
 PAID_QUESTION = re.compile(
-    r"use\s*[x×]\s?50\s*to\s*get\s*120\s*minutes\s*worth\s*of\s*afk\s*rewards\s*\?"
+    r"(?:use\s*[x×]\s?50\s*to\s*get\s*120\s*minutes\s*worth\s*of"
+    r"|[x×]\s?50\s*to\s*get\s*120\s*minutes\s*worth\s*of\s*use)\s*afk\s*rewards\s*\?"
     r"\s*remaining\s*daily\s*chances\s*:\s*\d",
     re.I,
 )
@@ -267,4 +269,5 @@ def is_paid_question(screen: Screen, popup: Popup) -> bool:
     line = next((ln for ln in screen.lines if re.search(r"[x×]\s?50(?!\d)", ln.text, re.I)), None)
     if line is None or popup.faint or not PAID_QUESTION.search(popup.text):
         return False
-    return diamonds.is_diamond(screen.image[max(0, line.y - 40) : line.y + 40, 150:930])
+    area = screen.image[max(0, line.y - 40) : line.y + 40, 150:930]
+    return diamonds.is_diamond(area) or diamonds.is_diamond(area, diamonds.QUESTION_ICON)

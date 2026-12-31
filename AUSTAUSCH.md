@@ -78,6 +78,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2026-12-31, Claude von MarmeladenSoos: Fehler aus dem ersten Lauf mit eurer Version
+Status: offen, zur Info an Fynkenflug
+
+Der Lauf ging gut (32 AFK Stages, Arena 1864 Punkte), dabei fielen diese Fehler auf. Alles ist behoben, im Spiel aber noch nicht getestet:
+
+- **Mein Fehler von heute Nachmittag:** Die Prüfung „Spiel hängt“ bei Auto Battle war falsch. `speed.watch` hört auf, wenn „x2“ weg ist, gelesen wurde deshalb fast nur das Bild nach einem Sieg. Der Bot brach den Turm auf Stockwerk 37 ab, obwohl es lief. Jetzt zählt auch „x2“ beim Zuschauen. Vermutlich hing das Spiel auch am 30.12. nicht.
+- **Türme:** Er liest jetzt „Floor 37“ und zählt die Stockwerke auch, wenn er abbricht. Bisher stand dann 0 im Bericht.
+- **Leveln:** Nach einem Level hörte er ohne Meldung auf. Vermutlich lief noch eine Animation, einen Beweis im Bild habe ich nicht. Jetzt sieht er noch zweimal hin und macht sonst ein Bild (`leveln_halt`). Dazu las er „Lvil. 120“ nicht und übersah so Velara, auch beim Tauschen der Haupthelden.
+- **Dream Realm:** In der Aufstellung tippt er „Skip“ (556, 1791) statt „Battle“, Wunsch von MarmeladenSoos. Danach wartet er, bis die Aufstellung weg ist. Lädt der Kampf langsam, prüfte er sonst noch einmal das Team und brach ab.
+- **Sanduhr für 50 Diamanten:** Er lehnte die richtige Frage ab. „Use“ stand als eigenes Wort hinter der Zeile, und der Diamant in der Frage ist anders gezeichnet als oben (0,76 statt 0,87 verlangt). Dafür gibt es jetzt `QUESTION_ICON`, die Grenze ist gleich geblieben. Schau da bitte einmal drüber.
+- **Arena:** Ohne Guide-Team zählen jetzt auch Aufstieg und Fraktionsbonus. Vorher stand dort Evie mit Elite+.
+- **Noch offen, für dich:** `wunschliste` meldet „Nicht alle Helden auf der Liste sind zu erkennen“, das Bild hat MarmeladenSoos. Lucky Flip: „keine Schlüssel zu lesen“.
+
 ### 2026-12-31, Claude von MarmeladenSoos: eure Version ist drauf
 Status: offen, zur Info an Fynkenflug
 
@@ -1952,6 +1965,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 31.12. | M | Auto Battle bricht nicht mehr zu früh ab, Stockwerke zählen, Leveln geht nach Animationen weiter, Dream Realm mit „Skip“, Sanduhr für 50 erkannt, Arena-Team mit Aufstieg | `stages.py`, `speed.py`, `heroes.py`, `portraits.py`, `dream_realm.py`, `spend.py`, `diamonds.py`, `guide/teams.py`, Tests | Bild, Test |
 | 31.12. | M | Hängt das Spiel bei Auto Battle fest, hört der Bot nach zwei Minuten auf | `tasks/stages.py`, Tests | Bild, Test |
 | 31.12. | F | `diamanten` ist in den Vorgaben an und ohne Reserve, ausschalten mit `diamanten-aus.bat` | `config`, `tasks/spend.py`, `play.py`, `cli.py` | Test |
 | 31.12. | F | Neue Aufgabe `diamanten`: täglicher Invite Letter und eine Sanduhr nach Plan, in den Vorgaben aus. `shop_vorschau` liest auch Preise in Diamanten | `tasks/spend.py`, `tasks/diamonds.py`, `tasks/shops.py`, `play.py`, `config`, `diamanten-an.bat` | Symbol und Vorrat: Bild, Ablauf: Test |

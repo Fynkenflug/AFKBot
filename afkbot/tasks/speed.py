@@ -85,18 +85,21 @@ def fighting(screen: Screen) -> bool:
     return shape_score(screen) >= SHAPE_MATCH
 
 
-def watch(bot: Bot, screen: Screen, pause: float) -> None:
+def watch(bot: Bot, screen: Screen, pause: float) -> bool:
     """Ein Moment im laufenden Kampf: Geschwindigkeit prüfen und dann warten.
 
     Texte lesen ist das Teuerste am ganzen Bot. Solange "x2" zu sehen ist, geht der Kampf weiter, und der Bot
     schaut nur kurz auf das Bild. Spätestens nach WATCH_SECONDS liest er wieder alles, falls eine Meldung
-    davor liegt. Fehlt der Knopf, wartet er wie bisher nur pause Sekunden.
+    davor liegt. Fehlt der Knopf, wartet er wie bisher nur pause Sekunden. True: Es war ein Kampf zu sehen.
     """
     speed_up(bot, screen)
     bot.sleep(pause)
     end = bot.clock() + WATCH_SECONDS
+    seen = False
     while bot.clock() < end and fighting(bot.glance()):
+        seen = True
         bot.sleep(2)
+    return seen
 
 
 def speed_up(bot: Bot, screen: Screen) -> None:

@@ -127,3 +127,9 @@ def test_winner_with_a_missing_hero_or_a_broken_file_is_ignored(tmp_path):
     assert "Guide" in teams.pick(tmp_path, mine(), {})[1]
     (tmp_path / teams.BEST_FILE).write_text("kaputt", encoding="utf-8")
     assert teams.load_best(tmp_path) == frozenset()
+
+
+def test_arena_counts_ascensions_without_a_guide_team():
+    chosen, why = teams.choose(ARENA, mine(), {}, today=TODAY)
+    assert "Aufstieg" in why
+    assert {"Daimon", "Senea"} < names((chosen, why))

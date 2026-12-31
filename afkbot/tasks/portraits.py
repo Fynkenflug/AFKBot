@@ -25,7 +25,7 @@ log = logging.getLogger("afkbot")
 HALL_LABELS = ("Artifacts", "Equipment")
 
 FOLDER = "heldenbilder"
-LEVEL = re.compile(r"L[vy][l1I]?\W*\d")
+LEVEL = re.compile(r"L[vy]i?[l1I]?\W*\d")
 # Ausschnitt in der Größe der Aufstellung, ohne Rand und ohne die Zeile mit dem Level
 HALF_WIDTH, HALF_HEIGHT = 48, 42
 LEVEL_RIGHT = 10  # so weit rechts von der Bildmitte steht das Level

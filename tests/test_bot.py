@@ -71,7 +71,7 @@ def test_confirms_harmless(game, tmp_path):
     [
         ("Keep challenging this stage?", True),
         ("Keep challenging this stage? 50", False),
-        ("Skip this battle? 20", True),
+        ("Clear with your record? 20", True),
     ],
 )
 def test_known_question_with_price_is_declined(game, tmp_path, text, icon):
@@ -290,12 +290,36 @@ def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypa
         "actions": {(632, 1774): "dr_prep"}, "blobs": (),
     }  # fmt: skip
     game.add(
-        "dr_prep", [("Records", 297, 1828), ("Skip", 556, 1791), ("Battle", 897, 1789)], {(897, 1789): fight}
+        "dr_prep", [("Records", 297, 1828), ("Skip", 556, 1791), ("Battle", 897, 1789)], {(556, 1791): fight}
     )
     game.add("dr_fight", [("Tap to close", 540, 1770)], {(540, 1770): "dr"})
     run(game, tmp_path, "dream_realm")
     assert left == [0]
     assert checked == ["dr_prep", "dr_prep"]
+
+
+def test_dream_realm_uses_battle_if_skip_asks_something(game, tmp_path, monkeypatch):
+    left = [1]
+    monkeypatch.setattr(lineup, "prepare_anywhere", lambda _bot: 5)
+
+    def fight():
+        left[0] -= 1
+        game.state = "dr_fight"
+
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.screens["dr"] = {
+        "texts": lambda: [("Battle", 632, 1774), (f"Chances: {left[0]}/7", 625, 1831)],
+        "actions": {(632, 1774): "dr_prep"}, "blobs": (),
+    }  # fmt: skip
+    game.add(
+        "dr_prep",
+        [("Records", 297, 1828), ("Skip", 556, 1791), ("Battle", 897, 1789)],
+        {(556, 1791): lambda: game.ask("Clear with your record?"), (897, 1789): fight},
+    )
+    game.add("dr_fight", [("Tap to close", 540, 1770)], {(540, 1770): "dr"})
+    run(game, tmp_path, "dream_realm")
+    assert left == [0]
+    assert game.confirmed == []
 
 
 def test_dream_realm_result_is_no_unknown_popup(game, tmp_path):
@@ -1325,6 +1349,31 @@ def test_frozen_auto_battle_is_noticed(game, tmp_path):
     assert "2 Stages geschafft" in bot.notes
     assert "Das Spiel hing bei Auto Battle fest" in bot.notes
     assert "aus" not in fight.log
+
+
+def test_short_fights_are_no_frozen_game(game, tmp_path, monkeypatch):
+    """Im Turm las er immer nur das Bild nach dem Sieg und brach auf Stockwerk 37 ab (31.12.2026)."""
+    fight = AutoBattle(game, first=28, last=40)
+    plain = fight.texts
+
+    def texts():
+        found = plain()
+        if game.state == "ende":
+            return found
+        victory = [("azzling", 793, 1579), ("DPS", 743, 1669), ("Auto Battling...", 526, 1776)]
+        return [(f"Tower of Eternity - Floor {found[0][0].split()[-1]}", 553, 62), *victory]
+
+    game.screens["auto"]["texts"] = texts
+    phase = [0]
+
+    def fighting(_screen):
+        phase[0] += 1
+        return phase[0] % 3 != 0
+
+    monkeypatch.setattr(stage_task.speed, "fighting", fighting)
+    bot = run_auto(game, tmp_path)
+    assert "12 Stages geschafft" in bot.notes
+    assert "Das Spiel hing bei Auto Battle fest" not in bot.notes
 
 
 def test_auto_battle_turned_off_by_hand_goes_on_after_victory(game, tmp_path):

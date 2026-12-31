@@ -26,7 +26,7 @@ HALL = (620, 1830)
 HALL_LABELS = ("Artifacts", "Equipment")
 FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
-HERO_LEVEL = re.compile(r"L[vy][l1I]?\W*(\d{1,3})")
+HERO_LEVEL = re.compile(r"L[vy]i?[l1I]?\W*(\d{1,3})")  # auch "Lvil. 120" (31.12.2026)
 # "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
 # Ab Level 60 kommt davor manchmal eine Seite "Upgrade", dort steht der Knopf weiter links.
 HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
@@ -312,43 +312,57 @@ def _number(digits: str, unit: str) -> float:
 
 
 def _level_hero(bot: Bot, wanted: int) -> int:
-    """Tippt auf der Heldenseite so oft auf "Level Up". Gibt zurück, wie oft es gewirkt hat."""
-    done = 0
-    screen = bot.look()
+    """Tippt auf der Heldenseite so oft auf "Level Up". Gibt zurück, wie oft es gewirkt hat.
+
+    Tut sich nichts, sieht er noch zweimal hin: Am 31.12.2026 hörte er nach einem Level auf, vermutlich weil
+    nach Level 120 erst eine Animation lief.
+    """
+    done = idle = 0
     while done < wanted:
-        button = screen.find("Level Up", region=HERO_BUTTON)
-        if button is None:
-            if not _close_new_skill(bot):
-                break
-            screen = bot.look()
-            continue
-        if not _affordable(bot, screen, button):
-            log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
-            break
-        upgrade_page = _is_upgrade_page(screen)
-        before = {line.key for line in screen.lines}
-        bot.tap(button, wait=1)
-        screen = bot.look()
-        if screen.popup():
-            if bot.handle_popup(screen) is not PopupResult.CLOSED:
-                bot.save_debug("leveln")
-                break
-            screen = bot.look()
-        elif close := screen.find("Tap to", contains=True):
-            bot.tap(close)
-            screen = bot.look()
-        if {line.key for line in screen.lines} == before:
-            return done or _halted(bot, screen)  # nichts passiert, die Rohstoffe reichen nicht
-        if not upgrade_page and _is_upgrade_page(screen):
-            continue  # erst die Seite geöffnet, dort muss der Bot noch bestätigen
-        done += 1
+        step = _level_step(bot)
+        if step is None:
+            return done
+        done += step == "level"
+        idle = idle + 1 if step == "nichts" else 0
+        if idle > 2:
+            return _halted(bot, bot.look(), done)
     return done
 
 
-def _halted(bot: Bot, screen: Screen) -> int:
-    """Der Knopf war grün, trotzdem ging gar nichts, wie am 30.12.2026 auf Level 60. Das Bild soll zeigen, warum."""
+def _level_step(bot: Bot) -> str | None:
+    """Ein Tipp auf "Level Up": "level", "seite" (erst etwas anderes war zu sehen), "nichts" oder None = Schluss."""
+    screen = bot.look()
+    button = screen.find("Level Up", region=HERO_BUTTON)
+    if button is None:
+        return "seite" if _close_new_skill(bot) else "nichts"
+    if not _affordable(bot, screen, button):
+        log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")
+        return None
+    upgrade_page = _is_upgrade_page(screen)
+    before = {line.key for line in screen.lines}
+    bot.tap(button, wait=1)
+    screen = bot.look()
+    if screen.popup():
+        if bot.handle_popup(screen) is not PopupResult.CLOSED:
+            bot.save_debug("leveln")
+            return None
+        screen = bot.look()
+    elif close := screen.find("Tap to", contains=True):
+        bot.tap(close)
+        screen = bot.look()
+    if {line.key for line in screen.lines} == before:
+        bot.sleep(2)
+        if {line.key for line in bot.look().lines} == before:
+            return "nichts"
+    # Erst die Seite geöffnet, dort muss der Bot noch bestätigen.
+    return "seite" if not upgrade_page and _is_upgrade_page(screen) else "level"
+
+
+def _halted(bot: Bot, screen: Screen, done: int) -> int:
+    """Der Knopf war grün oder fehlte, trotzdem ging nichts mehr. Das Bild soll zeigen, warum."""
+    log.info("'Level Up' bewirkt nichts mehr.")
     bot.save_debug("leveln_halt", screen)
-    return 0
+    return done
 
 
 def new_item_marks(

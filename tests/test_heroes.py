@@ -1,8 +1,10 @@
 import cv2
+import numpy as np
 import pytest
 
 from afkbot.tasks import TASKS
 from afkbot.tasks import heroes as heroes_task
+from afkbot.vision import Line, Screen
 
 
 class Hall:
@@ -171,6 +173,22 @@ def test_stops_if_no_level_is_gained(game, tmp_path):
     assert len([t for t in game.taps if t[0] == "hall"]) == 2
 
 
+def test_goes_on_after_an_animation_without_button(game, tmp_path):
+    """Am 31.12.2026 gab es nur ein Level, danach ging er hinaus, obwohl es weitergegangen wäre."""
+    hall = Hall(game, [120, 130, 130, 130, 130], gold=9, cap=140)
+    plain, until = game.screens["hero"]["texts"], []
+
+    def texts():
+        if hall.levels[0] == 121 and not until:
+            until.append(game.now + 6)
+        animation = until and game.now < until[0]
+        return [t for t in plain() if not (animation and t[0] == "Level Up")]
+
+    game.screens["hero"]["texts"] = texts
+    run(game, tmp_path)
+    assert hall.levels[0] == 129
+
+
 def test_new_skill_is_closed_and_leveling_goes_on(game, tmp_path):
     """Lifebloom Buds Level 2: Das Fenster kam erst nach einer Animation (25.12.2026)."""
     hall = Hall(game, [66, 70, 70, 70, 70], gold=9)
@@ -233,3 +251,10 @@ def test_others_are_levelled_when_essence_is_missing(game, tmp_path):
     hall.paint = grey
     assert run(game, tmp_path) == ["26 Levelschritte"]
     assert hall.levels == [80, 90, 90, 90, 80]
+
+
+def test_misread_level_sign_does_not_hide_a_hero():
+    """ "Lvil. 120" bei Velara am 31.12.2026: Der Bot levelte deshalb am schwächsten Helden vorbei."""
+    lines = [Line("Hands of Resonance", 207, 695), Line("Lvl.130", 140, 958), Line("Lvil. 120", 956, 959)]
+    screen = Screen(np.zeros((1920, 1080, 3), np.uint8), lines)
+    assert heroes_task.main_heroes(screen) == [(120, 956, 869), (130, 140, 868)]

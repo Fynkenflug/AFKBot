@@ -22,17 +22,23 @@ def no_attempts_left(screen: Screen) -> bool:
     return any(re.search(r"(?:^|[:\s])0/\d", ln.text) for ln in lines)
 
 
-def _tap(bot: Bot, screen: Screen, target: Line, picture: bool) -> bool:
+def _tap(bot: Bot, screen: Screen, target: Line, picture: bool, skip: bool) -> bool:
     """Tippt auf den Knopf. True: Danach ist kein "Battle" mehr da, es läuft also ein Kampf.
 
     Der erste "Battle" öffnet nur die Aufstellung. Am 26.12.2026 zählte er das schon als Kampf.
+    In der Aufstellung steht links daneben "Skip", das zeigt gleich das Ergebnis (MarmeladenSoos, 31.12.2026).
     """
-    if stages.ready(screen):
+    if ready := stages.ready(screen):
         lineup.prepare_anywhere(bot)  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
+        target = (skip and bot.look().find("Skip", region=BOTTOM)) or target
     if picture:
         bot.save_debug("dream_realm")
     bot.tap(target, wait=3)
-    return bot.look().find("Battle", "Challenge", region=BOTTOM) is None
+    if ready:
+        # Lädt der Kampf noch, hielt der Bot das für die nächste Aufstellung und prüfte das Team noch einmal.
+        bot.wait_until(lambda s: not stages.ready(s), timeout=12)
+    screen = bot.look()
+    return screen.popup() is None and screen.find("Battle", "Challenge", region=BOTTOM) is None
 
 
 def run(bot: Bot) -> None:
@@ -64,7 +70,9 @@ def run(bot: Bot) -> None:
         if target := battle or other:
             last_seen = bot.clock()
             taps += 1
-            fights += _tap(bot, screen, target, picture=taps <= MAX_PICTURES) and target is battle
+            # Lehnt der Bot nach "Skip" eine unbekannte Rückfrage ab, nimmt er danach "Battle".
+            started = _tap(bot, screen, target, picture=taps <= MAX_PICTURES, skip=not declined)
+            fights += started and target is battle
         elif bot.clock() - last_seen > UNKNOWN_SECONDS:
             raise BotError("Dream Realm: kein bekannter Knopf mehr zu sehen.")
         else:

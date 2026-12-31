@@ -1,6 +1,7 @@
 import json
 
 import cv2
+import numpy as np
 import pytest
 from test_summon import letter, put
 
@@ -235,6 +236,23 @@ def test_lost_spaces_do_not_matter(guild, tmp_path):
     guild.question = "Use x50toget 120minutes worth ofAFK Rewards?Remaining daily chances:1"
     run(guild, tmp_path)
     assert guild.bought == ["Invite Letter", "Sanduhr"]
+
+
+def test_use_is_sometimes_read_after_the_line(guild, tmp_path):
+    """So stand es am 31.12.2026 bei MarmeladenSoos im Protokoll, der Bot lehnte ab."""
+    guild.question = "x50 to get 120 minutes worth of Use AFK Rewards? Remaining daily chances: 1"
+    run(guild, tmp_path)
+    assert guild.bought == ["Invite Letter", "Sanduhr"]
+
+
+def test_icon_of_the_real_question(guild, tmp_path):
+    """In der Frage sieht der Diamant anders aus als oben in der Leiste (31.12.2026)."""
+    area = np.full((80, 780, 3), 240, np.uint8)
+    area[24:48, 96:124] = cv2.resize(diamonds.QUESTION_ICON, (28, 24))
+    assert not diamonds.is_diamond(area)
+    assert diamonds.is_diamond(area, diamonds.QUESTION_ICON)
+    area[24:48, 96:124] = (40, 130, 250)  # orange wie Dragon Crystals
+    assert not diamonds.is_diamond(area, diamonds.QUESTION_ICON)
 
 
 def test_question_needs_the_diamond_icon(guild, tmp_path):

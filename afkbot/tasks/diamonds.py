@@ -37,7 +37,35 @@ _ICON = (
     "556556666a89ebceddebceacebceaceabe9beccedeecda99656556556556"
     "556556656667b9aeddecdeabebcebceaceabecdecdb9a767556556556556"
 )
-ICON = (np.array([int(c, 16) for c in _ICON], np.uint8) * 16 + 8).reshape(18, 20, 3)
+# Das Symbol in der Frage der Sanduhr ist anders gezeichnet, das obere kam dort nur auf 0,76. Gemessen am
+# 31.12.2026: dieses kommt dort auf 0,97, Dragon Crystals und andere Währungen höchstens auf 0,46.
+_QUESTION_ICON = (
+    "cefbdfadfade9de8ce7ce9cecefdefade8ce6ce6ce8cebdecdecdecdecde"
+    "defdefdefcefbdf8ce8ce9ceadeade9ce8ce7ce5be7cebdeddeddeddedde"
+    "eefeefdefbdfadeadfcefcef9de5beadecdebdeadeadebddccdddeddedde"
+    "edeededefdefdefeeeeeeeeedde9cecdedefeefeefeefeeeedefeeededcd"
+    "dcddcdddeedeedeeeeeeeeeeeeedefdefdefeeeeeeeeeedeedddcddcddcd"
+    "dcddcddcddcddcdddeedeedeeeeeefedeededdeddddcddcdcbccccdcdedd"
+    "edddcddcddcddcddddddeeeefefeefddedcddcddcddcdcbccbcdcdedeede"
+    "ededcddcddcddcdddeeeefefffffffeeeddddcddcddcddcddcdedeedeedd"
+    "edeecddcddcddddeeefffffffffffffffeeeededcddcddcdeddedeedeedd"
+    "edeecdecdedefffffffffffffffffffffffffffedeecdecceddeddeccdbb"
+    "dbcecdecdfdefeefeffeffefeeeeeeffffeffeeeeeecddbcdbcdbcdbcdbc"
+    "dbcebcecdebdecdecdecdecddcddcdecdecdecdecddbcdbcdcceccecdecd"
+    "ebcecdecdd9bdabebcebcebcdbcdbcdbcdbcdbcdacdabecdedeedeedeede"
+    "ecdedeecdc9ad9bebcebdebdebcebcebcebcdbcdabdabeddedeedeedeede"
+    "eddedeecddabd9aeacebdebdebdebdecdebcdabd9bdabddedefdefdefdef"
+    "eddeddeddecdd9beabeaceacebcebdebceabd9ad9aebcdeedefcefcefdef"
+    "eddeddeddecddabeaceaceaceaceaceabeabd9aeabecdeeeddedefdefdde"
+    "ecdeddeddecdeabeabeaceaceabeabeabeabd9aeabecdedeededdeddeede"
+)
+
+
+def _decode(icon: str) -> np.ndarray:
+    return (np.array([int(c, 16) for c in icon], np.uint8) * 16 + 8).reshape(18, 20, 3)
+
+
+ICON, QUESTION_ICON = _decode(_ICON), _decode(_QUESTION_ICON)
 
 
 @dataclass(frozen=True)
@@ -62,11 +90,11 @@ class Offer:
     left: int
 
 
-def is_diamond(area: np.ndarray) -> bool:
+def is_diamond(area: np.ndarray, symbol: np.ndarray = ICON) -> bool:
     """Ob in diesem Ausschnitt das Symbol der Diamanten zu sehen ist."""
     best = 0.0
     for width in SIZES:
-        icon = cv2.resize(ICON, (width, round(width * 0.9)), interpolation=cv2.INTER_CUBIC)
+        icon = cv2.resize(symbol, (width, round(width * 0.9)), interpolation=cv2.INTER_CUBIC)
         if icon.shape[0] <= area.shape[0] and icon.shape[1] <= area.shape[1]:
             best = max(best, float(cv2.matchTemplate(area, icon, cv2.TM_CCOEFF_NORMED).max()))
     return best >= SAME_ICON

@@ -223,7 +223,7 @@ def _battle_timer(screen: Screen) -> bool:
 
 def _stage_number(screen: Screen) -> int | None:
     for line in screen.lines:
-        if line.y < 150 and (m := re.search(r"Stage\s*(\d+)", line.text)):
+        if line.y < 150 and (m := re.search(r"(?:Stage|Floor)\s*(\d+)", line.text)):
             return int(m[1])
     return None
 
@@ -243,9 +243,11 @@ def _auto_end(bot: Bot, screen: Screen) -> int | None:
     return cleared
 
 
-# So lange darf bei Auto Battle kein Kampf zu sehen sein. Am 30.12.2026 blieb das Spiel mit "Auto Battling..."
-# auf dem Bild eines Helden stehen, und der Bot schaute 30 Minuten lang zu.
-FROZEN_SECONDS = 120
+# So lange darf bei Auto Battle kein Kampf zu sehen sein. Beim Zuschauen in speed.watch zählt "x2" als Kampf:
+# Gelesen wird meist erst, wenn der Knopf weg ist, also auf dem Bild nach einem Sieg. Am 31.12.2026 hielt der
+# Bot das für ein hängendes Spiel und brach den Turm auf Stockwerk 37 ab.
+FROZEN_SECONDS = 180
+MAX_JUMP = 15  # kurze Kämpfe verpasst er beim Lesen, so viele Stages dürfen dazwischen liegen
 
 
 def _unknown_end(bot: Bot, screen: Screen, wins: int) -> tuple[int, Outcome]:
@@ -258,8 +260,12 @@ def _unknown_end(bot: Bot, screen: Screen, wins: int) -> tuple[int, Outcome]:
 
 
 def _last_fight(bot: Bot, screen: Screen, seen: float) -> float:
-    """Wann zuletzt die Uhr oder "x2" zu sehen war. "Auto Battling..." allein beweist keinen Kampf."""
-    return bot.clock() if _battle_timer(screen) or speed.fighting(screen) else seen
+    """Schaut eine Weile zu. Gibt zurück, wann zuletzt wirklich gekämpft wurde.
+
+    "Auto Battling..." allein beweist das nicht, dafür muss die Uhr oder "x2" zu sehen sein.
+    """
+    fight = _battle_timer(screen) or speed.fighting(screen)
+    return bot.clock() if speed.watch(bot, screen, 5) or fight else seen
 
 
 def _frozen(bot: Bot, screen: Screen, seen: float) -> bool:
@@ -288,7 +294,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
             continue
         # Verlesene Nummern wie 431 statt 43 überspringen, es geht immer nur ein Stück weiter.
         number = _stage_number(screen)
-        if number and (last is None or last < number <= last + 5):
+        if number and (last is None or last < number <= last + MAX_JUMP):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
             seen = bot.clock()
@@ -301,7 +307,6 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
             seen = _last_fight(bot, screen, seen)
             if _frozen(bot, screen, seen):
                 return wins(), Outcome.STOP  # goto_overview startet das Spiel danach neu
-            speed.watch(bot, screen, 5)
             continue
         if (cleared := _auto_end(bot, screen)) is not None:
             return max(cleared, wins()), Outcome.LOST

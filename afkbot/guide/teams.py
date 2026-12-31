@@ -165,6 +165,9 @@ def choose(
         if spare:
             why = f"Guide {guide_team.source}, {spare[0].name} statt {lost[0]}"
             return [*there, spare], why
+    if mode == ARENA and size == TEAM_SIZE and not faction and (strong := team.with_bonus(entries)):
+        # Nur nach der Rangliste standen dort am 31.12.2026 schwach aufgestiegene Helden wie Evie.
+        return strong, f"Rangliste mit Aufstieg und Fraktionsbonus von {team.bonus(strong):.0%}"
     return team.choose(entries, faction, size), "Rangliste, kein Guide-Team passt zu euren Helden"
 
 
