@@ -1310,6 +1310,23 @@ def test_auto_battle_is_turned_off_when_time_is_up(game, tmp_path):
     assert fight.log == ["afk", "auto", "aus"]
 
 
+def test_frozen_auto_battle_is_noticed(game, tmp_path):
+    """Am 30.12.2026 stand das Spiel 30 Minuten mit "Auto Battling..." still, ohne dass ein Kampf lief."""
+    fight = AutoBattle(game, last=999)
+    plain = fight.texts
+
+    def texts():
+        return [("Auto Battling...", 526, 1776)] if game.now - fight.started > 90 else plain()
+
+    game.screens["auto"]["texts"] = texts
+    before = game.now
+    bot = run_auto(game, tmp_path)
+    assert game.now - before < 400
+    assert "2 Stages geschafft" in bot.notes
+    assert "Das Spiel hing bei Auto Battle fest" in bot.notes
+    assert "aus" not in fight.log
+
+
 def test_auto_battle_turned_off_by_hand_goes_on_after_victory(game, tmp_path):
     fight = AutoBattle(game, last=11, defeat=REAL_VICTORY)
 

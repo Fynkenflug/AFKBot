@@ -243,12 +243,18 @@ def _auto_end(bot: Bot, screen: Screen) -> int | None:
     return cleared
 
 
+# So lange darf bei Auto Battle kein Kampf zu sehen sein. Am 30.12.2026 blieb das Spiel mit "Auto Battling..."
+# auf dem Bild eines Helden stehen, und der Bot schaute 30 Minuten lang zu.
+FROZEN_SECONDS = 120
+
+
 def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) -> tuple[int, Outcome]:
     """Lässt das Spiel selbst kämpfen und schaut nur zu. Gibt Siege und Ausgang zurück."""
     first = last = _stage_number(bot.look())
     log.info("Starte Auto Battle%s.", f" ab Stage {first}" if first else "")
     bot.tap(button, wait=4)
     ended = 0
+    seen = bot.clock()  # zuletzt lief wirklich ein Kampf
 
     def wins() -> int:
         return last - first if first and last else 0
@@ -262,12 +268,19 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
         if number and (last is None or last < number <= last + 5):
             first, last = first or number, number
             log.info("Auto Battle: Stage %d", number)
+            seen = bot.clock()
             if goal is not None and wins() >= goal:
                 log.info("Ziel erreicht.")
                 end_battle(bot)
                 return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
+            if _battle_timer(screen) or speed.fighting(screen):
+                seen = bot.clock()
+            elif bot.clock() - seen > FROZEN_SECONDS:
+                bot.save_debug("auto_battle_haengt", screen)
+                bot.note("Das Spiel hing bei Auto Battle fest")
+                return wins(), Outcome.STOP  # goto_overview startet das Spiel danach neu
             speed.watch(bot, screen, 5)
             continue
         if (cleared := _auto_end(bot, screen)) is not None:
