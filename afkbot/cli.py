@@ -65,6 +65,7 @@ def play_alone(config: dict) -> None:
             scan_days=config["guide"]["scan_tage"],
             chest_limit=limit,
             extra=("codes",) if config["codes"]["automatisch"] else (),
+            late=("diamanten",) if config["diamanten"]["ausgeben"] else (),
             notify=lambda text, files: discord.notify(ROOT, text, files if with_pictures else []),
         )
     finally:
@@ -127,6 +128,7 @@ def _parser() -> argparse.ArgumentParser:
     evening.add_argument("uhrzeit", nargs="?", help="z. B. 23:50 oder aus")
     plan = sub.add_parser("zeitplan", help="täglichen Start einrichten oder ausschalten")
     plan.add_argument("uhrzeit", nargs="?", help="z. B. 06:00 oder aus")
+    sub.add_parser("diamanten-an", help="Diamanten nach Plan ausgeben einschalten")
     sub.add_parser("discord", help="Bericht über Discord einrichten")
     sub.add_parser("guide", help="eigene Helden mit der aktuellen Rangliste abgleichen")
     sub.add_parser("check", help="Verbindung testen und erkannte Texte zeigen (tippt nichts an)")
@@ -163,6 +165,10 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
         return 0 if update_guide(config, ROOT) else 1
     if args.command == "discord":
         setup_discord()
+        return 0
+    if args.command == "diamanten-an":
+        config_module.switch_on_diamonds(ROOT)
+        print("Eingeschaltet. Reserve und Tageslimit stehen in config.toml unter [diamanten].")
         return 0
     if args.command == "zeitplan":
         setup_schedule(args.uhrzeit, config)

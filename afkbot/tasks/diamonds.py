@@ -1,6 +1,6 @@
-"""Plan, wofür sich Diamanten lohnen. Bisher nur als Vorschlag, der Bot gibt keinen einzigen aus.
+"""Plan, wofür sich Diamanten lohnen. Ausgegeben werden sie nur in spend.py, und nur wenn ihr das einschaltet.
 
-Gelesen werden die Waren von "shop_vorschau". Hier steht, was auf der Liste ist und wie viel übrig bleiben muss.
+Hier steht, was auf der Liste ist und wie viel übrig bleiben muss.
 Gilden-Shop: Dort kosten nach Bildern aus dem Spiel (24.12.2026) alle Waren unter "Daily" und die erste Reihe unter
 "Monthly" Diamanten.
 """
@@ -89,7 +89,7 @@ def plan(offers: list[Offer], stock: int, reserve: int, per_day: int) -> list[st
             parts.append(f"{amount}x {offer.wish.name} für {amount * offer.price}")
             rest -= amount * offer.price
             budget -= amount * offer.price
-    lines = [f"Diamanten: Vorschlag nach {GUIDE}, ausgegeben wird nichts"]
+    lines = [f"Diamanten: Vorschlag nach {GUIDE}, hier wird nichts ausgegeben"]
     lines.append(
         "Diamanten: " + ("würde kaufen: " + ", ".join(parts) if parts else "würde jetzt nichts kaufen")
     )

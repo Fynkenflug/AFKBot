@@ -22,7 +22,7 @@ leise = false
 # Möglich: belohnungen, geschenke, freunde, post, quests, dream_realm, arena,
 #          gilde, gilden_kampagne, events, leveln, ausruestung, stages, stages_empfohlen, saison_stages,
 #          helden_scan, tagesquests, aufstieg_vorschau, aufstieg, team_vorschau, team_aufstellen, shop_vorschau, tuerme, truhen,
-#          beschwoeren, story, nebenquests, sanduhr, grafik, codes, inventar, wunschliste
+#          beschwoeren, story, nebenquests, sanduhr, grafik, codes, inventar, wunschliste, diamanten
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
@@ -99,11 +99,15 @@ automatisch = true
 alle_mit_kopien = true
 
 [diamanten]
-# "shop_vorschau" schlägt vor, wofür sich Diamanten lohnen. Ausgegeben wird bisher keiner.
+# true: Der Bot kauft einmal am Tag nach Plan: den Invite Letter im Gilden-Shop (höchstens 210) und danach eine
+# Sanduhr (50). Einschalten mit diamanten-an.bat. Echtes Geld gibt er nie aus.
+ausgeben = false
 # So viele sollen immer übrig bleiben, zum Beispiel für ein besonderes Banner.
 reserve = 3000
 # Mehr als das soll an einem Tag nicht weggehen.
 pro_tag = 500
+# false: keine Sanduhr für 50 Diamanten.
+sanduhr = true
 
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.

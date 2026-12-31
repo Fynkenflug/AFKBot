@@ -172,20 +172,28 @@ def spots(screen: Screen) -> list[Spot]:
 
 
 def _read_ware(bot: Bot, shop: Shop, spot: Spot, stock: int) -> Ware | None:
-    if not bot.tap_point((spot.x, spot.y), shop.name.split()[0], wait=1.5):
-        return None
-    # Den Knopf braucht der Bot nur, um das Kauffenster zu erkennen.
-    window = bot.wait_until(lambda s: s if s.find("Purchase", region=LOWER) else None, timeout=4)
+    window = open_window(bot, shop, spot)
     ware = read_window(window, spot.left, stock) if window else None
     if window and ware and ware.diamonds:
         bot.save_once("kauffenster_diamanten", window)
     elif window and (ware is None or not ware.same_currency):
         bot.save_debug("kauffenster", window)
+    close_window(bot, shop, window)
+    return ware
+
+
+def open_window(bot: Bot, shop: Shop, spot: Spot) -> Screen | None:
+    if not bot.tap_point((spot.x, spot.y), shop.name.split()[0], wait=1.5):
+        return None
+    # Den Knopf braucht der Bot hier nur, um das Kauffenster zu erkennen.
+    return bot.wait_until(lambda s: s if s.find("Purchase", region=LOWER) else None, timeout=4)
+
+
+def close_window(bot: Bot, shop: Shop, window: Screen | None) -> None:
     if window or _tab(bot.look(), shop) is None:
         bot.back(wait=1.5)
     if not bot.wait_until(lambda s: _tab(s, shop) and not s.find("Purchase", region=LOWER), timeout=5):
         raise BotError("Das Kauffenster ging nicht zu.")
-    return ware
 
 
 def read_window(screen: Screen, left: int, stock: int) -> Ware | None:

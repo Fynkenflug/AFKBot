@@ -28,6 +28,7 @@ Abbrechen geht jederzeit mit Strg+C.
 | Aufgabe | Was sie macht |
 |---|---|
 | `belohnungen` | AFK-Belohnungen, Belohnungen für geschaffte AFK Stages und kostenlose Instant-AFK |
+| `diamanten` | Diamanten nach Plan ausgeben: täglich der Invite Letter im Gilden-Shop (höchstens 210) und eine Sanduhr (50), mit Reserve und Tageslimit. Aus, bis ihr einmal `diamanten-an.bat` startet, danach von selbst im täglichen Lauf und in `spielen.bat` |
 | `sanduhr` | Sanduhr neben der Truhe („Instant AFK“) zweimal benutzen, nur kostenlos |
 | `geschenke` | alle Symbole der Hauptansicht mit einem Geschenk öffnen und abholen, was kostenlos ist (nicht im Standardlauf) |
 | `freunde` | Freundschaftspunkte senden und empfangen, Anfragen stärkerer Spieler annehmen (aus mit `annehmen = false` unter `[freunde]`) |

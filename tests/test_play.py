@@ -161,6 +161,19 @@ def test_free_attempts_only_once_a_day(script, game):
         assert done.count(name) == 2
 
 
+def test_diamonds_once_a_day_after_the_fights_and_only_when_on(script, monkeypatch):
+    prepare, run, done = script
+    monkeypatch.setitem(TASKS, "diamanten", ("diamanten", lambda _bot: done.append("diamanten")))
+    prepare(story=[1, 1, 0], stages=[2, 1, 0])
+    run(minutes=60, late=("diamanten",))
+    assert done.count("diamanten") == 1
+    assert done.index("stages") < done.index("diamanten") < done.index("quests", done.index("story"))
+    done.clear()
+    prepare()
+    run(minutes=60)
+    assert "diamanten" not in done
+
+
 def test_failing_task_is_left_out_until_tomorrow(script):
     prepare, run, done = script
     prepare(arena=[BotError("Kein Gegner")] * 9, story=[1, 0] * 9, stages=[1] * 9)

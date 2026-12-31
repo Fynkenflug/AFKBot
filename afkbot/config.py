@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 import tomllib
 from pathlib import Path
 
@@ -35,7 +36,7 @@ DEFAULTS: dict[str, dict] = {
     "sanduhr": {"anzahl": 2},
     "aufstieg": {"automatisch": True, "alle_mit_kopien": True},
     "beschwoeren": {"probelauf": True, "bis_wunschliste": True, "wunschliste_einstellen": True, "pro_tag": 0, "nur_zehner": False},
-    "diamanten": {"reserve": 3000, "pro_tag": 500},
+    "diamanten": {"ausgeben": False, "reserve": 3000, "pro_tag": 500, "sanduhr": True},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
     "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},
@@ -56,7 +57,33 @@ def load(path: Path) -> dict[str, dict]:
     for file in (path, path.with_name(OWN_FILE)):
         if file.is_file():
             _merge(config, file)
+    _add_diamonds(config)
     return config
+
+
+def _add_diamonds(config: dict[str, dict]) -> None:
+    """Eingeschaltet gehört die Aufgabe von selbst zum Lauf, vor "quests": Ein Einkauf ist eine Tagesquest."""
+    names = config["ablauf"]["aufgaben"]
+    if config["diamanten"]["ausgeben"] and "diamanten" not in names:
+        names.insert(names.index("quests") if "quests" in names else len(names), "diamanten")
+
+
+def switch_on_diamonds(folder: Path) -> None:
+    """Setzt "ausgeben = true" in eigene-config.toml und lässt alles andere stehen."""
+    path = folder / OWN_FILE
+    text = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    header = re.search(r"^[ \t]*\[diamanten\][^\n]*$", text, re.M)
+    if header is None:
+        new = text.rstrip("\n") + "\n\n[diamanten]\nausgeben = true\n"
+    else:
+        rest = text[header.end() :]
+        following = re.search(r"^[ \t]*\[", rest, re.M)
+        end = following.start() if following else len(rest)
+        section = re.sub(r"^[ \t]*ausgeben[ \t]*=.*\n?", "", rest[:end], flags=re.M)
+        new = text[: header.end()] + "\nausgeben = true" + section + rest[end:]
+    if tomllib.loads(new)["diamanten"]["ausgeben"] is not True:
+        raise ValueError(f"{OWN_FILE} ließ sich nicht ändern")
+    path.write_text(new.lstrip("\n"), encoding="utf-8")
 
 
 def _merge(config: dict[str, dict], path: Path) -> None:

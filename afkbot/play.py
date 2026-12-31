@@ -9,8 +9,8 @@ Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworde
 nichts mehr, sucht er als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
 sagt, wann die Hauptquest weitergeht. Diese Zeit merkt er sich über den Neustart hinaus.
 
-Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Käufe und
-Diamanten sind nicht dabei.
+Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Diamanten
+gibt er nur nach Plan aus und nur, wenn ihr es einschaltet (tasks/spend.py).
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ ASCENDED = r"(\d+) Aufstiege geschafft"
 UNLOCKED = r"(\d+) neue Helden (?:freigeschaltet|entdeckt)"
 EQUIPPED = r"Ausrüstung bei (\d+) Klassen"
 FLOORS = r"(\d+) Stockwerke geschafft"
+BOUGHT = r"für (\d+) gekauft"
 CHESTS = r"(\d+) Truhen geöffnet"
 SOULSTONES = r"(\d+) Mal Seelensteine eingelöst"
 NEEDS_STAGE = re.compile(r"fehlt AFK Stage (\d+), geschafft ist (\d+)")
@@ -141,6 +142,7 @@ class Game:
     stage_missing: int = 0  # so viele AFK Stages braucht die Story noch
     loot: bool = True  # seit dem letzten Leveln kam neues Material dazu
     extra: tuple[str, ...] = ()  # weitere Aufgaben für jeden Tag, zum Beispiel "codes"
+    late: tuple[str, ...] = ()  # einmal am Tag nach den Kämpfen, zum Beispiel "diamanten"
     chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
     chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
@@ -299,12 +301,23 @@ class Game:
                 self.active = self.loot = True
                 if step.grade != "FEHLER":
                     self.free_done.add(name)
+        self._late()
         if self._strengthen("stärkere Helden überall weiter kommen"):
             progress = True
         if (self.active or progress) and self._may("quests"):
             self.active = False
             self.do("quests", "jetzt Quests fertig sein können")
         return progress
+
+    def _late(self) -> None:
+        """Nach den Kämpfen: Eine Sanduhr bringt mehr, je weiter die AFK Stages sind."""
+        for name in self.late:
+            if name in self.free_done or not self._may(name):
+                continue
+            if step := self.do(name, "es nach dem Plan jeden Tag etwas Lohnendes gibt"):
+                self.free_done.add(name)
+                if step.total(BOUGHT):
+                    self.active = self.loot = True
 
     def _fought(self, name: str, won: int, stuck: bool) -> None:
         """Geht nichts mehr, lohnt sich der nächste Versuch erst mit stärkeren Helden."""
@@ -520,6 +533,7 @@ def run(
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.time,
     chest_limit: float = 0,
+    late: tuple[str, ...] = (),
     extra: tuple[str, ...] = (),
 ) -> Path:
     """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt. chest_limit: Minuten für Truhen, 0 = egal."""
@@ -530,6 +544,7 @@ def run(
         clock,
         ranks=lambda: ranks.lines(root),
         chest_limit=chest_limit or float("inf"),
+        late=late,
         extra=extra,
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,

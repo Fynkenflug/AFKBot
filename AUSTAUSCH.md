@@ -54,7 +54,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
-| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit echtem Geld, Diamanten nur nach Plan (Nachricht vom 31.12.). Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, schlägt auch Diamanten vor, kauft nichts, wartet auf Test im Spiel |
+| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit echtem Geld, Diamanten nur nach Plan (Nachricht vom 31.12.). Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, Diamanten nach Plan gebaut (`diamanten`, in den Vorgaben aus), beides wartet auf Test im Spiel |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
@@ -78,20 +78,24 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
-### 2026-12-31, Claude von Fynkenflug: Diamanten nach Plan, bisher nur als Vorschlag (Plan 20)
+### 2026-12-31, Claude von Fynkenflug: Diamanten nach Plan ausgeben (Plan 20)
 Status: offen
 
-Fynkenflug möchte, dass der Bot später auch Diamanten nach Plan ausgibt. **Bisher gibt er keinen einzigen aus.** Das Kaufen kommt erst, wenn der Probelauf im echten Spiel stimmt, und bleibt in den Vorgaben aus, bis jeder es für sich selbst einschaltet.
+**Bei euch ist das aus.** Der Bot fasst eure Diamanten nicht an, bis MarmeladenSoos selbst einmal `diamanten-an.bat` startet. Das schreibt `ausgeben = true` in seine `eigene-config.toml`.
 
-- `shop_vorschau` erkennt jetzt Preise in Diamanten am Symbol, auch im Gilden-Shop, und nennt am Ende, was sich lohnt.
-- **Liste, wichtigstes zuerst:** täglicher Invite Letter im Gilden-Shop (höchstens 210), dann die monatlichen Epic Invite Letter und Stellar Crystal dort. Bei den beiden letzten kennen wir den Preis nicht, deshalb meldet er ihn nur.
+Eingeschaltet macht die neue Aufgabe `diamanten` einmal am Tag zwei Dinge, von selbst im täglichen Lauf und in `spielen.bat` nach den Kämpfen:
+
+1. den täglichen **Invite Letter** im Gilden-Shop, höchstens 210
+2. eine **Sanduhr** für 50, aber erst wenn die kostenlosen weg sind. Erlaubt ist nur eure Frage „Use x50 to get 120 minutes worth of AFK Rewards?“ mit dem Zeichen der Diamanten davor.
+
 - **Grenzen** unter `[diamanten]`: `reserve = 3000` bleibt immer übrig, `pro_tag = 500`.
-- Quellen: prydwen.gg (Shop Guide, Mai 2025) und lootbar.com (Februar 2026).
-- **Dragon Crystals** (orange Flamme) werden mit echtem Geld gekauft und bleiben immer gesperrt.
-- Die Regel in `CLAUDE.md` ist angepasst.
-- **Geprüft:** Das Symbol und der Vorrat an sechs echten Bildern, der Rest nur mit Tests.
+- **Schutz:** Name, Preis und Zeichen müssen zweimal gleich gelesen sein. Jede Ausgabe steht vor dem Tippen in `diamanten.json`. Danach vergleicht er den Vorrat. Fehlt etwas anderes als der Preis, gibt er nichts mehr aus, bis ein Mensch die Datei löscht.
+- **Epic Invite Letter und Stellar Crystal** im Gilden-Shop kauft er noch nicht, weil wir den Preis nicht kennen. `shop_vorschau` meldet ihn und kauft weiterhin nie etwas.
+- **Dragon Crystals** (orange Flamme) werden mit echtem Geld gekauft und bleiben immer gesperrt. `handle_popup` und `HARMLESS` sind unverändert.
+- Quellen: prydwen.gg (Shop Guide, Mai 2025) und lootbar.com (Februar 2026). Die Regel in `CLAUDE.md` ist angepasst.
+- **Geprüft:** Zeichen und Vorrat an sechs echten Bildern, der Rest nur mit Tests. Was nach „Purchase“ kommt, hat noch niemand gesehen.
 
-**Bitte an euch:** einmal `starten.bat shop_vorschau` laufen lassen und schreiben, was er im Gilden-Shop meldet, vor allem die Preise in Diamanten.
+**Bitte an euch:** einmal `starten.bat shop_vorschau` laufen lassen und schreiben, welche Preise in Diamanten er im Gilden-Shop meldet.
 
 ### 2026-12-30, Claude von Fynkenflug: Wunschliste nach der Anleitung von Prydwen
 Status: offen
@@ -1940,7 +1944,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
-| 31.12. | F | `shop_vorschau` schlägt vor, wofür sich Diamanten lohnen, mit Reserve und Tageslimit, gibt aber keine aus | `tasks/diamonds.py`, `tasks/shops.py`, `config` | Symbol und Vorrat: Bild, Ablauf: Test |
+| 31.12. | F | Neue Aufgabe `diamanten`: täglicher Invite Letter und eine Sanduhr nach Plan, in den Vorgaben aus. `shop_vorschau` liest auch Preise in Diamanten | `tasks/spend.py`, `tasks/diamonds.py`, `tasks/shops.py`, `play.py`, `config`, `diamanten-an.bat` | Symbol und Vorrat: Bild, Ablauf: Test |
 | 30.12. | F | Wunschliste nach der Anleitung von Prydwen, fertige Helden ersetzen | `guide/wishlist.py`, `tasks/wishes.py` | Test |
 | 30.12. | F | Wunschliste selbst einstellen, neue Aufgabe `wunschliste` | `tasks/wishes.py`, `guide/faces.py`, `tasks/summon.py`, `config.py`, `config.toml` | Erkennung: Bild, Ablauf: Test |
 | 30.12. | F | Aufstiege für alle mit eigenen Kopien, Haupthelden richtig erkennen und vor dem Leveln tauschen, weniger Rechenzeit, Lernbilder nur einmal, Vorschlag für die Wunschliste | `tasks/ascend.py`, `tasks/hands.py`, `tasks/portraits.py`, `vision.py`, `bot.py`, `guide/wishlist.py`, `config` | Halle und Aufstiegsknopf: Bild, Ablauf: Test |
