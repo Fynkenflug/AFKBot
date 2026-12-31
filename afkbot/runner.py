@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import memory
 from .bot import Bot, Effort
 from .errors import BotError, DeviceError, NotAvailable, SetupError
 from .tasks import TASKS, graphics
@@ -102,6 +103,7 @@ class Run:
             picture = bot.save_debug(f"fehler_{name}")
         if not error:
             bot.done.add(name)
+            memory.remember(bot.data_dir, name, bot.notes)
         log.info("Dauer %.0f s: %s", bot.clock() - begin, bot.effort)
         self.results[name] = Result(name, not error, list(bot.notes), error, picture or bot.picture, attempts)
         return not error

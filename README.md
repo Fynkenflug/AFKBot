@@ -23,6 +23,8 @@ Auf dem PC, auf dem BlueStacks läuft:
 
 Abbrechen geht jederzeit mit Strg+C.
 
+Startet ihr den Bot mehrmals am Tag, lässt er aus, was er gerade erst abgeholt hat: Belohnungen, Geschenke und Beschwören zwei Stunden lang, Post, Freunde, Gilde und Events vier, Arena, Dream Realm und Inventar bis zum nächsten Tag im Spiel (1 Uhr, im Sommer 2 Uhr). Einzeln gestartete Aufgaben laufen immer. Soll alles noch einmal laufen, löscht ihr `abgeholt.json`. Ganz ausschalten geht mit `merken = false` unter `[ablauf]`.
+
 **Einstellungen** gehören in `eigene-config.toml`. Dort steht nur, was von den Vorgaben abweichen soll. Was es gibt, ist in `config.toml` erklärt. Die eigene Datei bleibt bei Updates erhalten.
 
 | Aufgabe | Was sie macht |

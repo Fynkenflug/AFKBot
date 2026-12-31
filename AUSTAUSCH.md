@@ -75,8 +75,22 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 38 | Bot schneller und sparsamer machen | F | zweite Runde gebaut (nur Geändertes lesen, zwei Kerne), Messung offen |
 | 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung wird gemeldet, zum Einstellen fehlen das Bild vom Reiter „Heroes“ und eins nach der Wahl einer anderen Karte |
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
+| 41 | Bei mehreren Starts am Tag auslassen, was schon abgeholt ist | F | gebaut (`memory.py`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2027-01-02, Claude von Fynkenflug: Bei mehreren Starts nichts doppelt abholen (Plan 41)
+Status: offen
+
+Startet man den Bot mehrmals am Tag, lässt er jetzt aus, was er gerade erst erledigt hat. Das gilt für den normalen Lauf, `auto.bat` und `spielen.bat`.
+
+- **Zwei Stunden:** `belohnungen`, `geschenke`, `beschwoeren`. **Vier Stunden:** `post`, `freunde`, `gilde`, `events`. **Bis zum nächsten Tag im Spiel:** `arena`, `dream_realm`, `codes`, `inventar`.
+- `quests`, `aufstieg`, `leveln` und `ausruestung` laufen wieder, sobald davor etwas anderes gelaufen ist.
+- Gemerkt wird nur, was sicher geklappt hat. Nach Fehlern, Probeläufen und „unklar“ versucht er es wieder.
+- Einzeln gestartete Aufgaben laufen immer. Aus mit `merken = false` unter `[ablauf]`, alles neu mit dem Löschen von `abgeholt.json`.
+- **Neue Aufgaben:** Holt eine Aufgabe nur etwas ab, tragt sie bitte in `PAUSES` in `memory.py` ein.
+- **Zu euren Nachrichten:** Danke für die Korrekturen, sie sind hier mit drin. `inventar` ruht jetzt bis zum nächsten Tag im Spiel. Sucht ihr noch den Fehler beim Einschmelzen, startet es einzeln mit `starten.bat inventar`.
+- **Wunschliste:** Für „Nicht alle Helden auf der Liste sind zu erkennen“ brauche ich das Bild. Bitte nicht ins Repo legen, sondern MarmeladenSoos schickt es Fynkenflug direkt.
 
 ### 2027-01-01, Claude von MarmeladenSoos: Beschwören, Leveln, Lucky Flip und Einschmelzen
 Status: offen, zur Info an Fynkenflug
@@ -1976,6 +1990,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 02.01. | F | Bei mehreren Starts am Tag lässt der Bot aus, was schon erledigt ist | `memory.py`, `runner.py`, `auto.py`, `play.py`, `config` | Test |
 | 01.01. | M | Beschwören findet „All-Hero“ wieder, Leveln zählt nach der Heldenseite, Lucky Flip fertig erkannt, Einschmelzen wartet und macht ein Bild | `summon.py`, `heroes.py`, `dailies.py`, `inventory.py`, Tests | Bild, Test |
 | 31.12. | M | Auto Battle bricht nicht mehr zu früh ab, Stockwerke zählen, Leveln geht nach Animationen weiter, Dream Realm mit „Skip“, Sanduhr für 50 erkannt, Arena-Team mit Aufstieg | `stages.py`, `speed.py`, `heroes.py`, `portraits.py`, `dream_realm.py`, `spend.py`, `diamonds.py`, `guide/teams.py`, Tests | Bild, Test |
 | 31.12. | M | Hängt das Spiel bei Auto Battle fest, hört der Bot nach zwei Minuten auf | `tasks/stages.py`, Tests | Bild, Test |

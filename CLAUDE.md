@@ -22,6 +22,7 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 - `afkbot/bot.py`: Tippen, Navigation, Umgang mit Popups
 - `afkbot/tasks/`: je Aufgabe eine Funktion `def name(bot)`, eingetragen in `tasks/__init__.py`
 - `afkbot/runner.py`, `auto.py`: Ablauf, Wiederholungen, unbeaufsichtigter Lauf
+- `afkbot/memory.py`: merkt sich, was heute schon erledigt ist
 - `afkbot/guide/`, `invest.py`: Rangliste und Investitionsplan
 - `tests/fake_game.py`: simuliertes Spiel, gegen das die Tests laufen
 

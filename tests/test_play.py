@@ -174,6 +174,33 @@ def test_diamonds_once_a_day_after_collecting_and_only_when_on(script, monkeypat
     assert "diamanten" not in done
 
 
+def test_second_start_goes_straight_to_the_story(script):
+    prepare, run, done = script
+    prepare(story=[0])
+    text = run(minutes=60, done_before=dict.fromkeys([*START, *play.FREE], 600))
+    assert done[0] == "story"
+    assert not {"belohnungen", "arena", "dream_realm", "inventar"} & set(done)
+    assert "Beim Start schon erledigt: belohnungen" in text
+
+
+def test_what_is_due_still_runs_and_makes_heroes_stronger(script):
+    prepare, run, done = script
+    prepare(story=[0])
+    before = dict.fromkeys([*START, *play.FREE], 600)
+    del before["belohnungen"], before["arena"]
+    run(minutes=60, done_before=before)
+    assert done[:5] == ["belohnungen", "quests", "aufstieg", *STRONGER]
+    assert "arena" in done and "dream_realm" not in done
+
+
+def test_rewards_come_again_two_hours_after_the_last_time(script):
+    prepare, run, done = script
+    prepare(minutes=20, story=[1] * 30, stages=[1] * 30)
+    before = dict.fromkeys([*START, *play.FREE], 5400)  # vor anderthalb Stunden
+    run(minutes=100, done_before=before)
+    assert 1 <= done.index("belohnungen") <= 3
+
+
 def test_too_few_diamonds_are_tried_again_after_collecting(script, monkeypatch):
     prepare, run, done = script
 

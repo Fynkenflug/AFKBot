@@ -7,7 +7,7 @@ import os
 import time
 from pathlib import Path
 
-from . import discord, guide
+from . import discord, guide, memory
 from .bluestacks import BlueStacks
 from .bot import Bot
 from .runner import Run, run_with_reconnect
@@ -35,11 +35,16 @@ def update_guide(config: dict, root: Path) -> bool:
 
 
 def planned_tasks(config: dict, root: Path) -> list[str]:
-    """Aufgaben aus config.toml. Der lange Scan läuft nur, wenn die Liste veraltet ist."""
+    """Aufgaben aus config.toml, ohne das, was gerade erst erledigt wurde. Der lange Scan läuft nur bei Bedarf."""
     names = config["ablauf"]["aufgaben"]
     if roster.is_fresh(root, config["guide"]["scan_tage"]):
         names = [n for n in names if n != "helden_scan"]
-    return names
+    if not config["ablauf"]["merken"]:
+        return names
+    due = memory.still_due(names, memory.recent(root))
+    if left_out := [n for n in names if n not in due]:
+        log.info("Schon erledigt, lasse ich aus: %s", ", ".join(left_out))
+    return due
 
 
 def with_scan(names: list[str], config: dict, root: Path) -> list[str]:

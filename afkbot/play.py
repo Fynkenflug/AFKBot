@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import ranks
+from . import memory, ranks
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
 from .tasks import TASKS, roster, stages
@@ -55,6 +55,7 @@ FIGHTS = (
     ("stages", STAGES, "die Story gerade nicht weitergeht"),
     ("tuerme", FLOORS, "es dort Hero Essence und Einladungen gibt"),
 )
+STRENGTHEN = ("aufstieg", "leveln", "ausruestung")
 FREE = ("arena", "dream_realm")  # wenige kostenlose Versuche am Tag
 MAX_SAME_QUEST = 3  # so viele Runden ohne neue Quest gelten noch als Fortschritt
 MAX_FAILS = 2  # so oft am Tag darf eine Aufgabe scheitern, dann lässt er sie bis morgen aus
@@ -145,6 +146,8 @@ class Game:
     extra: tuple[str, ...] = ()  # weitere Aufgaben für jeden Tag, zum Beispiel "codes"
     too_few: set = field(default_factory=set)  # aus late, nach dem nächsten Abholen noch einmal
     late: tuple[str, ...] = ()  # einmal am Tag nach dem Abholen, zum Beispiel "diamanten"
+    done_before: dict = field(default_factory=dict)  # beim Start schon erledigt, siehe memory.py
+    left_out: list = field(default_factory=list)
     chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
     chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
@@ -225,9 +228,18 @@ class Game:
         self.free_done.clear()
         self.lost_with.clear()
         self.stage_missing = 0  # einmal am Tag nachsehen, falls er sich verzählt hat
-        self._collect((*self.extra, *FIRST), why)
+        # Gilt nur für den Start. Am nächsten Tag im Spiel ist alles wieder fällig.
+        before, self.done_before = self.done_before, {}
+        self.free_done.update(name for name in FREE if name in before)
+        names = [*self.extra, *FIRST]
+        due = tuple(memory.still_due(names, before))
+        self.left_out = [n for n in (*names, *FREE, "inventar") if n in before and n not in due]
+        if self.left_out:
+            log.info("Schon erledigt, lasse ich aus: %s", ", ".join(self.left_out))
+        self._collect(due, why, before)
         self._late()
-        self._tidy()
+        if "inventar" not in before:
+            self._tidy()
 
     def _tidy(self) -> None:
         """Erst nach dem Ausrüsten, sonst schmilzt er vielleicht etwas ein, das noch jemand tragen sollte."""
@@ -238,9 +250,12 @@ class Game:
             self.strength += 1
             self.do("helden_scan", "aus Seelensteinen neue Helden da sein können")
 
-    def _collect(self, names: tuple[str, ...], why: str) -> None:
+    def _collect(self, names: tuple[str, ...], why: str, before: dict | None = None) -> None:
         """Holt ab, was bereitliegt, beschwört und macht die Helden damit stärker."""
+        before = before or {}
         self.collected = self.clock()
+        if "belohnungen" not in names:  # die Truhe füllt sich seit dem letzten Mal
+            self.collected -= before.get("belohnungen", 0)
         self.free_done -= self.too_few
         self.too_few.clear()
         summoned = 0
@@ -255,6 +270,8 @@ class Game:
             self.do("helden_scan", "die Heldenliste fürs Team fehlt oder alt ist")
         self.scan_due = False
         # Kopien kommen vom Beschwören und aus Belohnungen, deshalb reicht es hier.
+        if not names and not summoned and all(n in before for n in STRENGTHEN):
+            return
         if self._may("aufstieg") and (step := self.do("aufstieg", "neue Kopien da sein können")):
             self.strength += step.count(ASCENDED)
         self.loot = True
@@ -478,6 +495,7 @@ def report(game: Game) -> str:
         f"{(game.clock() - game.start) / 60:.0f} Minuten allein gespielt",
         f"{good} von {len(tried)} Aufgaben ohne Hilfe geschafft",
         *totals(game),
+        *([f"Beim Start schon erledigt: {', '.join(game.left_out)}"] if game.left_out else []),
         f"Aufgehört, weil: {game.end_reason}",
         "",
         "Ablauf:",
@@ -541,6 +559,7 @@ def run(
     now: Callable[[], float] = time.time,
     chest_limit: float = 0,
     late: tuple[str, ...] = (),
+    done_before: dict | None = None,
     extra: tuple[str, ...] = (),
 ) -> Path:
     """max_minutes 0: Er spielt, bis es nichts mehr zu tun gibt. chest_limit: Minuten für Truhen, 0 = egal."""
@@ -552,6 +571,7 @@ def run(
         ranks=lambda: ranks.lines(root),
         chest_limit=chest_limit or float("inf"),
         late=late,
+        done_before=dict(done_before or {}),
         extra=extra,
         scan_due=not roster.is_fresh(root, scan_days),
         notify=notify,

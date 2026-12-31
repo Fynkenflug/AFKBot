@@ -16,6 +16,7 @@ DEFAULTS: dict[str, dict] = {
             "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan",
         ],
         "neustart_erlaubt": True,
+        "merken": True,
     },
     "kampf": {
         "eigene_aufstellung_zuerst": True,

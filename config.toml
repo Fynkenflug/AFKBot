@@ -26,6 +26,10 @@ leise = false
 aufgaben = ["belohnungen", "freunde", "post", "dream_realm", "arena", "gilde", "events", "leveln", "ausruestung", "saison_stages", "quests", "helden_scan"]
 # Spiel einmal neu starten, wenn der Bot sich verlaufen hat.
 neustart_erlaubt = true
+# true: Startet ihr den Bot mehrmals am Tag, lässt er aus, was er gerade erst abgeholt hat: Belohnungen und
+# Geschenke zwei Stunden lang, Post und Freunde vier, Arena und Dream Realm bis zum nächsten Tag im Spiel.
+# Eine einzeln gestartete Aufgabe läuft immer. Soll alles noch einmal laufen, löscht abgeholt.json.
+merken = true
 
 [kampf]
 # Zuerst mit der eigenen Aufstellung kämpfen, danach empfohlene kopieren.

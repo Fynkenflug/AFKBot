@@ -343,7 +343,7 @@ def test_auto_reports_and_cleans_up(game, tmp_path, tasks, monkeypatch):
     monkeypatch.setattr(discord, "send", lambda url, text, files: sent.append((url, text, files)))
     monkeypatch.setattr(runner.time, "sleep", lambda _: None)
     discord.save_url(tmp_path, URL)
-    config = {**DEFAULTS, "ablauf": {"aufgaben": ["post", "arena"], "neustart_erlaubt": True}}
+    config = {**DEFAULTS, "ablauf": {"aufgaben": ["post", "arena"], "neustart_erlaubt": True, "merken": True}}
     assert auto_module.auto(config, tmp_path) == 2
     ((url, text, files),) = sent
     assert url == URL

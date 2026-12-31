@@ -9,7 +9,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import config as config_module
-from . import discord, play, schedule, testround
+from . import discord, memory, play, schedule, testround
 from .auto import auto, be_considerate, clean_debug, keep_awake, planned_tasks, update_guide, with_scan
 from .bluestacks import BlueStacks
 from .bot import Bot
@@ -66,6 +66,7 @@ def play_alone(config: dict) -> None:
             chest_limit=limit,
             extra=("codes",) if config["codes"]["automatisch"] else (),
             late=("diamanten",) if config["diamanten"]["ausgeben"] else (),
+            done_before=memory.recent(ROOT) if config["ablauf"]["merken"] else None,
             notify=lambda text, files: discord.notify(ROOT, text, files if with_pictures else []),
         )
     finally:
