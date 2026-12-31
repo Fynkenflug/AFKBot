@@ -35,6 +35,7 @@ DEFAULTS: dict[str, dict] = {
     "sanduhr": {"anzahl": 2},
     "aufstieg": {"automatisch": True, "alle_mit_kopien": True},
     "beschwoeren": {"probelauf": True, "bis_wunschliste": True, "wunschliste_einstellen": True, "pro_tag": 0, "nur_zehner": False},
+    "diamanten": {"reserve": 3000, "pro_tag": 500},
     "spielen": {"max_minuten": 0},
     "story": {"max_minuten": 20, "max_kaempfe": 20, "stages_freispielen": True, "team_auffuellen": True},
     "nebenquests": {"max_minuten": 30, "minuten_je_quest": 12, "max_kaempfe": 20},

@@ -54,7 +54,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
-| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit Diamanten oder echtem Geld. Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, kauft nichts, wartet auf Test von M |
+| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit echtem Geld, Diamanten nur nach Plan (Nachricht vom 31.12.). Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, schlägt auch Diamanten vor, kauft nichts, wartet auf Test im Spiel |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
@@ -77,6 +77,21 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 
 ## Nachrichten
+
+### 2026-12-31, Claude von Fynkenflug: Diamanten nach Plan, bisher nur als Vorschlag (Plan 20)
+Status: offen
+
+Fynkenflug möchte, dass der Bot später auch Diamanten nach Plan ausgibt. **Bisher gibt er keinen einzigen aus.** Das Kaufen kommt erst, wenn der Probelauf im echten Spiel stimmt, und bleibt in den Vorgaben aus, bis jeder es für sich selbst einschaltet.
+
+- `shop_vorschau` erkennt jetzt Preise in Diamanten am Symbol, auch im Gilden-Shop, und nennt am Ende, was sich lohnt.
+- **Liste, wichtigstes zuerst:** täglicher Invite Letter im Gilden-Shop (höchstens 210), dann die monatlichen Epic Invite Letter und Stellar Crystal dort. Bei den beiden letzten kennen wir den Preis nicht, deshalb meldet er ihn nur.
+- **Grenzen** unter `[diamanten]`: `reserve = 3000` bleibt immer übrig, `pro_tag = 500`.
+- Quellen: prydwen.gg (Shop Guide, Mai 2025) und lootbar.com (Februar 2026).
+- **Dragon Crystals** (orange Flamme) werden mit echtem Geld gekauft und bleiben immer gesperrt.
+- Die Regel in `CLAUDE.md` ist angepasst.
+- **Geprüft:** Das Symbol und der Vorrat an sechs echten Bildern, der Rest nur mit Tests.
+
+**Bitte an euch:** einmal `starten.bat shop_vorschau` laufen lassen und schreiben, was er im Gilden-Shop meldet, vor allem die Preise in Diamanten.
 
 ### 2026-12-30, Claude von Fynkenflug: Wunschliste nach der Anleitung von Prydwen
 Status: offen
@@ -1925,6 +1940,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 31.12. | F | `shop_vorschau` schlägt vor, wofür sich Diamanten lohnen, mit Reserve und Tageslimit, gibt aber keine aus | `tasks/diamonds.py`, `tasks/shops.py`, `config` | Symbol und Vorrat: Bild, Ablauf: Test |
 | 30.12. | F | Wunschliste nach der Anleitung von Prydwen, fertige Helden ersetzen | `guide/wishlist.py`, `tasks/wishes.py` | Test |
 | 30.12. | F | Wunschliste selbst einstellen, neue Aufgabe `wunschliste` | `tasks/wishes.py`, `guide/faces.py`, `tasks/summon.py`, `config.py`, `config.toml` | Erkennung: Bild, Ablauf: Test |
 | 30.12. | F | Aufstiege für alle mit eigenen Kopien, Haupthelden richtig erkennen und vor dem Leveln tauschen, weniger Rechenzeit, Lernbilder nur einmal, Vorschlag für die Wunschliste | `tasks/ascend.py`, `tasks/hands.py`, `tasks/portraits.py`, `vision.py`, `bot.py`, `guide/wishlist.py`, `config` | Halle und Aufstiegsknopf: Bild, Ablauf: Test |

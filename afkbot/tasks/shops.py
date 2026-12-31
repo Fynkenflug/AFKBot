@@ -19,6 +19,7 @@ from .. import guide
 from ..bot import Bot
 from ..errors import BotError
 from ..vision import LOWER, Line, Screen
+from . import diamonds
 
 log = logging.getLogger("afkbot")
 
@@ -57,6 +58,7 @@ class Ware:
     price: int
     left: int
     same_currency: bool
+    diamonds: bool = False  # kostet Diamanten, auch wenn der Shop eine eigene Währung hat
 
 
 @dataclass(frozen=True)
@@ -76,10 +78,12 @@ def preview(bot: Bot) -> None:
             raise BotError("Im Emporium ist kein bekannter Shop zu sehen.")
         tiers = _tiers(bot)
         bot.note(f"Probelauf nach {GUIDE}, gekauft wird nichts")
+        offers: list[diamonds.Offer] = []
         for shop in SHOPS:
             if tab := _tab(bot.look(), shop):
                 bot.tap(tab, wait=2.5)
-                _visit(bot, shop, tiers)
+                offers += diamond_offers(shop, _visit(bot, shop, tiers))
+        _diamond_plan(bot, offers)
     finally:
         bot.goto_overview()
 
@@ -101,13 +105,40 @@ def _tab(screen: Screen, shop: Shop) -> Line | None:
     return screen.find(shop.name.split()[0], region=TABS, contains=True)
 
 
-def _visit(bot: Bot, shop: Shop, tiers: dict[str, str]) -> None:
+def diamond_offers(shop: Shop, wares: list[Ware]) -> list[diamonds.Offer]:
+    """Was davon auf der Liste für Diamanten steht."""
+    return [
+        diamonds.Offer(wish, ware.price, ware.left)
+        for ware in wares
+        for wish in diamonds.WISHES
+        if ware.diamonds and wish.shop == shop.name and _same_name(ware.name, wish.name)
+    ]
+
+
+def _diamond_plan(bot: Bot, offers: list[diamonds.Offer]) -> None:
+    if not offers:
+        bot.note("Diamanten: nichts von der Liste gesehen")
+        return
+    # Der Vorrat steht im Recruitment Store oben links neben der Shop-Währung.
+    if tab := _tab(bot.look(), SHOPS[0]):
+        bot.tap(tab, wait=2.5)
+    stock = diamond_stock(bot.look())
+    if stock is None:
+        bot.save_debug("shop")
+        bot.note("Diamanten: Vorrat nicht lesbar")
+        return
+    settings = bot.config["diamanten"]
+    for line in diamonds.plan(offers, stock, settings["reserve"], settings["pro_tag"]):
+        bot.note(line)
+
+
+def _visit(bot: Bot, shop: Shop, tiers: dict[str, str]) -> list[Ware]:
     screen = bot.look()
     stock = _stock(screen)
     if stock is None:
         bot.save_debug("shop", screen)
         bot.note(f"{shop.name}: Vorrat nicht lesbar")
-        return
+        return []
     wares = []
     for spot in spots(screen)[:MAX_WARES]:
         if spot.left and (ware := _read_ware(bot, shop, spot, stock)):
@@ -116,11 +147,12 @@ def _visit(bot: Bot, shop: Shop, tiers: dict[str, str]) -> None:
     if not wares:
         bot.save_debug("shop", screen)
         bot.note(f"{shop.name}: keine Ware gelesen")
-        return
-    if unsure := [w.name for w in wares if not w.same_currency]:
+        return []
+    if unsure := [w.name for w in wares if not w.same_currency and not w.diamonds]:
         bot.note(f"{shop.name}: Währung nicht sicher erkannt, bleibt liegen: {', '.join(unsure)}")
     wishes = choose(shop, [w for w in wares if w.same_currency], tiers)
     bot.note(f"{shop.name}: " + plan(shop, wishes, stock))
+    return wares
 
 
 def spots(screen: Screen) -> list[Spot]:
@@ -145,7 +177,9 @@ def _read_ware(bot: Bot, shop: Shop, spot: Spot, stock: int) -> Ware | None:
     # Den Knopf braucht der Bot nur, um das Kauffenster zu erkennen.
     window = bot.wait_until(lambda s: s if s.find("Purchase", region=LOWER) else None, timeout=4)
     ware = read_window(window, spot.left, stock) if window else None
-    if window and (ware is None or not ware.same_currency):
+    if window and ware and ware.diamonds:
+        bot.save_once("kauffenster_diamanten", window)
+    elif window and (ware is None or not ware.same_currency):
         bot.save_debug("kauffenster", window)
     if window or _tab(bot.look(), shop) is None:
         bot.back(wait=1.5)
@@ -161,8 +195,10 @@ def read_window(screen: Screen, left: int, stock: int) -> Ware | None:
         return None
     name = min(names, key=lambda ln: abs(ln.y - 960) + abs(ln.x - 340)).text.strip()
     about = " ".join(ln.text for ln in screen.lines if 1080 < ln.y < 1500)
-    same = _stock(screen) == stock and same_currency(screen, prices[0])
-    return Ware(name, about, _value(prices[0]) or 0, left, same)
+    costs_diamonds = diamonds.is_diamond(_price_icon(screen, prices[0]))
+    # Diamanten zählen nie als Shop-Währung, auch wenn sie im Kauffenster rechts oben stehen.
+    same = not costs_diamonds and _stock(screen) == stock and same_currency(screen, prices[0])
+    return Ware(name, about, _value(prices[0]) or 0, left, same, costs_diamonds)
 
 
 def _letters(text: str) -> str:
@@ -184,13 +220,30 @@ def _stock(screen: Screen) -> int | None:
     return _value(line) if line else None
 
 
+def diamond_stock(screen: Screen) -> int | None:
+    """Der Vorrat an Diamanten, erkannt am Symbol links neben der Zahl. None, wenn er nicht eindeutig ist."""
+    found = [
+        _value(ln)
+        for ln in screen.lines
+        if ln.y < 75
+        and _value(ln) is not None
+        # Die Zahl steht mittig im Feld, bei wenigen Stellen ist das Symbol weiter weg.
+        and diamonds.is_diamond(screen.image[0:75, max(0, ln.left - 110) : ln.left])
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def _price_icon(screen: Screen, price: Line) -> np.ndarray:
+    return screen.image[price.y - 38 : price.y + 38, max(0, price.left - 85) : price.left + 5]
+
+
 def same_currency(screen: Screen, price: Line) -> bool:
     """Vergleicht das Symbol neben dem Preis mit dem neben dem Vorrat oben rechts."""
     stock = _stock_line(screen)
     if stock is None:
         return False
     icon = screen.image[max(0, stock.y - 17) : stock.y + 17, max(0, stock.left - 50) : max(0, stock.left - 8)]
-    area = screen.image[price.y - 38 : price.y + 38, max(0, price.left - 85) : price.left + 5]
+    area = _price_icon(screen, price)
     if min(icon.shape[:2]) < 20 or icon.std() < 10:
         return False
     best = 0.0

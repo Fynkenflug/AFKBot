@@ -30,7 +30,8 @@ Unter Windows liegt Python nach `installieren.bat` in `.venv\Scripts\python`.
 - Alle Positionen gelten für 1080 x 1920 im Hochformat und englische Spielsprache.
 - Knöpfe möglichst über ihren Text finden. Feste Punkte nur mit `bot.tap_point(punkt, "erwarteter Text")`.
 - Der Ausgabenschutz bleibt. Neue Popups nur in `HARMLESS` aufnehmen, wenn ihr Text aus dem echten Spiel stammt und sie nichts kosten.
-- Der Bot gibt keine Diamanten und kein echtes Geld aus. Er kauft nichts, bis die Shops (Aufgabe 20 in `AUSTAUSCH.md`) mit den Bedingungen dort gebaut sind.
+- Der Bot gibt nie echtes Geld aus, auch keine Dragon Crystals (orange Flamme, mit echtem Geld gekauft). Er kauft nichts, bis die Shops (Aufgabe 20 in `AUSTAUSCH.md`) mit den Bedingungen dort gebaut sind.
+- Diamanten darf er später nach Plan ausgeben (Fynkenflug, 31.12.2026): nur Waren aus `WISHES` in `tasks/diamonds.py` bis zum Höchstpreis dort, mit Reserve und Tageslimit, in den Vorgaben aus. Bis das im echten Spiel geprüft ist, macht `shop_vorschau` nur Vorschläge.
 - Beschwören nur kostenlos oder mit vorhandenen Einladungen, in den Vorgaben nur, bis die Wunschliste offen ist (`bis_wunschliste`, von Fynkenflug am 30.12.2026 gewünscht), danach mit Probelauf. Ein Tageslimit ist freiwillig (`pro_tag`, 0 = keins).
 - Aufstiege macht der Bot selbst (`aufstieg`, von Fynkenflug am 28.12.2026 freigegeben), aber nur mit eigenen Kopien des Helden, nie mit Eicheln, und nur, wenn im Fenster alles passt (`objections` in `tasks/ascend.py`). Diese Prüfungen bleiben. Seit dem 30.12.2026 gilt das auf Wunsch von Fynkenflug für alle Helden (`alle_mit_kopien`), mit `false` nur für Helden auf S oder A nach dem Guide. `aufstieg_vorschau` bestätigt nie etwas. Exklusive Ausrüstung bleibt Handarbeit.
 - Zu jeder Änderung am Verhalten gehört ein Test. Texte, Kommentare und Commits sind auf Deutsch.

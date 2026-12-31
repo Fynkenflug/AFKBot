@@ -4,8 +4,9 @@ import pytest
 from test_summon import diamond, letter, put
 
 from afkbot.config import DEFAULTS
-from afkbot.tasks import TASKS, shops
+from afkbot.tasks import TASKS, diamonds, shops
 from afkbot.tasks.shops import SHOPS, Shop, Ware
+from afkbot.vision import Line, Screen
 
 RECRUIT, ARENA, FRIEND = SHOPS[0], SHOPS[2], SHOPS[4]
 TABS = [("Recruitment Store", 98, 365), ("Arena Store", 98, 558), ("Friendship Store", 98, 748)]
@@ -145,3 +146,88 @@ def test_stock_icon_on_plain_ground_is_no_match():
     cv2.putText(image, "310", (900, 45), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255))
     screen = shops.Screen(image, [shops.Line("310", 942, 34, 910)])
     assert not shops.same_currency(screen, shops.Line("280", 629, 1840, 600))
+
+
+# ---- Diamanten ----
+
+DAILY, EPIC = diamonds.WISHES[:2]
+
+
+def gem(size):
+    return cv2.resize(diamonds.ICON, size, interpolation=cv2.INTER_CUBIC)
+
+
+def bar(*stocks):
+    """Leiste oben mit Vorräten: Symbol, Zahl, linker Rand der Zahl."""
+    image, lines = np.full((1920, 1080, 3), (70, 80, 90), np.uint8), []
+    for icon, value, left in stocks:
+        put(image, icon((40, 36)), left - 80, 15)
+        lines.append(Line(value, left + 40, 34, left))
+    return Screen(image, lines)
+
+
+def test_diamond_stock_is_found_by_its_icon():
+    assert shops.diamond_stock(bar((gem, "6,370", 600), (letter, "60", 880))) == 6370
+    assert shops.diamond_stock(bar((letter, "60", 880))) is None
+    assert shops.diamond_stock(bar((gem, "6370", 600), (gem, "20", 880))) is None  # nicht eindeutig
+
+
+@pytest.mark.parametrize("ground", [(225, 245, 250), (60, 180, 90), (40, 40, 50)])
+def test_diamond_is_known_on_every_ground(ground):
+    area = np.full((76, 90, 3), ground, np.uint8)
+    assert not diamonds.is_diamond(area)
+    put(area, letter((40, 30)), 10, 10)
+    assert not diamonds.is_diamond(area)
+    put(area, gem((36, 32)), 10, 10)
+    assert diamonds.is_diamond(area)
+
+
+def test_diamond_price_is_never_the_shop_currency(emporium, tmp_path, monkeypatch):
+    """Auch dann nicht, wenn oben rechts selbst Diamanten stehen."""
+    monkeypatch.setattr(shops, "same_currency", lambda *_: True)
+    emporium.icon = gem
+    text = run(emporium, tmp_path)
+    assert "würde kaufen" not in text and "Währung nicht sicher" not in text
+    assert "Diamanten: nichts von der Liste gesehen" in text  # die Liste gilt nur für den Gilden-Shop
+    assert len(list((tmp_path / "debug").glob("*kauffenster_diamanten.png"))) == 1
+
+
+def test_suggests_the_daily_letter_and_buys_nothing(emporium, tmp_path, monkeypatch):
+    emporium.icon = gem
+    wish = diamonds.Wish("Recruitment Store", "Invite Letter", 280)
+    monkeypatch.setattr(diamonds, "WISHES", (wish,))
+    monkeypatch.setattr(shops, "diamond_stock", lambda _screen: 6370)
+    assert "würde kaufen: 1x Invite Letter für 280, 6370 -> 6090" in run(emporium, tmp_path)
+
+
+def test_unreadable_diamonds_give_no_suggestion(emporium, tmp_path, monkeypatch):
+    emporium.icon = gem
+    monkeypatch.setattr(diamonds, "WISHES", (diamonds.Wish("Recruitment Store", "Invite Letter", 280),))
+    text = run(emporium, tmp_path)
+    assert "Diamanten: Vorrat nicht lesbar" in text and "würde kaufen" not in text
+
+
+def test_only_wares_from_the_list_in_their_shop():
+    wares = [
+        Ware("InviteLetter", "", 210, 1, False, True),
+        Ware("Epic Invite Letter", "", 480, 1, True, False),  # Shop-Währung
+        Ware("Acorn", "", 10, 1, False, True),
+    ]
+    assert shops.diamond_offers(SHOPS[1], wares) == [diamonds.Offer(DAILY, 210, 1)]
+    assert shops.diamond_offers(RECRUIT, wares) == []
+
+
+@pytest.mark.parametrize(
+    ("stock", "per_day", "bought"),
+    [(6370, 500, "1x Invite Letter für 210, 6370 -> 6160"), (3209, 500, "nichts"), (6370, 200, "nichts"),
+     (3210, 210, "3210 -> 3000"), (100, 500, "100 -> 100")],
+)  # fmt: skip
+def test_reserve_and_daily_limit(stock, per_day, bought):
+    assert bought in diamonds.plan([diamonds.Offer(DAILY, 210, 1)], stock, 3000, per_day)[1]
+
+
+def test_full_price_and_unknown_price_are_only_reported():
+    lines = diamonds.plan([diamonds.Offer(EPIC, 480, 2), diamonds.Offer(DAILY, 300, 1)], 9000, 3000, 500)
+    assert "würde jetzt nichts kaufen, 9000 -> 9000" in lines[1]
+    assert "Preis erst noch prüfen: Epic Invite Letter für 480" in lines[2]
+    assert "zu teuer: Invite Letter für 300 (noch 1), höchstens 210" in lines[3]

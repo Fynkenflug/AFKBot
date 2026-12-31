@@ -98,6 +98,13 @@ automatisch = true
 # die in der Rangliste bei S oder A stehen.
 alle_mit_kopien = true
 
+[diamanten]
+# "shop_vorschau" schlägt vor, wofür sich Diamanten lohnen. Ausgegeben wird bisher keiner.
+# So viele sollen immer übrig bleiben, zum Beispiel für ein besonderes Banner.
+reserve = 3000
+# Mehr als das soll an einem Tag nicht weggehen.
+pro_tag = 500
+
 [sanduhr]
 # So oft benutzt die Aufgabe "sanduhr" die Sanduhr neben der Truhe, immer nur kostenlos.
 anzahl = 2
