@@ -129,6 +129,7 @@ def _parser() -> argparse.ArgumentParser:
     plan = sub.add_parser("zeitplan", help="täglichen Start einrichten oder ausschalten")
     plan.add_argument("uhrzeit", nargs="?", help="z. B. 06:00 oder aus")
     sub.add_parser("diamanten-an", help="Diamanten nach Plan ausgeben einschalten")
+    sub.add_parser("diamanten-aus", help="Diamanten nach Plan ausgeben ausschalten")
     sub.add_parser("discord", help="Bericht über Discord einrichten")
     sub.add_parser("guide", help="eigene Helden mit der aktuellen Rangliste abgleichen")
     sub.add_parser("check", help="Verbindung testen und erkannte Texte zeigen (tippt nichts an)")
@@ -166,9 +167,10 @@ def _dispatch(args: argparse.Namespace, config: dict) -> int:
     if args.command == "discord":
         setup_discord()
         return 0
-    if args.command == "diamanten-an":
-        config_module.switch_on_diamonds(ROOT)
-        print("Eingeschaltet. Reserve und Tageslimit stehen in config.toml unter [diamanten].")
+    if args.command in ("diamanten-an", "diamanten-aus"):
+        on = args.command == "diamanten-an"
+        config_module.switch_diamonds(ROOT, on)
+        print("Eingeschaltet." if on else "Ausgeschaltet. Der Bot gibt keine Diamanten mehr aus.")
         return 0
     if args.command == "zeitplan":
         setup_schedule(args.uhrzeit, config)

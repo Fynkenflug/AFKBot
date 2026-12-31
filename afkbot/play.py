@@ -30,6 +30,7 @@ from . import ranks
 from .bot import Bot
 from .runner import Result, Run, run_with_reconnect
 from .tasks import TASKS, roster, stages
+from .tasks.spend import TOO_FEW
 from .tasks.story import CALL_FOR_HELP, WAITING, quest_key
 
 log = logging.getLogger("afkbot")
@@ -142,7 +143,8 @@ class Game:
     stage_missing: int = 0  # so viele AFK Stages braucht die Story noch
     loot: bool = True  # seit dem letzten Leveln kam neues Material dazu
     extra: tuple[str, ...] = ()  # weitere Aufgaben für jeden Tag, zum Beispiel "codes"
-    late: tuple[str, ...] = ()  # einmal am Tag nach den Kämpfen, zum Beispiel "diamanten"
+    too_few: set = field(default_factory=set)  # aus late, nach dem nächsten Abholen noch einmal
+    late: tuple[str, ...] = ()  # einmal am Tag nach dem Abholen, zum Beispiel "diamanten"
     chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
     chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
@@ -224,6 +226,7 @@ class Game:
         self.lost_with.clear()
         self.stage_missing = 0  # einmal am Tag nachsehen, falls er sich verzählt hat
         self._collect((*self.extra, *FIRST), why)
+        self._late()
         self._tidy()
 
     def _tidy(self) -> None:
@@ -238,6 +241,8 @@ class Game:
     def _collect(self, names: tuple[str, ...], why: str) -> None:
         """Holt ab, was bereitliegt, beschwört und macht die Helden damit stärker."""
         self.collected = self.clock()
+        self.free_done -= self.too_few
+        self.too_few.clear()
         summoned = 0
         for name in names:
             if self._may(name) and (step := self.do(name, why)):
@@ -277,6 +282,7 @@ class Game:
             self._daily("im Spiel ein neuer Tag begonnen hat")
         elif self.clock() - self.collected >= COLLECT_AGAIN:
             self._collect(AGAIN, "sich wieder etwas angesammelt hat")
+            self._late()
         if self.clock() - self.reported >= REPORT_EVERY:
             self.reported = self.clock()
             hours = (self.clock() - self.start) / 3600
@@ -301,7 +307,6 @@ class Game:
                 self.active = self.loot = True
                 if step.grade != "FEHLER":
                     self.free_done.add(name)
-        self._late()
         if self._strengthen("stärkere Helden überall weiter kommen"):
             progress = True
         if (self.active or progress) and self._may("quests"):
@@ -310,12 +315,14 @@ class Game:
         return progress
 
     def _late(self) -> None:
-        """Nach den Kämpfen: Eine Sanduhr bringt mehr, je weiter die AFK Stages sind."""
+        """Nach dem Abholen, nicht erst nach den Kämpfen: Läuft die Story lange gut, käme es sonst nie dran."""
         for name in self.late:
             if name in self.free_done or not self._may(name):
                 continue
             if step := self.do(name, "es nach dem Plan jeden Tag etwas Lohnendes gibt"):
                 self.free_done.add(name)
+                if any(TOO_FEW in note for note in step.result.notes):
+                    self.too_few.add(name)
                 if step.total(BOUGHT):
                     self.active = self.loot = True
 

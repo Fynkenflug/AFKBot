@@ -105,10 +105,29 @@ def test_buys_letter_and_hourglass_once_a_day(guild, tmp_path, monkeypatch):
     assert len(guild.bought) == 4
 
 
-def test_off_by_default(guild, tmp_path):
-    bot = guild.bot(tmp_path)
-    TASKS["diamanten"][1](bot)
+def test_on_by_default_and_can_be_switched_off(guild, tmp_path):
+    TASKS["diamanten"][1](guild.bot(tmp_path, diamanten={"ausgeben": False}))
     assert guild.bought == [] and guild.taps == []
+    TASKS["diamanten"][1](guild.bot(tmp_path))
+    assert guild.bought == ["Invite Letter", "Sanduhr"]
+
+
+@pytest.mark.parametrize(
+    ("gems", "bought"),
+    [(260, ["Invite Letter", "Sanduhr"]), (210, ["Invite Letter"]), (209, ["Sanduhr"]), (49, [])],
+)
+def test_buys_whenever_there_are_enough(guild, tmp_path, gems, bought):
+    guild.gems = gems
+    run(guild, tmp_path)
+    assert guild.bought == bought
+
+
+def test_tries_again_later_when_there_were_too_few(guild, tmp_path):
+    guild.gems = 100
+    assert spend.TOO_FEW in run(guild, tmp_path, sanduhr=False)
+    guild.gems = 400
+    run(guild, tmp_path, sanduhr=False)
+    assert guild.bought == ["Invite Letter"]
 
 
 @pytest.mark.parametrize(
@@ -231,30 +250,28 @@ def test_everywhere_else_the_paid_question_is_still_declined(guild, tmp_path):
     assert guild.confirmed == []
 
 
-# ---- Einschalten ----
+# ---- Ein- und ausschalten ----
 
 
+@pytest.mark.parametrize("on", [True, False])
 @pytest.mark.parametrize(
     "before",
     [None, "", "[guide]\nphase = 'mittel'\n", "[diamanten]\nreserve = 5000\nausgeben = false\n[guide]\nphase = 'mittel'\n",
      "[diamanten] # meins\nreserve = 5000"],
 )  # fmt: skip
-def test_switch_on_keeps_everything_else(tmp_path, before):
+def test_switch_keeps_everything_else(tmp_path, before, on):
     own = tmp_path / "eigene-config.toml"
     if before is not None:
         own.write_text(before, encoding="utf-8")
-    config_module.switch_on_diamonds(tmp_path)
-    config_module.switch_on_diamonds(tmp_path)
+    config_module.switch_diamonds(tmp_path, not on)
+    config_module.switch_diamonds(tmp_path, on)
     config = config_module.load(tmp_path / "config.toml")
-    assert config["diamanten"]["ausgeben"] is True
-    assert config["diamanten"]["reserve"] == (5000 if before and "5000" in before else 3000)
+    assert config["diamanten"]["ausgeben"] is on
+    assert config["diamanten"]["reserve"] == (5000 if before and "5000" in before else 0)
     assert config["guide"]["phase"] == ("mittel" if before and "mittel" in before else "auto")
     names = config["ablauf"]["aufgaben"]
-    assert names.count("diamanten") == 1 and names.index("diamanten") < names.index("quests")
-
-
-def test_not_in_the_run_while_off(tmp_path):
-    assert "diamanten" not in config_module.load(tmp_path / "config.toml")["ablauf"]["aufgaben"]
+    assert names.count("diamanten") == int(on)
+    assert not on or names.index("diamanten") < names.index("quests")
 
 
 def test_ledger_is_written_before_the_tap(guild, tmp_path):

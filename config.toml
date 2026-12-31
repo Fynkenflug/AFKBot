@@ -100,10 +100,11 @@ alle_mit_kopien = true
 
 [diamanten]
 # true: Der Bot kauft einmal am Tag nach Plan: den Invite Letter im Gilden-Shop (höchstens 210) und danach eine
-# Sanduhr (50). Einschalten mit diamanten-an.bat. Echtes Geld gibt er nie aus.
-ausgeben = false
-# So viele sollen immer übrig bleiben, zum Beispiel für ein besonderes Banner.
-reserve = 3000
+# Sanduhr (50). Ausschalten mit diamanten-aus.bat, wieder einschalten mit diamanten-an.bat. Echtes Geld gibt er
+# nie aus.
+ausgeben = true
+# So viele sollen immer übrig bleiben, zum Beispiel für ein besonderes Banner. 0 = keine Reserve.
+reserve = 0
 # Mehr als das soll an einem Tag nicht weggehen.
 pro_tag = 500
 # false: keine Sanduhr für 50 Diamanten.

@@ -1,4 +1,4 @@
-"""Gibt Diamanten nach Plan aus, nur mit "ausgeben = true" unter [diamanten].
+"""Gibt Diamanten nach Plan aus, außer bei "ausgeben = false" unter [diamanten].
 
 Erlaubt sind genau zwei Dinge: Waren aus diamonds.WISHES mit bekanntem Höchstpreis und eine zusätzliche Sanduhr
 für 50. Jede Ausgabe steht in diamanten.json, bevor der Bot tippt. Bricht der Lauf ab, gibt er also eher zu wenig
@@ -31,6 +31,7 @@ PAID_QUESTION = re.compile(
     re.I,
 )
 REAL_MONEY = re.compile(r"[€$£¥₩]|\b(?:USD|EUR|CHF)\b", re.I)
+TOO_FEW = "reichen gerade nicht"
 MAX_LOOKS = 8  # so viele Waren öffnet er höchstens, die täglichen stehen oben
 
 
@@ -43,6 +44,7 @@ class Ledger:
 
     def __init__(self, folder: Path) -> None:
         self.path = folder / FILE
+        self.short = False  # gerade zu wenig Diamanten, später am Tag noch einmal versuchen
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             self.locked = str(data["gesperrt"])
@@ -99,7 +101,9 @@ def run(bot: Bot) -> None:
 def _affordable(bot: Bot, ledger: Ledger, stock: int, price: int) -> bool:
     settings = bot.config["diamanten"]
     if stock - price < settings["reserve"]:
-        bot.note(f"Diamanten: {stock} da, die Reserve von {settings['reserve']} bleibt")
+        ledger.short = True
+        reserve = f", die Reserve ist {settings['reserve']}" if settings["reserve"] else ""
+        bot.note(f"Diamanten: {stock} {TOO_FEW} für {price}{reserve}")
         return False
     if ledger.spent + price > settings["pro_tag"]:
         bot.note(f"Diamanten: Tageslimit von {settings['pro_tag']} erreicht")
@@ -164,7 +168,7 @@ def _shop(bot: Bot, ledger: Ledger, stock: int) -> int:
         bot.tap(tab, wait=2.5)
         stock = _visit(bot, ledger, shop, stock)
         for name in open_wishes:  # heute nicht noch einmal alles öffnen
-            if name not in ledger.done:
+            if name not in ledger.done and not ledger.short:
                 ledger.finish(name)
     return stock
 

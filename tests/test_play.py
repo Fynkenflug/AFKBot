@@ -161,17 +161,33 @@ def test_free_attempts_only_once_a_day(script, game):
         assert done.count(name) == 2
 
 
-def test_diamonds_once_a_day_after_the_fights_and_only_when_on(script, monkeypatch):
+def test_diamonds_once_a_day_after_collecting_and_only_when_on(script, monkeypatch):
     prepare, run, done = script
     monkeypatch.setitem(TASKS, "diamanten", ("diamanten", lambda _bot: done.append("diamanten")))
     prepare(story=[1, 1, 0], stages=[2, 1, 0])
     run(minutes=60, late=("diamanten",))
     assert done.count("diamanten") == 1
-    assert done.index("stages") < done.index("diamanten") < done.index("quests", done.index("story"))
+    assert done.index("beschwoeren") < done.index("diamanten") < done.index("story")
     done.clear()
     prepare()
     run(minutes=60)
     assert "diamanten" not in done
+
+
+def test_too_few_diamonds_are_tried_again_after_collecting(script, monkeypatch):
+    prepare, run, done = script
+
+    def buy(bot):
+        bot.note(
+            f"Diamanten: 100 {play.TOO_FEW} für 210" if "diamanten" not in done else "Diamanten: erledigt"
+        )
+        done.append("diamanten")
+
+    monkeypatch.setitem(TASKS, "diamanten", ("diamanten", buy))
+    prepare(minutes=20, story=[1] * 30, stages=[1] * 30)
+    run(minutes=900, late=("diamanten",))
+    assert done.count("diamanten") == 2
+    assert "belohnungen" in done[done.index("diamanten") :]
 
 
 def test_failing_task_is_left_out_until_tomorrow(script):

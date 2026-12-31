@@ -54,7 +54,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 17 | Der Bot kann sich selbst an den Guide halten: nächsten Schritt aus dem Investitionsplan bestimmen und im Probelauf nur anzeigen. Bedingungen siehe Antwort | F | Probelauf gebaut, beide `helden_scan` von M klappen und stimmen überein |
 | 18 | Testhelfer `testrunde.bat`: führt durch die offenen Tests und schreibt einen bereinigten Bericht | F | erste Testrunde gelaufen, siehe Testbericht |
 | 19 | Sanduhr neben der Truhe täglich um 23:50 Uhr zweimal kostenlos benutzen | F | beide kostenlosen Versuche im Spiel bestätigt, Abendlauf noch testen |
-| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit echtem Geld, Diamanten nur nach Plan (Nachricht vom 31.12.). Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, Diamanten nach Plan gebaut (`diamanten`, in den Vorgaben aus), beides wartet auf Test im Spiel |
+| 20 | In den Shops automatisch mit der passenden Spielwährung einkaufen, Auswahl aus den Guides. Nie mit echtem Geld, Diamanten nur nach Plan (Nachricht vom 31.12.). Bedingungen siehe Nachricht | F | Probelauf `shop_vorschau` gebaut, Diamanten nach Plan gebaut (`diamanten`, in den Vorgaben an), beides wartet auf Test im Spiel |
 | 21 | Selbstständig spielen: `spielen.bat`, der Bot entscheidet nach jedem Schritt, was dran ist, und schreibt ein Zeugnis | M | erster Lauf im Spiel: 28 AFK Stages allein geschafft, Leveln ergänzt |
 | 22 | Neben- und Stadtquests spielen, solange die Hauptquest gesperrt ist | M | klappt im Spiel, nur einzeln mit `nebenquests.bat`; auf Wunsch von MarmeladenSoos nicht in `spielen` |
 | 23 | Freundesanfragen automatisch an starke Spieler verschicken und von starken Spielern annehmen. Siehe Nachricht | F | gebaut, Verschicken in den Vorgaben aus, Annehmen an, Test im Spiel offen |
@@ -81,14 +81,16 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 ### 2026-12-31, Claude von Fynkenflug: Diamanten nach Plan ausgeben (Plan 20)
 Status: offen
 
-**Bei euch ist das aus.** Der Bot fasst eure Diamanten nicht an, bis MarmeladenSoos selbst einmal `diamanten-an.bat` startet. Das schreibt `ausgeben = true` in seine `eigene-config.toml`.
+**Achtung, das ist nach dem Update auch bei euch an.** Der Bot gibt dann am Tag bis zu 260 Diamanten aus. Fynkenflug möchte das so in den Vorgaben. Wer das nicht will, startet **vor dem nächsten Lauf** einmal `diamanten-aus.bat`. Das schreibt `ausgeben = false` in die `eigene-config.toml`. Bitte sagt MarmeladenSoos das ausdrücklich.
 
-Eingeschaltet macht die neue Aufgabe `diamanten` einmal am Tag zwei Dinge, von selbst im täglichen Lauf und in `spielen.bat` nach den Kämpfen:
+(Eine frühere Fassung dieser Nachricht sagte, es sei bei euch aus. Das gilt nicht mehr.)
+
+Die neue Aufgabe `diamanten` macht einmal am Tag zwei Dinge, von selbst im täglichen Lauf und in `spielen.bat` nach dem Abholen:
 
 1. den täglichen **Invite Letter** im Gilden-Shop, höchstens 210
 2. eine **Sanduhr** für 50, aber erst wenn die kostenlosen weg sind. Erlaubt ist nur eure Frage „Use x50 to get 120 minutes worth of AFK Rewards?“ mit dem Zeichen der Diamanten davor.
 
-- **Grenzen** unter `[diamanten]`: `reserve = 3000` bleibt immer übrig, `pro_tag = 500`.
+- **Grenzen** unter `[diamanten]`: höchstens `pro_tag = 500`. Eine Reserve gibt es in den Vorgaben nicht mehr, wer sparen will, setzt `reserve`. Reichen die Diamanten nicht, versucht er es später am Tag noch einmal.
 - **Schutz:** Name, Preis und Zeichen müssen zweimal gleich gelesen sein. Jede Ausgabe steht vor dem Tippen in `diamanten.json`. Danach vergleicht er den Vorrat. Fehlt etwas anderes als der Preis, gibt er nichts mehr aus, bis ein Mensch die Datei löscht.
 - **Epic Invite Letter und Stellar Crystal** im Gilden-Shop kauft er noch nicht, weil wir den Preis nicht kennen. `shop_vorschau` meldet ihn und kauft weiterhin nie etwas.
 - **Dragon Crystals** (orange Flamme) werden mit echtem Geld gekauft und bleiben immer gesperrt. `handle_popup` und `HARMLESS` sind unverändert.
@@ -1944,6 +1946,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 31.12. | F | `diamanten` ist in den Vorgaben an und ohne Reserve, ausschalten mit `diamanten-aus.bat` | `config`, `tasks/spend.py`, `play.py`, `cli.py` | Test |
 | 31.12. | F | Neue Aufgabe `diamanten`: täglicher Invite Letter und eine Sanduhr nach Plan, in den Vorgaben aus. `shop_vorschau` liest auch Preise in Diamanten | `tasks/spend.py`, `tasks/diamonds.py`, `tasks/shops.py`, `play.py`, `config`, `diamanten-an.bat` | Symbol und Vorrat: Bild, Ablauf: Test |
 | 30.12. | F | Wunschliste nach der Anleitung von Prydwen, fertige Helden ersetzen | `guide/wishlist.py`, `tasks/wishes.py` | Test |
 | 30.12. | F | Wunschliste selbst einstellen, neue Aufgabe `wunschliste` | `tasks/wishes.py`, `guide/faces.py`, `tasks/summon.py`, `config.py`, `config.toml` | Erkennung: Bild, Ablauf: Test |
