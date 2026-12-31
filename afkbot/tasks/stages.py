@@ -248,6 +248,29 @@ def _auto_end(bot: Bot, screen: Screen) -> int | None:
 FROZEN_SECONDS = 120
 
 
+def _unknown_end(bot: Bot, screen: Screen, wins: int) -> tuple[int, Outcome]:
+    """Auto Battle ist vorbei, aber ohne die übliche Meldung."""
+    bot.save_debug("auto_battle_ende", screen)
+    if _won(bot, screen):  # von Hand abgeschaltet, der letzte Kampf ging noch gut aus
+        return wins + 1, Outcome.WON
+    _leave_defeat(bot)
+    return wins, Outcome.LOST
+
+
+def _last_fight(bot: Bot, screen: Screen, seen: float) -> float:
+    """Wann zuletzt die Uhr oder "x2" zu sehen war. "Auto Battling..." allein beweist keinen Kampf."""
+    return bot.clock() if _battle_timer(screen) or speed.fighting(screen) else seen
+
+
+def _frozen(bot: Bot, screen: Screen, seen: float) -> bool:
+    """Hängt das Spiel? seen: Da lief zuletzt wirklich ein Kampf."""
+    if bot.clock() - seen <= FROZEN_SECONDS:
+        return False
+    bot.save_debug("auto_battle_haengt", screen)
+    bot.note("Das Spiel hing bei Auto Battle fest")
+    return True
+
+
 def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) -> tuple[int, Outcome]:
     """Lässt das Spiel selbst kämpfen und schaut nur zu. Gibt Siege und Ausgang zurück."""
     first = last = _stage_number(bot.look())
@@ -275,11 +298,8 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
                 return wins(), Outcome.STOP
         if in_battle(screen):
             ended = 0
-            if _battle_timer(screen) or speed.fighting(screen):
-                seen = bot.clock()
-            elif bot.clock() - seen > FROZEN_SECONDS:
-                bot.save_debug("auto_battle_haengt", screen)
-                bot.note("Das Spiel hing bei Auto Battle fest")
+            seen = _last_fight(bot, screen, seen)
+            if _frozen(bot, screen, seen):
                 return wins(), Outcome.STOP  # goto_overview startet das Spiel danach neu
             speed.watch(bot, screen, 5)
             continue
@@ -288,11 +308,7 @@ def _auto_battle(bot: Bot, button: Line, end: float, goal: int | None = None) ->
         # Zwischen zwei Stages kann kurz etwas anderes zu sehen sein, deshalb mehrmals hinschauen.
         ended += 1
         if ended >= 4:
-            bot.save_debug("auto_battle_ende", screen)
-            if _won(bot, screen):  # von Hand abgeschaltet, der letzte Kampf ging noch gut aus
-                return wins() + 1, Outcome.WON
-            _leave_defeat(bot)
-            return wins(), Outcome.LOST
+            return _unknown_end(bot, screen, wins())
         bot.sleep(2)
     end_battle(bot)  # sonst hängt der Rückweg am laufenden Kampf
     return wins(), Outcome.STOP
