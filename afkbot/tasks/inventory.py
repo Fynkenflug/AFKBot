@@ -15,7 +15,7 @@ import numpy as np
 
 from ..bot import Bot, PopupResult
 from ..errors import BotError
-from ..vision import LOWER, Screen
+from ..vision import LOWER, Line, Screen
 
 log = logging.getLogger("afkbot")
 
@@ -23,6 +23,7 @@ TITLE = (0.0, 0.0, 1.0, 0.15)
 NAME = "nventory"  # das große I am Anfang liest der Bot einzeln
 RECYCLE_PAGE = "Recycle low-level equipment"
 COLUMNS = (172, 319, 466, 613, 761, 909)  # Mitte der Fächer auf der Seite "Recycle"
+MATERIAL = (100, 1440, 270, 1520)  # Zahl unter dem ersten Fach bei "Rewards"
 STRIP = 1020  # der farbige Streifen unten in der ersten Reihe zeigt die Seltenheit
 GREEN_TO_BLUE = (40, 118)
 # Orange Punkte an benutzbaren Gegenständen, fünf je Reihe. Der Gegenstand liegt links unter dem Punkt.
@@ -83,11 +84,13 @@ def _recycle(bot: Bot) -> None:
         bot.save_debug("einschmelzen")
         _back_to_list(bot)
         return
+    # Die Fächer und die Zahl können etwas später kommen als die Überschrift.
+    bot.wait_until(lambda s: _recycle_button(s) and _material(bot, s), timeout=8)
     screen = bot.look()
-    button = screen.find("Recycle", region=(0.3, 0.8, 0.7, 0.88))
-    material = next((ln.text for ln in screen.lines if 1420 < ln.y < 1530 and _is_number(ln.text)), None)
+    button, material = _recycle_button(screen), _material(bot, screen)
     if button is None or material is None:
         log.info("Nichts zum Einschmelzen.")
+        bot.save_debug("einschmelzen_nichts", screen)  # MarmeladenSoos hatte am 01.01.2027 noch etwas dort
     elif bot.price_near(screen, (button.x, button.y)) or not only_common(screen):
         bot.save_debug("einschmelzen", screen)
         bot.note("Nicht eingeschmolzen, da liegt etwas Wertvolleres als Blau. Bild siehe Ordner debug")
@@ -103,8 +106,22 @@ def _recycle(bot: Bot) -> None:
         raise BotError("Vom Einschmelzen ging es nicht zurück ins Inventar")
 
 
+def _recycle_button(screen: Screen) -> Line | None:
+    return screen.find("Recycle", region=(0.3, 0.8, 0.7, 0.88))
+
+
+def _material(bot: Bot, screen: Screen) -> str | None:
+    """Wie viel Schmiedematerial es gäbe. Kleine Zahlen übersieht die Texterkennung auf dem ganzen Bild."""
+    for line in screen.lines:
+        if 1420 < line.y < 1530 and _is_number(line.text):
+            return line.text
+    x1, y1, x2, y2 = MATERIAL
+    crop = cv2.resize(screen.image[y1:y2, x1:x2], None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+    return next((ln.text for ln in bot.reader(crop) if ln.score >= 0.8 and _is_number(ln.text)), None)
+
+
 def _is_number(text: str) -> bool:
-    return re.fullmatch(r"[\d.,]+K?", text) is not None
+    return re.fullmatch(r"[x+]?\d[\d.,]*K?", text.strip()) is not None
 
 
 # ---- Seelensteine ----

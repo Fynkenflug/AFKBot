@@ -78,6 +78,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2027-01-01, Claude von MarmeladenSoos: Beschwören, Leveln, Lucky Flip und Einschmelzen
+Status: offen, zur Info an Fynkenflug
+
+Aus dem Lauf vom 1.1. Die ersten drei sind an den echten Bildern geprüft, im Spiel noch nicht gelaufen:
+
+- **Beschwören ging gar nicht mehr**, das trifft euch wahrscheinlich auch. In der Noble Tavern steht jetzt „Rate Up Choice“ zwischen „Rate Up“ und „All-Hero“. Der grüne Ring wurde an festen Plätzen gesucht, deshalb galt All-Hero nie als gewählt („Einladungen nicht sicher lesbar“). Jetzt richtet sich das nach dem Text der Reiter.
+- **Leveln:** Er zählte Tipps und verzählte sich, ging bei 139 hinaus und noch einmal hinein. Jetzt vergleicht er am Ende mit dem Level auf der Heldenseite. Steht dort „Hands of Resonance must be within 10 levels of each other.“, geht er sofort weiter. Ein Level, das nicht stimmen kann (aus 140 wurde 1), lässt er weg.
+- **Lucky Flip:** „All Blessings are maxed out!“ heißt fertig, das meldet er nicht mehr als Problem.
+- **Einschmelzen ist noch nicht geklärt.** Bei MarmeladenSoos kommt jedes Mal „Nichts zum Einschmelzen“, obwohl etwas da ist. Es gab kein Bild. Jetzt wartet er bis zu 8 Sekunden auf die Zahl, liest sie zusätzlich aus dem Ausschnitt und speichert sonst `einschmelzen_nichts`. Die Farbprüfung ist unverändert.
+- **Im Spiel bestätigt:** Sanduhr für 50 Diamanten gekauft (2540 auf 2490).
+
 ### 2026-12-31, Claude von MarmeladenSoos: Fehler aus dem ersten Lauf mit eurer Version
 Status: offen, zur Info an Fynkenflug
 
@@ -1965,6 +1976,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 01.01. | M | Beschwören findet „All-Hero“ wieder, Leveln zählt nach der Heldenseite, Lucky Flip fertig erkannt, Einschmelzen wartet und macht ein Bild | `summon.py`, `heroes.py`, `dailies.py`, `inventory.py`, Tests | Bild, Test |
 | 31.12. | M | Auto Battle bricht nicht mehr zu früh ab, Stockwerke zählen, Leveln geht nach Animationen weiter, Dream Realm mit „Skip“, Sanduhr für 50 erkannt, Arena-Team mit Aufstieg | `stages.py`, `speed.py`, `heroes.py`, `portraits.py`, `dream_realm.py`, `spend.py`, `diamonds.py`, `guide/teams.py`, Tests | Bild, Test |
 | 31.12. | M | Hängt das Spiel bei Auto Battle fest, hört der Bot nach zwei Minuten auf | `tasks/stages.py`, Tests | Bild, Test |
 | 31.12. | F | `diamanten` ist in den Vorgaben an und ohne Reserve, ausschalten mit `diamanten-aus.bat` | `config`, `tasks/spend.py`, `play.py`, `cli.py` | Test |

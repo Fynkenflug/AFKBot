@@ -4,6 +4,7 @@ import cv2
 import pytest
 
 from afkbot.tasks import TASKS, inventory
+from afkbot.vision import Line
 
 BLUE, PURPLE = (150, 110, 60), (150, 50, 110)
 DOT = (815, 407)
@@ -105,6 +106,16 @@ def test_nothing_to_recycle(bag, tmp_path):
     bag.game.screens["recycle"]["texts"] = [t for t in bag.game.screens["recycle"]["texts"] if t[0] != "1375"]
     assert run(bag, tmp_path) == []
     assert bag.recycled == 0
+    assert list((tmp_path / "debug").glob("*_einschmelzen_nichts.png"))
+
+
+def test_small_amount_is_read_from_the_crop(bag, tmp_path):
+    """Auf dem ganzen Bild fehlte die Zahl am 01.01.2027 vermutlich, dann schmolz er nichts ein."""
+    texts, full = bag.game.screens["recycle"]["texts"], bag.game.read
+    bag.game.screens["recycle"]["texts"] = [t for t in texts if t[0] != "1375"]
+    bag.game.read = lambda image: full(image) if image.shape[:2] == (1920, 1080) else [Line("x25", 250, 120)]
+    assert "Alte Ausrüstung eingeschmolzen, x25 Schmiedematerial" in run(bag, tmp_path)
+    assert bag.recycled == 1
 
 
 def test_dots_are_found():

@@ -30,6 +30,10 @@ HERO_LEVEL = re.compile(r"L[vy]i?[l1I]?\W*(\d{1,3})")  # auch "Lvil. 120" (31.12
 # "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
 # Ab Level 60 kommt davor manchmal eine Seite "Upgrade", dort steht der Knopf weiter links.
 HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
+# Großes Level rechts auf der Heldenseite, zum Beispiel "Level140"
+PAGE_LEVEL = re.compile(r"(?:Level)?\W*(\d{1,3})")
+PAGE_LEVEL_X, PAGE_LEVEL_Y = 600, (1380, 1530)
+LEVEL_GAP = "within 10 levels"  # statt des Knopfs: Die Haupthelden dürfen höchstens 10 Level auseinander sein
 # Kosten unter dem Knopf, zum Beispiel "983K/2480": vorhanden, dann nötig
 COST = re.compile(r"(\d+(?:[.,]\d+)?)([KMB]?)/(\d+(?:[.,]\d+)?)([KMB]?)")
 # Bereich mit den sechs Klassensymbolen: links, oben, rechts, unten
@@ -202,7 +206,9 @@ def _read_main_heroes(bot: Bot) -> list[tuple[int, int, int]]:
             break
         bot.sleep(1)
         heroes = main_heroes(bot.look()) or heroes
-    return heroes
+    # Aus 140 blieb am 01.01.2027 eine 1, und der Bot öffnete den stärksten Helden noch einmal.
+    highest = heroes[-1][0] if heroes else 0
+    return [h for h in heroes if highest < 40 or 2 * h[0] >= highest]
 
 
 def next_to_level(heroes: list[tuple[int, int, int]], blocked: set[int]) -> tuple[int, int, int] | None:
@@ -250,7 +256,7 @@ def _level_main_heroes(bot: Bot, steps: int = 0) -> None:
             level = next(h[0] for h in heroes if h[1:] == (x, y))
             wanted = min(target - level, left - steps)
             bot.tap_point((x, y), "Hands of Resonance", wait=3)
-            done = _level_hero(bot, wanted)
+            done = _level_hero(bot, wanted, level + wanted)
             if not _back_to_hall(bot):
                 raise BotError("Finde nach dem Leveln nicht zur Resonating Hall zurück.")
             # Am 24.12.2026 öffnete der Bot denselben Helden 126 Mal, ohne dass ein Level dazukam.
@@ -311,8 +317,27 @@ def _number(digits: str, unit: str) -> float:
     return float(digits.replace(",", ".")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[unit]
 
 
-def _level_hero(bot: Bot, wanted: int) -> int:
-    """Tippt auf der Heldenseite so oft auf "Level Up". Gibt zurück, wie oft es gewirkt hat.
+def page_level(screen: Screen) -> int | None:
+    """Das Level auf der Heldenseite."""
+    top, bottom = PAGE_LEVEL_Y
+    for line in screen.lines:
+        found = PAGE_LEVEL.fullmatch(line.text.strip())
+        if found and line.x > PAGE_LEVEL_X and top < line.y < bottom:
+            return int(found[1])
+    return None
+
+
+def _missing(bot: Bot, wanted: int, target: int) -> int:
+    """Wie viele Level fehlen noch? Unlesbares und Unmögliches zählt nicht."""
+    level = page_level(bot.look())
+    return target - level if level is not None and target - wanted <= level < target else 0
+
+
+def _level_hero(bot: Bot, wanted: int, target: int) -> int:
+    """Tippt auf der Heldenseite auf "Level Up", bis target erreicht ist. Gibt zurück, wie oft es gewirkt hat.
+
+    Am Ende vergleicht er mit dem Level auf der Seite: Am 01.01.2027 hatte er sich verzählt, ging bei 139
+    hinaus und für das letzte Level noch einmal hinein.
 
     Tut sich nichts, sieht er noch zweimal hin: Am 31.12.2026 hörte er nach einem Level auf, vermutlich weil
     nach Level 120 erst eine Animation lief.
@@ -326,6 +351,8 @@ def _level_hero(bot: Bot, wanted: int) -> int:
         idle = idle + 1 if step == "nichts" else 0
         if idle > 2:
             return _halted(bot, bot.look(), done)
+        if done >= wanted:
+            done = wanted - _missing(bot, wanted, target)
     return done
 
 
@@ -334,6 +361,9 @@ def _level_step(bot: Bot) -> str | None:
     screen = bot.look()
     button = screen.find("Level Up", region=HERO_BUTTON)
     if button is None:
+        if screen.find(LEVEL_GAP, contains=True):
+            log.info("Erst müssen die anderen Haupthelden nachziehen.")
+            return None
         return "seite" if _close_new_skill(bot) else "nichts"
     if not _affordable(bot, screen, button):
         log.info("'Level Up' ist grau, die Rohstoffe reichen nicht.")

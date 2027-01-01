@@ -30,7 +30,8 @@ log = logging.getLogger("afkbot")
 
 COUNT_FILE = "beschwoerungen.txt"
 MYSTICAL_HOUSE = (310, 1830)
-TABS = {"Rate Up": 361, "All-Hero": 609, "Epic": 854}
+TAB_NAMES = ("Rate Up", "All-Hero", "Epic")  # wo sie liegen, wechselt mit den Events
+TAB_LABELS = (0.0, 0.95, 1.0, 1.0)
 TAB_ROWS = slice(1650, 1860)
 
 # Ausschnitte als x1, y1, x2, y2
@@ -208,11 +209,26 @@ def _in_tavern(screen: Screen) -> bool:
 
 
 def _all_hero(screen: Screen) -> bool:
-    """Um das Bild des gewählten Reiters liegt ein grüner Ring."""
+    """Um das Bild des gewählten Reiters liegt ein grüner Ring.
+
+    Am 01.01.2027 lag "All-Hero" weiter rechts, weil "Rate Up Choice" dazugekommen war. Deshalb über den Text.
+    """
+    hit = screen.find("All-Hero", region=TAB_LABELS, contains=True)
+    if hit is None:
+        return False
+    mine = hit.x
     hsv = cv2.cvtColor(screen.image[TAB_ROWS], cv2.COLOR_BGR2HSV)
     green = cv2.inRange(hsv, (56, 151, 151), (84, 255, 255)) > 0
-    ring = {name: int(green[:, x - 125 : x + 125].sum()) for name, x in TABS.items()}
-    return ring["All-Hero"] > 1200 and ring["All-Hero"] == max(ring.values())
+
+    def ring(x: int) -> int:
+        return int(green[:, max(0, x - 125) : x + 125].sum())
+
+    others = [
+        ring(ln.x)
+        for ln in screen.find_all(*TAB_NAMES, region=TAB_LABELS, contains=True)
+        if abs(ln.x - mine) > 125
+    ]
+    return ring(mine) > 1200 and ring(mine) > max(others, default=0)
 
 
 def _check(bot: Bot, wanted: bool = True) -> tuple[Screen, int]:

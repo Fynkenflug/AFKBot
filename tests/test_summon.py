@@ -292,3 +292,14 @@ def test_open_wish_list_changes_nothing_without_dry_run(tavern, tmp_path):
 
 def test_summoning_until_the_wish_list_is_the_default(tavern, tmp_path):
     assert tavern.bot(tmp_path).config["beschwoeren"]["bis_wunschliste"] is True
+
+
+def test_all_hero_tab_has_moved(tavern, tmp_path):
+    """Am 01.01.2027 stand "Rate Up Choice" dazwischen, und der Bot hielt All-Hero für nicht gewählt."""
+    tabs = ("Rate Up", "All-Hero", "Epic")
+    tavern.screens["tavern"]["texts"] = [t for t in TAVERN if t[0] not in tabs] + [
+        ("Rate Up", 355, 1871), ("Rate Up Choice", 608, 1895), ("All-Hero", 852, 1865)]  # fmt: skip
+    tavern.screens["tavern"]["actions"][(852, 1865)] = lambda: setattr(tavern, "tab", 854)
+    tavern.tab = 361
+    run(tavern, tmp_path, pro_tag=10)
+    assert tavern.summoned == [10]

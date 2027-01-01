@@ -935,6 +935,14 @@ def test_lucky_flip_stops(game, tmp_path, keys, step, taps):
     assert len([t for t in game.taps if t[0] == "flip"]) == taps
 
 
+def test_finished_lucky_flip_is_no_problem(game, tmp_path):
+    """Texte vom 01.01.2027: Alle Karten sind auf der höchsten Stufe, Schlüssel gibt es keine mehr."""
+    flips(game, 0)
+    game.screens["flip"]["texts"] = [("Lucky Flip", 197, 74), ("All Blessings are maxed out!", 632, 1606)]
+    run(game, tmp_path, "quests")
+    assert not [n for n in game.bots[-1].notes if "Lucky Flip" in n]
+
+
 def test_lucky_flip_leaves_choices_to_the_human(game, tmp_path):
     flips(game, 80)
     game.add("choice", [("Faction Wish", 540, 600)], {(540, 600): lambda: pytest.fail("Ausgewählt!")})

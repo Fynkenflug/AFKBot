@@ -223,7 +223,11 @@ def lucky_flip(bot: Bot) -> None:
     if not bot.wait_for("Lucky Flip", region=TITLE, timeout=6):
         log.info("'Lucky Flip' ging nicht auf.")
         return
-    start = keys = lucky_keys(bot.look())
+    screen = bot.look()
+    if screen.find("All Blessings are maxed out", contains=True):
+        log.info("Lucky Flip ist fertig, am Ende der Woche gibt es die Belohnung.")  # Bild vom 01.01.2027
+        return
+    start = keys = lucky_keys(screen)
     if start is None:
         bot.save_debug("lucky_flip")
         bot.note("Bei Lucky Flip sind keine Schlüssel zu lesen, vielleicht wartet dort eine Belohnung")

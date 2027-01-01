@@ -258,3 +258,50 @@ def test_misread_level_sign_does_not_hide_a_hero():
     lines = [Line("Hands of Resonance", 207, 695), Line("Lvl.130", 140, 958), Line("Lvil. 120", 956, 959)]
     screen = Screen(np.zeros((1920, 1080, 3), np.uint8), lines)
     assert heroes_task.main_heroes(screen) == [(120, 956, 869), (130, 140, 868)]
+
+
+def with_level_on_page(game, hall):
+    plain = game.screens["hero"]["texts"]
+    game.screens["hero"]["texts"] = lambda: [*plain(), (f"Level{hall.levels[hall.open]}", 839, 1460)]
+
+
+def test_goes_on_until_the_page_shows_the_level(game, tmp_path):
+    """Er verzählte sich, ging bei 139 hinaus und für das letzte Level noch einmal hinein (01.01.2027)."""
+    hall = Hall(game, [130] * 5, gold=10, cap=150)
+    with_level_on_page(game, hall)
+    plain, lost = hall.level_up, [1]
+
+    def level_up():
+        if hall.levels[hall.open] == 134 and lost:
+            lost.clear()
+            hall.gold -= 0.5  # nur der Vorrat ändert sich, das Level nicht
+            return
+        plain()
+
+    game.screens["hero"]["actions"][(778, 1767)] = level_up
+    hall.gold = 10.5
+    visits, show = [], hall.show
+    hall.show = lambda index: (visits.append(index), show(index))
+    run(game, tmp_path)
+    assert max(hall.levels) == 140
+    assert visits.count(hall.levels.index(140)) == 1
+
+
+def test_other_heroes_must_follow_first(game, tmp_path):
+    """Statt des Knopfs steht da ein Hinweis, der Bot suchte den Knopf fast eine halbe Minute (01.01.2027)."""
+    hall = Hall(game, [140] * 5, gold=9, cap=150)
+    plain = game.screens["hero"]["texts"]
+    game.screens["hero"]["texts"] = lambda: [t for t in plain() if t[0] != "Level Up"] + [
+        ("Hands of Resonance must be", 782, 1768), ("within 10 levels of each other.", 781, 1814)]  # fmt: skip
+    hall.open, game.state = 0, "hero"
+    assert heroes_task._level_step(game.bot(tmp_path)) is None
+
+
+def test_impossible_level_is_left_out(game, tmp_path):
+    hall = Hall(game, [140, 130, 130, 130, 130], gold=0, cap=150)
+    texts = game.screens["hall"]["texts"]
+    game.screens["hall"]["texts"] = lambda: [
+        ("+Lvl. 1", x, y) if text == "+Lvl. 140" else (text, x, y) for text, x, y in texts()
+    ]
+    game.state = "hall"
+    assert [h[0] for h in heroes_task._read_main_heroes(game.bot(tmp_path))] == [hall.levels[1]] * 4
