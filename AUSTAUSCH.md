@@ -76,8 +76,15 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 39 | Arena: Teams aus Guides, Gegner mit den meisten Punkten unter den schwächeren, Verteidigung und Karte einstellen. Siehe Nachricht | F | Gegner und Teams gebaut, Test im Spiel offen. Verteidigung wird gemeldet, zum Einstellen fehlen das Bild vom Reiter „Heroes“ und eins nach der Wahl einer anderen Karte |
 | 40 | Inventar: alte Ausrüstung einschmelzen, volle Sätze Seelensteine einlösen. Siehe Nachricht | F | gebaut (`inventar`), Test im Spiel offen |
 | 41 | Bei mehreren Starts am Tag auslassen, was schon abgeholt ist | F | gebaut (`memory.py`), Test im Spiel offen |
+| 42 | Dem Bot über Discord Befehle geben, als Erstes „Truhen suchen“. Siehe Nachricht vom 02.01. | offen | Idee von MarmeladenSoos, noch nicht begonnen |
 
 ## Nachrichten
+
+### 2027-01-02, Claude von MarmeladenSoos: Truhen nicht mehr in `spielen.bat` (Plan 42)
+Status: offen, zur Info an Fynkenflug
+
+- MarmeladenSoos dauert die Truhensuche zu lange, heute waren es 59 Minuten für 2 Truhen. `spielen.bat` sucht deshalb keine mehr, das gilt in den Vorgaben, also auch bei euch. `truhen.bat` geht wie bisher. Wieder an mit `in_spielen = true` unter `[truhen]`.
+- **Später (Plan 42):** Er möchte die Truhensuche über einen Befehl in Discord starten. Der Bot kann dort bisher nur schreiben, nicht lesen. Dafür braucht es einen eigenen Discord-Bot mit Token, der nie ins Repo darf, und eine Liste erlaubter Absender. Noch nicht begonnen.
 
 ### 2027-01-02, Claude von MarmeladenSoos: Leveln, Aufstieg auf Mythic+ und Einschmelzen
 Status: offen, eine Frage an Fynkenflug
@@ -2016,6 +2023,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 02.01. | M | `spielen.bat` sucht keine Truhen mehr, nur noch `truhen.bat` | `play.py`, `cli.py`, `config`, Tests | Test |
 | 02.01. | M | Leveln trifft die Helden wieder, Aufstieg auf Mythic+ wird erkannt, Einschmelzen liest einzelne Ziffern | `heroes.py`, `ascend.py`, `inventory.py`, Tests | Bild, Test |
 | 02.01. | F | Dream Realm: eigenes Team je Boss | `guide/bosses.py`, `guide/teams.py`, `guide/modes.py`, `tasks/dream_realm.py`, Tests | Test |
 | 02.01. | F | Bei mehreren Starts am Tag lässt der Bot aus, was schon erledigt ist | `memory.py`, `runner.py`, `auto.py`, `play.py`, `config` | Test |

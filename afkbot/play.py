@@ -6,7 +6,7 @@
 4. Haupthelden leveln und bessere Ausrüstung anlegen, danach wieder von vorn mit der Story.
 
 Einen verlorenen Kampf versucht er erst wieder, wenn die Helden stärker geworden sind. Geht sonst
-nichts mehr, sucht er als Letztes Truhen auf der Karte. Findet er auch dort nichts, hört er auf und
+nichts mehr, hört er auf und
 sagt, wann die Hauptquest weitergeht. Diese Zeit merkt er sich über den Neustart hinaus.
 
 Braucht er Hilfe, meldet er sich sofort über notify, zum Beispiel bei Discord. Diamanten
@@ -148,6 +148,7 @@ class Game:
     late: tuple[str, ...] = ()  # einmal am Tag nach dem Abholen, zum Beispiel "diamanten"
     done_before: dict = field(default_factory=dict)  # beim Start schon erledigt, siehe memory.py
     left_out: list = field(default_factory=list)
+    chests: bool = True  # am Ende Truhen suchen, [truhen] in_spielen
     chest_limit: float = float("inf")  # so viele Minuten sucht er im ganzen Lauf Truhen
     chest_time: float = 0
     active: bool = False  # seit dem letzten Abholen der Quests ist etwas passiert
@@ -406,11 +407,11 @@ class Game:
         return self.closed_until <= self.now()
 
     def _chests(self) -> bool:
-        """Als Allerletztes Truhen auf der Karte. True: Er hat welche geöffnet.
+        """Als Allerletztes Truhen auf der Karte, nur mit "in_spielen". True: Er hat welche geöffnet.
 
         MarmeladenSoos möchte dafür ein Zeitlimit (29.12.2026). Es gilt für den ganzen Lauf.
         """
-        if self.chest_time >= self.chest_limit or not self._may("truhen"):
+        if not self.chests or self.chest_time >= self.chest_limit or not self._may("truhen"):
             return False
         step = self.do("truhen", "sonst nichts mehr zu tun ist")
         self.chest_time += step.minutes if step else 0
@@ -557,6 +558,7 @@ def run(
     today: Callable[[], date] = game_day,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.time,
+    chests: bool = True,
     chest_limit: float = 0,
     late: tuple[str, ...] = (),
     done_before: dict | None = None,
@@ -569,6 +571,7 @@ def run(
         max_minutes * 60 or float("inf"),
         clock,
         ranks=lambda: ranks.lines(root),
+        chests=chests,
         chest_limit=chest_limit or float("inf"),
         late=late,
         done_before=dict(done_before or {}),

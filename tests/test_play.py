@@ -226,6 +226,15 @@ def test_failing_task_is_left_out_until_tomorrow(script):
     assert text.count("- Kein Gegner") == 1
 
 
+def test_chests_only_when_wanted(script):
+    """MarmeladenSoos, 02.01.2027: Truhen dauern zu lange, in spielen.bat sollen sie nicht mehr vorkommen."""
+    prepare, run, done = script
+    prepare(truhen=[3] * 9)
+    assert "alles erledigt" in run(minutes=600, chests=False)
+    assert "truhen" not in done
+    assert DEFAULTS["truhen"]["in_spielen"] is False
+
+
 def test_chests_stop_at_the_time_limit(script):
     """MarmeladenSoos: Truhen brauchen ein Zeitlimit. Es gilt für den ganzen Lauf."""
     prepare, run, done = script

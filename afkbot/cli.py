@@ -63,6 +63,7 @@ def play_alone(config: dict) -> None:
             ROOT,
             config["spielen"]["max_minuten"],
             scan_days=config["guide"]["scan_tage"],
+            chests=config["truhen"]["in_spielen"],
             chest_limit=limit,
             extra=("codes",) if config["codes"]["automatisch"] else (),
             late=("diamanten",) if config["diamanten"]["ausgeben"] else (),
