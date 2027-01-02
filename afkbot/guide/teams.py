@@ -20,6 +20,8 @@ from pathlib import Path
 
 from .. import team
 from ..invest import TEAM_SIZE, Entry
+from . import bosses
+from .bosses import DREAM
 from .modes import ARENA, STAGES
 from .store import key
 
@@ -114,6 +116,60 @@ TEAMS = {
     ],
 }
 
+# Dream Realm in Season 8: berechnete Kämpfe mit voll ausgebauten Helden. Nachgelesen am 02.01.2027.
+_SIMULATED = {
+    "King Croaker": (
+        "Athalia, Contess, Frieren, Rolan, Senea",
+        "Athalia, Contess, Frieren, Aster, Rolan",
+        "Athalia, Elijah & Lailah, Frieren, Rolan, Senea",
+    ),
+    "Snow Stomper": (
+        "Solise, Contess, Rolan, Evie, Senea",
+        "Solise, Peggy, Rolan, Evie, Senea",
+        "Saida, Contess, Rolan, Evie, Senea",
+    ),
+    "Midnight Harvester": (
+        "Rowan, Frieren, Aster, Rolan, Evie",
+        "Frieren, Aster, Smokey & Meerky, Rolan, Damian",
+        "Frieren, Aster, Aliceth, Rolan, Damian",
+    ),
+    "Doomscourge": (
+        "Aurora, Peggy, Lamentis, Aster, Rolan",
+        "Aurora, Frieren, Lamentis, Aster, Rolan",
+        "Laios, Aurora, Lamentis, Aster, Rolan",
+    ),
+    "Talking Root": (
+        "Valka, Sylphira, Baden, Aurora, Rolan",
+        "Valka, Baelran, Sylphira, Baden, Rolan",
+        "Athalia, Baelran, Sylphira, Baden, Rolan",
+    ),
+    "Mirage Frostspike": (
+        "Rowan, Contess, Frieren, Aster, Rolan",
+        "Contess, Peggy, Frieren, Aster, Rolan",
+        "Rowan, Peggy, Frieren, Aster, Rolan",
+    ),
+    "Novik": (
+        "Contess, Aster, Smokey & Meerky, Rolan, Senea",
+        "Contess, Peggy, Aster, Rolan, Senea",
+        "Contess, Aster, Rolan, Hugin, Senea",
+    ),
+    "Marshtoad": (
+        "Shemira, Contess, Nazrik, Aster, Rolan",
+        "Shemira, Contess, Aster, Rolan, Marene",
+        "Shemira, Solise, Contess, Aster, Rolan",
+    ),
+}
+TEAMS |= {
+    bosses.mode(boss): _teams("gacha.gg", date(2026, 10, 29), *lines) for boss, lines in _SIMULATED.items()
+}
+# Für einen Boss ohne eigenes Team. Senea kommt zuletzt, gegen manche Bosse taugen normale Angriffe nichts.
+TEAMS[DREAM] = _teams(
+    "gachacalculator.com",
+    date(2026, 12, 25),
+    "Aster, Frieren, Rolan, Contess, Rowan",
+    "Senea, Rolan, Contess, Solise, Evie",
+)
+
 
 # Aufgaben der Helden aus dem Einsteiger-Team. Fehlt einer, übernimmt ein eigener dieselbe Aufgabe.
 STARTER = {"Thador": "Tank", "Eironn": "Schaden", "Ulmus": "Tank", "Rowan": "Support", "Shemira": "Schaden"}
@@ -165,7 +221,12 @@ def choose(
         if spare:
             why = f"Guide {guide_team.source}, {spare[0].name} statt {lost[0]}"
             return [*there, spare], why
-    if mode == ARENA and size == TEAM_SIZE and not faction and (strong := team.with_bonus(entries)):
+    if (
+        mode.startswith((ARENA, DREAM))
+        and size == TEAM_SIZE
+        and not faction
+        and (strong := team.with_bonus(entries))
+    ):
         # Nur nach der Rangliste standen dort am 31.12.2026 schwach aufgestiegene Helden wie Evie.
         return strong, f"Rangliste mit Aufstieg und Fraktionsbonus von {team.bonus(strong):.0%}"
     return team.choose(entries, faction, size), "Rangliste, kein Guide-Team passt zu euren Helden"

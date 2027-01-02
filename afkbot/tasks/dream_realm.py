@@ -8,6 +8,7 @@ import re
 from .. import ranks
 from ..bot import Bot, PopupResult
 from ..errors import BotError
+from ..guide import bosses
 from ..vision import BOTTOM, LOWER, Line, Screen
 from . import lineup, speed, stages
 
@@ -22,14 +23,37 @@ def no_attempts_left(screen: Screen) -> bool:
     return any(re.search(r"(?:^|[:\s])0/\d", ln.text) for ln in lines)
 
 
-def _tap(bot: Bot, screen: Screen, target: Line, picture: bool, skip: bool) -> bool:
+def boss_on(screen: Screen) -> str:
+    """Der Boss auf dem Startbildschirm. Sein Name stand oben links bei (162, 98) und (253, 98)."""
+    return bosses.find(ln.text for ln in screen.lines if 60 < ln.y < 140 and ln.x < 520)
+
+
+def _read_boss(bot: Bot, screen: Screen, battle: Line | None) -> str | None:
+    """Liest den Boss auf dem Startbildschirm, sonst None. Vor "unbekannt" sieht er ein zweites Mal hin."""
+    if battle is None or stages.ready(screen):
+        return None
+    boss = boss_on(screen)
+    if not boss:
+        bot.sleep(1)
+        boss = boss_on(bot.look())
+    if boss:
+        bot.note(f"Boss: {boss}")
+    else:
+        bot.save_once("dream_realm_boss", screen)
+        log.info("Den Boss erkenne ich nicht, nehme das allgemeine Team für den Dream Realm.")
+    return boss
+
+
+def _tap(bot: Bot, screen: Screen, target: Line, picture: bool, skip: bool, boss: str = "") -> bool:
     """Tippt auf den Knopf. True: Danach ist kein "Battle" mehr da, es läuft also ein Kampf.
 
     Der erste "Battle" öffnet nur die Aufstellung. Am 26.12.2026 zählte er das schon als Kampf.
     In der Aufstellung steht links daneben "Skip", das zeigt gleich das Ergebnis (MarmeladenSoos, 31.12.2026).
     """
     if ready := stages.ready(screen):
-        lineup.prepare_anywhere(bot)  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
+        lineup.prepare_anywhere(
+            bot, bosses.mode(boss)
+        )  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
         target = (skip and bot.look().find("Skip", region=BOTTOM)) or target
     if picture:
         bot.save_debug("dream_realm")
@@ -48,7 +72,7 @@ def run(bot: Bot) -> None:
     end = bot.clock() + 1200
     last_seen = bot.clock()
     declined = taps = 0
-    rank = None
+    rank = boss = None
     while bot.clock() < end:
         screen = bot.look()
         # Das Ergebnis "BATTLE ENDED" sieht mit seinen grünen Belohnungen wie ein Popup aus (27.12.2026).
@@ -70,8 +94,11 @@ def run(bot: Bot) -> None:
         if target := battle or other:
             last_seen = bot.clock()
             taps += 1
+            boss = _read_boss(bot, screen, battle) if boss is None else boss
             # Lehnt der Bot nach "Skip" eine unbekannte Rückfrage ab, nimmt er danach "Battle".
-            started = _tap(bot, screen, target, picture=taps <= MAX_PICTURES, skip=not declined)
+            started = _tap(
+                bot, screen, target, picture=taps <= MAX_PICTURES, skip=not declined, boss=boss or ""
+            )
             fights += started and target is battle
         elif bot.clock() - last_seen > UNKNOWN_SECONDS:
             raise BotError("Dream Realm: kein bekannter Knopf mehr zu sehen.")

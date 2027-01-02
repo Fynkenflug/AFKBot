@@ -69,7 +69,16 @@ def test_given_heroes_leave_no_room_for_a_guide_team():
 
 def test_teams_are_well_formed():
     known = {name for tiers in TIERS.values() for name in tiers}
-    known |= {"senea", "velara", "marene", "aneva", "tephesia", "kazim"}  # neuer als die Einstufung je Modus
+    known |= {
+        "senea",
+        "velara",
+        "marene",
+        "aneva",
+        "tephesia",
+        "kazim",
+        "baden",
+        "valka",
+    }  # neuer als die Einstufung je Modus
     for mode in teams.TEAMS:
         for guide_team in teams.TEAMS[mode]:
             assert len({store.key(n) for n in guide_team.heroes}) == 5

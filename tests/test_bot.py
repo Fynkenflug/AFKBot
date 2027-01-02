@@ -278,7 +278,9 @@ def test_dream_realm_uses_free_attempts_only(game, tmp_path):
 def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypatch):
     """Am 28.12.2026 kämpfte dort noch ein altes Team ohne Senea."""
     left, checked = [2], []
-    monkeypatch.setattr(lineup, "prepare_anywhere", lambda _bot: checked.append(game.state) or 5)
+    monkeypatch.setattr(
+        lineup, "prepare_anywhere", lambda _bot, mode: checked.append((game.state, mode)) or 5
+    )
 
     def fight():
         left[0] -= 1
@@ -286,7 +288,7 @@ def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypa
 
     game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
     game.screens["dr"] = {
-        "texts": lambda: [("Battle", 632, 1774), (f"Chances: {left[0]}/7", 625, 1831)],
+        "texts": lambda: [("Skyclopso", 162, 98), ("Battle", 632, 1774), (f"Chances: {left[0]}/7", 625, 1831)],
         "actions": {(632, 1774): "dr_prep"}, "blobs": (),
     }  # fmt: skip
     game.add(
@@ -295,12 +297,12 @@ def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypa
     game.add("dr_fight", [("Tap to close", 540, 1770)], {(540, 1770): "dr"})
     run(game, tmp_path, "dream_realm")
     assert left == [0]
-    assert checked == ["dr_prep", "dr_prep"]
+    assert checked == [("dr_prep", "Dream Realm: Skyclops")] * 2
 
 
 def test_dream_realm_uses_battle_if_skip_asks_something(game, tmp_path, monkeypatch):
     left = [1]
-    monkeypatch.setattr(lineup, "prepare_anywhere", lambda _bot: 5)
+    monkeypatch.setattr(lineup, "prepare_anywhere", lambda *_: 5)
 
     def fight():
         left[0] -= 1

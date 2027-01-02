@@ -39,7 +39,7 @@ Startet ihr den Bot mehrmals am Tag, lässt er aus, was er gerade erst abgeholt 
 | `quests` | Belohnungen der Tagesquests und fertige Growth Trials, dazu alle Schlüssel bei Lucky Flip benutzen |
 | `inventar` | überzählige Ausrüstung einschmelzen („Quick Recycle“, nur grüne und blaue Teile) und ab 60 Seelensteinen einen zufälligen Helden holen (nicht im Standardlauf, in `spielen` einmal am Tag nach dem Ausrüsten). Einschmelzen aus: `einschmelzen = false` unter `[inventar]` |
 | `tagesquests` | offene Tagesquests lesen, passende erlaubte Aufgaben starten, Belohnungen abholen (nicht im Standardlauf) |
-| `dream_realm` | kostenlose Dream-Realm-Versuche. Euer Platz steht danach im Bericht, auch der Rang der Arena, jeweils mit dem Wert vom Spieltag davor (`plaetze.json`) |
+| `dream_realm` | kostenlose Dream-Realm-Versuche, mit eigenem Team je Boss. Euer Platz steht danach im Bericht, auch der Rang der Arena, jeweils mit dem Wert vom Spieltag davor (`plaetze.json`) |
 | `arena` | kostenlose Arena-Kämpfe. Er greift unter den schwächeren Gegnern den mit den meisten Punkten an. Sind alle stärker, lässt er höchstens zweimal neue suchen |
 | `gilde` | Gildenquests und Gildenbelohnungen |
 | `gilden_kampagne` | Union Campaign (nicht im Standardlauf) |

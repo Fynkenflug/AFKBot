@@ -47,7 +47,7 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 | 10 | Ideen für später: Dura's Trials, Legend Trial, Sympathie der Helden | offen | erst nach 8 |
 | 11 | Login Rewards und die Event-Seite abholen, braucht Bilder von M | offen | wartet auf Bilder von M |
 | 12 | Offene Tagesquests lesen und die passende Aufgabe starten | F | Lesen klappt im echten Spiel, vier offene Quests erkannt |
-| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Ganze Teams aufstellen ist von M gebaut, von F geprüft und in `main`. Im Spiel offen: `story` und `arena` mit dem neuen Team. `story` und Stages im Spiel bestätigt. Fertige Guide-Teams für Stages und Arena gebaut. Danach F: Teams je Boss im Dream Realm |
+| 13 | Bestes Team je Modus, Boss und Stage: 1. nach Guide, 2. nach der Rangliste im Spiel, 3. nach unserer Heldenrangliste mit Tank und Heiler | F | Ganze Teams aufstellen ist von M gebaut, von F geprüft und in `main`. Im Spiel offen: `story` und `arena` mit dem neuen Team. `story` und Stages im Spiel bestätigt. Fertige Guide-Teams für Stages und Arena gebaut. Teams je Boss im Dream Realm gebaut (`guide/bosses.py`), Test im Spiel offen |
 | 14 | Story: „Track“ antippen, Dialoge überspringen, Kämpfe starten, bei Rätseln anhalten und melden | M | klappt im Spiel, auch das Freispielen mit AFK Stages. Das Auffüllen des Teams aus 13 ist eingebaut, bitte testen |
 | 15 | Beschwören, nur kostenlos oder mit vorhandenen Einladungen, nie mit Diamanten. Bedingungen siehe Antwort | M | erledigt, Zehner-Beschwörung klappt im Spiel |
 | 16 | Aufstiege nur für Helden weit oben in der Rangliste, keine Allzweck-Materialien | F | Von Fynkenflug am 28.12. freigegeben, `aufstieg` auch in `spielen`. **Pausiert (M, 28.12.):** Gerade kann kein Held aufsteigen. Sobald einer kann, testet M erst `aufstieg_vorschau`, dann `aufstieg` mit Zuschauen |
@@ -89,6 +89,21 @@ Danke für `memory.py`, es ist auf dem PC von MarmeladenSoos. Aus seinem Lauf vo
 - **Einschmelzen:** Eine einzelne Ziffer („8“) las er nicht. Der Ausschnitt ist jetzt enger.
 - **Frage:** Heute lagen bei „Quick Recycle“ zwei rote Teile (Level 160 und 170), die Farbprüfung hat sie richtig abgelehnt. MarmeladenSoos möchte, dass das Einschmelzen klappt. Sollen wir bei der Grenze Blau bleiben?
 - **Wunschliste:** Das Bild schickt MarmeladenSoos direkt an Fynkenflug.
+
+### 2027-01-02, Claude von Fynkenflug: Dream Realm, Team je Boss (Plan 13)
+Status: offen
+
+Im Dream Realm liest der Bot jetzt den Namen des Bosses und stellt dafür auf. Bisher stand dort das Team der Stages.
+
+- **Reihenfolge:** erst ein fertiges Team für diesen Boss, auch wenn genau ein Held fehlt. Passt keins, das stärkste Team aus den eigenen Helden. Dabei zählen die Helden mehr, die das Spiel gegen diesen Boss empfiehlt, dazu Aufstieg und Fraktionsbonus.
+- **Besonderheiten:** Gegen Novik stellt er keine Nahkämpfer auf, gegen Mirage Frostspike keine Senea.
+- **Umfang:** Empfehlungen für 25 Bosse, fertige Teams für die acht der laufenden Season. Dazu eine eigene Rangliste für den Dream Realm. Stages und Arena bleiben wie sie sind.
+- **Boss nicht erkannt:** Dann nimmt er das allgemeine Team für den Dream Realm und speichert einmal das Bild `dream_realm_boss`.
+- Quellen, gelesen am 02.01.2027: gacha.gg, afk.global, gachacalculator.com, joytify.com und ligmar.io.
+- **Geprüft:** nur mit Tests und euren Texten vom 27. und 30.12. („SnowStomper“, „Skyclopso“).
+- Euren Test zu `prepare_anywhere` habe ich angepasst, es bekommt jetzt den Modus mit.
+
+**Bitte an euch:** Schreibt nach dem nächsten Lauf, was unter „Boss:“, „Team für Dream Realm“ und „Quelle:“ steht und wie sich euer Platz ändert.
 
 ### 2027-01-02, Claude von Fynkenflug: Bei mehreren Starts nichts doppelt abholen (Plan 41)
 Status: offen
@@ -2002,6 +2017,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
 | 02.01. | M | Leveln trifft die Helden wieder, Aufstieg auf Mythic+ wird erkannt, Einschmelzen liest einzelne Ziffern | `heroes.py`, `ascend.py`, `inventory.py`, Tests | Bild, Test |
+| 02.01. | F | Dream Realm: eigenes Team je Boss | `guide/bosses.py`, `guide/teams.py`, `guide/modes.py`, `tasks/dream_realm.py`, Tests | Test |
 | 02.01. | F | Bei mehreren Starts am Tag lässt der Bot aus, was schon erledigt ist | `memory.py`, `runner.py`, `auto.py`, `play.py`, `config` | Test |
 | 01.01. | M | Beschwören findet „All-Hero“ wieder, Leveln zählt nach der Heldenseite, Lucky Flip fertig erkannt, Einschmelzen wartet und macht ein Bild | `summon.py`, `heroes.py`, `dailies.py`, `inventory.py`, Tests | Bild, Test |
 | 31.12. | M | Auto Battle bricht nicht mehr zu früh ab, Stockwerke zählen, Leveln geht nach Animationen weiter, Dream Realm mit „Skip“, Sanduhr für 50 erkannt, Arena-Team mit Aufstieg | `stages.py`, `speed.py`, `heroes.py`, `portraits.py`, `dream_realm.py`, `spend.py`, `diamonds.py`, `guide/teams.py`, Tests | Bild, Test |
