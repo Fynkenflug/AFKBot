@@ -23,7 +23,7 @@ TITLE = (0.0, 0.0, 1.0, 0.15)
 NAME = "nventory"  # das große I am Anfang liest der Bot einzeln
 RECYCLE_PAGE = "Recycle low-level equipment"
 COLUMNS = (172, 319, 466, 613, 761, 909)  # Mitte der Fächer auf der Seite "Recycle"
-MATERIAL = (100, 1440, 270, 1520)  # Zahl unter dem ersten Fach bei "Rewards"
+MATERIAL = (150, 1455, 232, 1508)  # Zahl unter dem ersten Fach bei "Rewards"
 STRIP = 1020  # der farbige Streifen unten in der ersten Reihe zeigt die Seltenheit
 GREEN_TO_BLUE = (40, 118)
 # Orange Punkte an benutzbaren Gegenständen, fünf je Reihe. Der Gegenstand liegt links unter dem Punkt.

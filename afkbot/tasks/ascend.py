@@ -39,7 +39,8 @@ TIERS = "SA"  # nur Helden weit oben in der Rangliste
 LOG_FILE = "aufstiege.json"
 # Aufstiegsfenster im echten Spiel (23.12.2026): "Elite+" (354, 1306), "Epic" (720, 1312),
 # "Ascend" (626, 1771), darunter vorhandene und nötige Kopien "1/3" (656, 1828)
-RANK_ROW = (1230, 1390)
+# Schaltet die Stufe etwas frei (Mythic+: exklusive Ausrüstung), steht die Zeile weiter oben (Bild vom 02.01.2027).
+RANK_ROWS = ((1230, 1390), (920, 1010))
 CONFIRM_AREA = (0.4, 0.9, 0.75, 0.94)
 HERO_MARKS = (60, 720, 1080, 1600)  # Bereich der Heldenbilder in der Halle
 MAX_MARKED, MAX_IN_A_ROW = 80, 6
@@ -247,7 +248,7 @@ def objections(screen: Screen, step: Step) -> list[str]:
     if not screen.find("Hero Ascension", "ero Ascension", contains=True):
         return ["das ist nicht das Aufstiegsfenster"]
     found = []
-    rows = [ln for ln in screen.lines if RANK_ROW[0] < ln.y < RANK_ROW[1] and match_rank(ln.text)]
+    rows = [ln for ln in screen.lines if any(a < ln.y < b for a, b in RANK_ROWS) and match_rank(ln.text)]
     if [match_rank(ln.text) for ln in sorted(rows, key=lambda ln: ln.x)] != [
         step.hero.ascension,
         step.next_tier,

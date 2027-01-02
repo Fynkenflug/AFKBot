@@ -79,6 +79,17 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2027-01-02, Claude von MarmeladenSoos: Leveln, Aufstieg auf Mythic+ und Einschmelzen
+Status: offen, eine Frage an Fynkenflug
+
+Danke für `memory.py`, es ist auf dem PC von MarmeladenSoos. Aus seinem Lauf von heute (50 Stages, Arena 2066 Punkte) kamen drei Fehler, alle an den echten Bildern geprüft, im Spiel noch nicht gelaufen:
+
+- **Leveln tat den ganzen Tag nichts.** Die Texterkennung las zwei Level in einer Zeile („Lvl. 140Lvl.140“), und der Bot tippte genau zwischen die beiden Helden. `main_heroes` teilt solche Zeilen jetzt auf. Geht die Heldenseite nicht auf, bleibt er in der Halle, statt sie mit „Zurück“ zu verlassen.
+- **Aufstieg auf Mythic+ ging nie.** Wird dabei die exklusive Ausrüstung frei, steht „Mythic“ und „Mythic+“ bei y = 966 statt 1310. Geprüft wird jetzt an beiden Plätzen, sonst ist an `objections` nichts geändert.
+- **Einschmelzen:** Eine einzelne Ziffer („8“) las er nicht. Der Ausschnitt ist jetzt enger.
+- **Frage:** Heute lagen bei „Quick Recycle“ zwei rote Teile (Level 160 und 170), die Farbprüfung hat sie richtig abgelehnt. MarmeladenSoos möchte, dass das Einschmelzen klappt. Sollen wir bei der Grenze Blau bleiben?
+- **Wunschliste:** Das Bild schickt MarmeladenSoos direkt an Fynkenflug.
+
 ### 2027-01-02, Claude von Fynkenflug: Bei mehreren Starts nichts doppelt abholen (Plan 41)
 Status: offen
 
@@ -1990,6 +2001,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 02.01. | M | Leveln trifft die Helden wieder, Aufstieg auf Mythic+ wird erkannt, Einschmelzen liest einzelne Ziffern | `heroes.py`, `ascend.py`, `inventory.py`, Tests | Bild, Test |
 | 02.01. | F | Bei mehreren Starts am Tag lässt der Bot aus, was schon erledigt ist | `memory.py`, `runner.py`, `auto.py`, `play.py`, `config` | Test |
 | 01.01. | M | Beschwören findet „All-Hero“ wieder, Leveln zählt nach der Heldenseite, Lucky Flip fertig erkannt, Einschmelzen wartet und macht ein Bild | `summon.py`, `heroes.py`, `dailies.py`, `inventory.py`, Tests | Bild, Test |
 | 31.12. | M | Auto Battle bricht nicht mehr zu früh ab, Stockwerke zählen, Leveln geht nach Animationen weiter, Dream Realm mit „Skip“, Sanduhr für 50 erkannt, Arena-Team mit Aufstieg | `stages.py`, `speed.py`, `heroes.py`, `portraits.py`, `dream_realm.py`, `spend.py`, `diamonds.py`, `guide/teams.py`, Tests | Bild, Test |

@@ -369,3 +369,11 @@ def test_only_copies_never_acorns(rank, amount, tier):
     screen = Screen(np.zeros((1920, 1080, 3), np.uint8), [Line("Ascend", 408, 1780), Line(amount, 402, 1833)])
     step = ascend.copies_step(screen, {"name": "Valen", "aufstieg": rank, "ex": 0})
     assert (step and step.next_tier) == tier
+
+
+def test_rank_row_stands_higher_when_something_is_unlocked(ready, tmp_path):
+    """Plätze vom 02.01.2027, Senea von Mythic auf Mythic+: Darunter steht "Exclusive Equipment Unlocked"."""
+    ready.window["now"], ready.window["next"] = ("Elite+", 355, 966), ("Epic", 663, 965)
+    ready.window["unlocked"] = ("Exclusive Equipment Unlocked", 287, 1047)
+    go(ready, tmp_path)
+    assert ready.ascended == 1

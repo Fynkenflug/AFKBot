@@ -305,3 +305,27 @@ def test_impossible_level_is_left_out(game, tmp_path):
     ]
     game.state = "hall"
     assert [h[0] for h in heroes_task._read_main_heroes(game.bot(tmp_path))] == [hall.levels[1]] * 4
+
+
+def test_two_levels_in_one_line_are_two_heroes():
+    """Genau so gelesen am 02.01.2027. Der Bot tippte auf x = 639, zwischen die Helden, und levelte nicht."""
+    lines = [
+        Line("Hands of Resonance", 207, 694), Line("*Lvl.150", 139, 957), Line("Lvl.140", 959, 958),
+        Line("Lvl. 140Lvl.140", 639, 958), Line("©Lv1.150", 335, 959),
+    ]  # fmt: skip
+    screen = Screen(np.zeros((1920, 1080, 3), np.uint8), lines)
+    found = heroes_task.main_heroes(screen)
+    assert [(level, x) for level, x, _ in found] == [
+        (140, 537),
+        (140, 741),
+        (140, 959),
+        (150, 139),
+        (150, 335),
+    ]
+
+
+def test_stays_in_the_hall_when_the_hero_does_not_open(game, tmp_path):
+    hall = Hall(game, [140] * 5, gold=9, cap=150)
+    hall.show = lambda index: None
+    assert "0 Levelschritte" in run(game, tmp_path)
+    assert game.state != "world"

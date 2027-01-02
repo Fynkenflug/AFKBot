@@ -27,6 +27,7 @@ HALL_LABELS = ("Artifacts", "Equipment")
 FIRST_HERO = (130, 1050)  # bei fortgeschrittenen Konten
 LEVEL_REGION = (0.2, 0.65, 0.8, 1.0)
 HERO_LEVEL = re.compile(r"L[vy]i?[l1I]?\W*(\d{1,3})")  # auch "Lvil. 120" (31.12.2026)
+HERO_GAP = 204  # Abstand der fünf Haupthelden
 # "Level Up" auf der Heldenseite. Links daneben liegt "Ascend", das bleibt Handarbeit.
 # Ab Level 60 kommt davor manchmal eine Seite "Upgrade", dort steht der Knopf weiter links.
 HERO_BUTTON = (0.5, 0.9, 0.95, 0.945)
@@ -190,11 +191,14 @@ def main_heroes(screen: Screen) -> list[tuple[int, int, int]]:
     title = screen.find("Hands of Resonance", contains=True)
     if title is None:
         return []
-    row = [
-        (int(m[1]), line.x, line.y - 90)
-        for line in screen.lines
-        if title.y + 150 < line.y < title.y + 330 and (m := HERO_LEVEL.search(line.text))
-    ]
+    row = []
+    for line in screen.lines:
+        if title.y + 150 < line.y < title.y + 330:
+            # Zwei Level in einer Zeile ("Lvl. 140Lvl.140"): Die Mitte läge genau zwischen den Helden, dort
+            # tippte der Bot am 02.01.2027 den ganzen Tag ins Leere.
+            levels = HERO_LEVEL.findall(line.text)
+            first = line.x - (len(levels) - 1) * HERO_GAP // 2
+            row += [(int(level), first + i * HERO_GAP, line.y - 90) for i, level in enumerate(levels)]
     return sorted(row)
 
 
@@ -274,6 +278,8 @@ def _level_main_heroes(bot: Bot, steps: int = 0) -> None:
 
 def _back_to_hall(bot: Bot) -> bool:
     """Auf Level 60 blieb nach einmal "Zurück" die Heldenseite offen (24.12.2026)."""
+    if main_heroes(bot.look()):
+        return True  # die Heldenseite ging gar nicht auf, "Zurück" führte aus der Halle hinaus
     for _ in range(3):
         _close_new_skill(bot, timeout=1)
         bot.back(wait=2)
@@ -363,6 +369,9 @@ def _level_step(bot: Bot) -> str | None:
     if button is None:
         if screen.find(LEVEL_GAP, contains=True):
             log.info("Erst müssen die anderen Haupthelden nachziehen.")
+            return None
+        if main_heroes(screen):
+            log.info("Die Heldenseite hat sich nicht geöffnet.")
             return None
         return "seite" if _close_new_skill(bot) else "nichts"
     if not _affordable(bot, screen, button):
