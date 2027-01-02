@@ -15,6 +15,7 @@ from . import lineup, speed, stages
 log = logging.getLogger("afkbot")
 
 MAX_PICTURES = 6  # vom Dream Realm gibt es noch keine Bilder aus dem echten Spiel
+MAX_TEAMS = 2  # so oft stellt er in einem Lauf auf, am 02.01.2027 dauerte es vor jedem Kampf zwei Minuten
 UNKNOWN_SECONDS = 150  # so lange darf ein Kampf ohne lesbaren Knopf dauern
 
 
@@ -44,16 +45,17 @@ def _read_boss(bot: Bot, screen: Screen, battle: Line | None) -> str | None:
     return boss
 
 
-def _tap(bot: Bot, screen: Screen, target: Line, picture: bool, skip: bool, boss: str = "") -> bool:
+def _tap(bot: Bot, screen: Screen, target: Line, picture: bool, skip: bool, boss: str | None = "") -> bool:
     """Tippt auf den Knopf. True: Danach ist kein "Battle" mehr da, es läuft also ein Kampf.
+
+    boss None: Das Team steht schon, er prüft es nicht noch einmal.
 
     Der erste "Battle" öffnet nur die Aufstellung. Am 26.12.2026 zählte er das schon als Kampf.
     In der Aufstellung steht links daneben "Skip", das zeigt gleich das Ergebnis (MarmeladenSoos, 31.12.2026).
     """
     if ready := stages.ready(screen):
-        lineup.prepare_anywhere(
-            bot, bosses.mode(boss)
-        )  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
+        if boss is not None:  # am 28.12.2026 kämpfte er hier noch mit einem alten Team
+            lineup.prepare_anywhere(bot, bosses.mode(boss))
         target = (skip and bot.look().find("Skip", region=BOTTOM)) or target
     if picture:
         bot.save_debug("dream_realm")
@@ -71,7 +73,7 @@ def run(bot: Bot) -> None:
     fights = 0
     end = bot.clock() + 1200
     last_seen = bot.clock()
-    declined = taps = 0
+    declined = taps = teams = 0
     rank = boss = None
     while bot.clock() < end:
         screen = bot.look()
@@ -92,13 +94,13 @@ def run(bot: Bot) -> None:
             break
         other = ended or screen.find("Skip", "Continue", "Next", region=BOTTOM)
         if target := battle or other:
-            last_seen = bot.clock()
             taps += 1
             boss = _read_boss(bot, screen, battle) if boss is None else boss
             # Lehnt der Bot nach "Skip" eine unbekannte Rückfrage ab, nimmt er danach "Battle".
-            started = _tap(
-                bot, screen, target, picture=taps <= MAX_PICTURES, skip=not declined, boss=boss or ""
-            )
+            against = (boss or "") if teams < MAX_TEAMS else None
+            teams += stages.ready(screen)
+            started = _tap(bot, screen, target, picture=taps <= MAX_PICTURES, skip=not declined, boss=against)
+            last_seen = bot.clock()  # erst jetzt, das Aufstellen dauerte schon länger als UNKNOWN_SECONDS
             fights += started and target is battle
         elif bot.clock() - last_seen > UNKNOWN_SECONDS:
             raise BotError("Dream Realm: kein bekannter Knopf mehr zu sehen.")

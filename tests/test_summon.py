@@ -303,3 +303,19 @@ def test_all_hero_tab_has_moved(tavern, tmp_path):
     tavern.tab = 361
     run(tavern, tmp_path, pro_tag=10)
     assert tavern.summoned == [10]
+
+
+def test_open_wish_list_is_closed_first(tavern, tmp_path):
+    """Texte vom 02.01.2027: Die Übersicht der Wunschliste lag über dem Fenster, und er beschwor nicht."""
+    tavern.add(
+        "wishes",
+        [("recruitments, it'll be a hero from your Wish List.", 427, 525), ("Tap to close", 540, 1815)],
+        {(540, 1815): "tavern"},
+    )
+    tavern.screens["tavern"]["actions"][(605, 1866)] = lambda: (
+        setattr(tavern, "tab", 609),
+        setattr(tavern, "state", "wishes"),
+    )
+    tavern.tab = 361
+    run(tavern, tmp_path, pro_tag=10)
+    assert tavern.summoned == [10]

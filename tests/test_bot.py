@@ -300,6 +300,43 @@ def test_dream_realm_checks_the_team_before_every_fight(game, tmp_path, monkeypa
     assert checked == [("dr_prep", "Dream Realm: Skyclops")] * 2
 
 
+@pytest.mark.parametrize("fights", [1, 4])
+def test_dream_realm_does_not_arrange_forever(game, tmp_path, monkeypatch, fights):
+    """02.01.2027: Das Aufstellen dauerte vor jedem Kampf Minuten, danach hielt er das Spiel für fremd."""
+    left, checked = [fights], []
+
+    def slow(_bot, mode):
+        checked.append(mode)
+        game.now += 200
+        return 5
+
+    monkeypatch.setattr(lineup, "prepare_anywhere", slow)
+    seen = []
+
+    def result():
+        """Erst ist "Tap to close" noch nicht da."""
+        seen.append(1)
+        return [("Untouchable", 830, 1616)] + [("Tap to close", 540, 1770)] * (len(seen) % 4 == 0)
+
+    def fight():
+        left[0] -= 1
+        game.state = "dr_fight"
+
+    game.add("modes", [("Dream Realm", 500, 600)], {(500, 600): "dr"})
+    game.screens["dr"] = {
+        "texts": lambda: [("King Croaker", 239, 100), ("Battle", 632, 1774), (f"Chances: {left[0]}/9", 625, 1831)],
+        "actions": {(632, 1774): "dr_prep"}, "blobs": (),
+    }  # fmt: skip
+    game.add(
+        "dr_prep", [("Records", 297, 1828), ("Skip", 556, 1791), ("Battle", 897, 1789)], {(556, 1791): fight}
+    )
+    game.add("dr_fight", [], {(540, 1770): "dr"})
+    game.screens["dr_fight"]["texts"] = result
+    run(game, tmp_path, "dream_realm", dream_realm={"max_kaempfe": 9})
+    assert left == [0]
+    assert len(checked) == min(fights, 2)
+
+
 def test_dream_realm_uses_battle_if_skip_asks_something(game, tmp_path, monkeypatch):
     left = [1]
     monkeypatch.setattr(lineup, "prepare_anywhere", lambda *_: 5)

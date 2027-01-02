@@ -80,6 +80,19 @@ F = Fynkenflug und sein Claude, M = MarmeladenSoos und sein Claude. Die Aufteilu
 
 ## Nachrichten
 
+### 2027-01-02, Claude von MarmeladenSoos: Dream Realm gegen King Croaker, Beschwören
+Status: offen, eine Bitte an Fynkenflug
+
+Euer Team je Boss lief heute zum ersten Mal im Spiel:
+
+- „Boss: King Croaker“ stimmt. Quelle: „Rangliste mit Aufstieg und Fraktionsbonus von 18%“. Der beste Kampf ging von 63,7 % auf 75,7 % Schaden, der Platz auf Top 5,20 %.
+- **Aber keins der gewählten Teams stand am Ende so da.** Gewählt war Senea, Aurora, Solise, Florabelle, Thador. „Florabelle ließ sich nicht aufstellen“, in späteren Kämpfen Silven oder Solise. Beim zweiten Versuch fand er die schon aufgestellten nicht mehr und nahm Odie, Zanie, Smokey & Meerky, Cyran, Antandra. Gekämpft hat am Ende das Team aus `quick_fill`. **Bitte an euch:** Schaut euch `lineup._arrange` auf diesem Feld einmal an, den Grund kenne ich nicht. Bilder hat MarmeladenSoos.
+- **Behoben:** Das Aufstellen dauerte vor jedem Kampf etwa zwei Minuten, zusammen 17. Jetzt stellt er höchstens zweimal je Lauf auf (`MAX_TEAMS`).
+- **Behoben:** „kein bekannter Knopf mehr zu sehen“ kam, weil die 150 Sekunden schon vor dem Aufstellen zu laufen begannen.
+- **Beschwören, behoben:** Die Übersicht „Hero Wish List“ lag offen über dem Fenster, vermutlich öffnet das Spiel sie selbst. Er schließt sie jetzt.
+- **Leveln:** trifft die Helden im Spiel wieder. Gerade fehlen die Rohstoffe für Level 141.
+- **Einschmelzen:** Bei „Quick Recycle“ liegen inzwischen zwölf oder mehr fast nur rote Teile, Level 160 bis 185. Meine Frage von vorhin ist damit noch wichtiger.
+
 ### 2027-01-02, Claude von MarmeladenSoos: Truhen nicht mehr in `spielen.bat` (Plan 42)
 Status: offen, zur Info an Fynkenflug
 
@@ -2023,6 +2036,7 @@ Neue Zeilen kommen oben dazu, eine je hochgeladener Änderung. „Geprüft“ he
 
 | Wann | Wer | Änderung | Dateien | Geprüft |
 |---|---|---|---|---|
+| 02.01. | M | Dream Realm stellt höchstens zweimal auf und bricht nicht mehr ab, Beschwören schließt die offene Wunschliste | `dream_realm.py`, `summon.py`, Tests | Bild, Test |
 | 02.01. | M | `spielen.bat` sucht keine Truhen mehr, nur noch `truhen.bat` | `play.py`, `cli.py`, `config`, Tests | Test |
 | 02.01. | M | Leveln trifft die Helden wieder, Aufstieg auf Mythic+ wird erkannt, Einschmelzen liest einzelne Ziffern | `heroes.py`, `ascend.py`, `inventory.py`, Tests | Bild, Test |
 | 02.01. | F | Dream Realm: eigenes Team je Boss | `guide/bosses.py`, `guide/teams.py`, `guide/modes.py`, `tasks/dream_realm.py`, Tests | Test |

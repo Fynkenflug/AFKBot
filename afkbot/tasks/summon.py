@@ -235,6 +235,11 @@ def _check(bot: Bot, wanted: bool = True) -> tuple[Screen, int]:
     """Prüft Fenster und Reiter und liest den Vorrat an Einladungen."""
 
     def ready(screen: Screen) -> tuple[Screen, int] | None:
+        if screen.find("from your Wish List", contains=True):
+            # Die Übersicht ging am 02.01.2027 von selbst auf und verdeckte alles.
+            if not bot.close_reward(timeout=1):
+                bot.back(wait=2)
+            return None
         if not (_in_tavern(screen) and _all_hero(screen)):
             return None
         # Nach dem Beschwören verdeckt kurz ein Hinweis wie "Covenant Letter Enhanced" den Vorrat.
